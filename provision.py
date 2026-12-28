@@ -3,7 +3,9 @@ import ipaddress
 import json
 import os
 from pathlib import Path
+import pwd
 import secrets
+import sys
 import shutil
 import subprocess
 import tempfile
@@ -73,11 +75,53 @@ def templates(directory, cfg, node):
         run("virt-xml-validate", path, typ)
 
 
-def upload(file, fmt, cfg):
-    name = cfg["name"]
-    capacity = f'{cfg["resources"]["disk"]}GiB' if fmt == "qcow2" else str(file.stat().st_size)
-    virsh("vol-create-as", name, file.name, capacity, "--allocation", "0", "--format", fmt)
-    virsh("vol-upload", "--pool", name, file.name, str(file))
+def _allow_traversal(directory, uid, *, confirmed=False):
+    """Give only search permission to the Ubuntu QEMU account, never to 'other'."""
+    if directory.is_symlink() or directory.stat().st_uid != os.getuid():
+        raise ValueError(f"Dossier personnel non pris en charge ({directory}).")
+    raw = subprocess.check_output(["getfacl", "-cpnE", "--", str(directory)], text=True)
+    acl = {line.rsplit(":", 1)[0]: line.rsplit(":", 1)[1]
+           for line in raw.splitlines() if line.startswith(("user:", "group:", "other:", "mask:"))}
+    user = f"user:{uid}"
+    if user in acl:
+        if "x" in acl[user] and "x" in acl["mask:"]:
+            return
+        raise RuntimeError(f"Droit de traversée refusé à libvirt-qemu sur {directory}. Vérifier les ACL.")
+    if "x" in acl["other:"] and not any(k.startswith("group:") and k != "group:" for k in acl):
+        return
+    mask = acl.get("mask:", acl["group:"])
+    if "x" not in mask and any("x" in v for k, v in acl.items() if k not in ("user:", "other:")):
+        raise RuntimeError(f"Masque ACL personnalisé sur {directory}. Vérifier les droits de traversée.")
+    if directory == Path.home() and not confirmed:
+        if not sys.stdin.isatty():
+            raise RuntimeError("Le compte libvirt-qemu a besoin du droit de traverser le dossier personnel. "
+                               "Confirmer avec --allow-home-traversal ou créer la VM depuis le panneau.")
+        message = (f"Autoriser libvirt-qemu à traverser {directory} sans en lister le contenu ? "
+                   "Les chemins connus restent soumis à leurs propres permissions. [o/N] ")
+        if input(message).strip().lower() not in ("o", "oui", "y", "yes"):
+            raise RuntimeError("Création annulée. Droits du dossier personnel inchangés.")
+    print(f"Traversée uniquement pour libvirt-qemu sur {directory}", file=sys.stderr)
+    subprocess.run(["setfacl", "-n", "-m", f"u:{uid}:--x,m::{mask[:2]}x", "--", str(directory)], check=True)
+
+
+def prepare_storage(name, *, allow_home_traversal=False):
+    pool = Path(pool_path(name))
+    pool.parent.mkdir(mode=0o700, exist_ok=True)
+    if (pool.parent.resolve() != pool.parent or pool.parent.stat().st_uid != os.getuid()
+            or pool.parent.stat().st_mode & 0o022):
+        raise ValueError(f"Dossier de machines non sécurisé ({pool.parent}).")
+    try:
+        uid = pwd.getpwnam("libvirt-qemu").pw_uid
+    except KeyError as exc:
+        raise RuntimeError("Compte libvirt-qemu introuvable. Vérifier libvirt-daemon-system.") from exc
+    pool.mkdir(mode=0o700)
+    try:
+        for directory in (Path.home(), pool.parent, pool):
+            _allow_traversal(directory, uid, confirmed=allow_home_traversal)
+    except Exception:
+        pool.rmdir()
+        raise
+    return pool
 
 
 def preflight(cfg):
@@ -90,6 +134,9 @@ def preflight(cfg):
     state = state_dir(name)
     if state.is_symlink() or (state.exists() and any(p.name != "profiles" for p in state.iterdir())):
         raise RuntimeError(f"État existant dans {state}. Ne pas écraser les clés.")
+    pool = Path(pool_path(name))
+    if pool.exists() or pool.is_symlink():
+        raise RuntimeError(f"Le dossier {pool} existe déjà. Création annulée.")
     network = ipaddress.ip_network(cfg["network"]["ip"] + "/24", strict=False)
     routes = json.loads(subprocess.check_output(["ip", "-j", "-4", "route"]))
     for route in routes:
@@ -98,18 +145,20 @@ def preflight(cfg):
             raise RuntimeError(f"Le sous-réseau {network} chevauche la route {dst}.")
 
 
-def create(cfg):
+def create(cfg, *, allow_home_traversal=False):
     config.validate(cfg)
     name = cfg["name"]
     state = state_dir(name)
     preflight(cfg)
-    node = graphics.render_node()
+    node = graphics.candidates(cfg["graphics"]["gpu"])[0]["node"]
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp)
         templates(directory, cfg, node)
         base = subprocess.check_output([ROOT / "scripts/image.sh"], text=True).strip()
-        disk = directory / "system.qcow2"
+        pool = prepare_storage(name, allow_home_traversal=allow_home_traversal)
+        disk = pool / "system.qcow2"
         shutil.copyfile(base, disk)
+        disk.chmod(0o600)
         run("qemu-img", "resize", "-f", "qcow2", disk, f'{cfg["resources"]["disk"]}G')
         run("qemu-img", "check", "-f", "qcow2", disk)
         old_mask = os.umask(0o077)
@@ -118,15 +167,13 @@ def create(cfg):
             if (state / "ssh.conf").exists():
                 raise RuntimeError("Un autre déploiement est en cours.")
             seed(directory, cfg)
+            shutil.copyfile(directory / "seed.iso", pool / "seed.iso")
             (state / "base-image").write_text(Path(base).name + "\n")
         finally:
             os.umask(old_mask)
         virsh("pool-define-as", name, "dir", "--target", pool_path(name))
-        virsh("pool-build", name)
         virsh("pool-start", name)
         virsh("pool-autostart", name)
-        upload(disk, "qcow2", cfg)
-        upload(directory / "seed.iso", "raw", cfg)
         virsh("net-define", str(directory / "network.xml"))
         virsh("net-start", name)
         virsh("net-autostart", name)

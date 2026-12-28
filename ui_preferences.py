@@ -5,6 +5,7 @@ import subprocess
 from copy import deepcopy
 
 import config
+import graphics
 import machines
 import workspace
 from ui_common import Adw, GLib, Gtk, Sheet, background, button, confirm, icon_button, label, row
@@ -106,6 +107,29 @@ class Editor(Sheet):
         return True
 
 
+class Locations(Sheet):
+    def __init__(self, owner):
+        super().__init__(owner, "Emplacements")
+        files = workspace.locations(owner.profile, owner.live)
+        local = files["disk"] == workspace.pool_path(owner.profile) + "/system.qcow2"
+        description = "Les fichiers seront créés à ces emplacements." if owner.status == "missing" else (
+            "Les volumes sont dans ton dossier personnel." if local else
+            "Cette VM utilise le stockage système d’origine. Les nouvelles VM sont dans ton dossier personnel.")
+        volumes = self.group("Machine virtuelle", description)
+        personal = self.group("Profil et accès", "Le dossier des accès contient les clés privées et le mot de passe initial.")
+        for key, title in (("disk", "Disque et instantanés internes"), ("seed", "Support cloud-init"),
+                           ("libvirt", "Connexion libvirt"), ("config", "Profil YAML"),
+                           ("active", "Sélection du profil actif"), ("state", "Accès privés"),
+                           ("cache", "Images téléchargées et cache GPU")):
+            if files[key]:
+                item = Adw.ActionRow(title=title, subtitle=files[key], use_markup=False,
+                                     subtitle_selectable=True, subtitle_lines=0)
+                item.add_suffix(icon_button("edit-copy-symbolic", "Copier le chemin",
+                                           lambda value=files[key]: self.get_clipboard().set(value)))
+                (volumes if key in ("disk", "seed", "libvirt") else personal).add(item)
+        self.action("Fermer", self.close)
+
+
 class Hardware(Editor):
     def __init__(self, owner):
         super().__init__(owner, "Configuration")
@@ -116,6 +140,24 @@ class Hardware(Editor):
                 current[k] != self.original["resources"][k] for k in self.resources):
             group.set_header_suffix(button("Lire la VM", self.import_resources, "flat"))
             group.set_description("« Lire la VM » reprend les valeurs de libvirt dans le formulaire.")
+        mode = self.original["graphics"]["gpu"]
+        cards = graphics.devices()
+        labels = graphics.MODES.copy()
+        for card in cards:
+            labels[card["id"]] = card["label"] + " · " + card["id"][9:]
+        if mode not in labels:
+            labels[mode] = f"GPU absent · {mode}"
+        self.gpu_ids = list(labels)
+        self.gpu = combo("GPU", list(labels.values()), self.gpu_ids.index(mode))
+        actual = current.get("gpu") or {}
+        info = "3D obligatoire. Le mode automatique privilégie une carte dédiée compatible."
+        if actual:
+            info += (" En cours" if owner.status == "running" else " Configuré") + " · " + actual["label"] + "."
+        failed = current.get("failed_gpus", [])
+        if failed:
+            info += " Échec 3D avec libvirt · " + ", ".join(failed) + "."
+        video = self.group("Accélération graphique", info)
+        video.add(self.gpu)
         security = self.group("Échanges avec le poste", "Activer ces options ouvre un accès via SPICE.")
         self.switches = {}
         for field, title in (("clipboard", "Presse-papiers partagé"), ("file_transfer", "Transfert de fichiers")):
@@ -123,6 +165,8 @@ class Hardware(Editor):
             security.add(widget)
             self.switches[field] = widget
         advanced = self.group()
+        row(advanced, "Emplacements", "folder-open-symbolic",
+            lambda: Locations(owner).present(self), workspace.locations(owner.profile, current)["disk"])
         row(advanced, "Éditer le YAML", "document-edit-symbolic", self.edit_yaml,
             str(config.path(owner.profile)))
         if owner.status != "missing":
@@ -152,6 +196,7 @@ class Hardware(Editor):
     def read_form(self):
         cfg = deepcopy(self.original)
         cfg["resources"] = values(self.resources)
+        cfg["graphics"]["gpu"] = self.gpu_ids[self.gpu.get_selected()]
         cfg["security"] = {key: widget.get_active() for key, widget in self.switches.items()}
         return cfg
 

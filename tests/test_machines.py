@@ -24,6 +24,12 @@ class ManagedDomain(unittest.TestCase):
         old_ssh = self.home / ".local/share/ai-workspace/ssh.conf"
         old_ssh.parent.mkdir(parents=True)
         old_ssh.touch()
+        self.enterContext(patch.object(graphics, "devices", return_value=[]))
+        pool = Path(workspace.pool_path(config.DEFAULT_NAME))
+        pool.parent.mkdir(mode=0o700)
+        pool.mkdir(mode=0o700)
+        for volume in ("system.qcow2", "seed.iso"):
+            (pool / volume).touch()
         self.cfg = config.load()
         self.name = self.cfg["name"]
         self.xml = graphics.enable(workspace.domain_xml(self.cfg), "/dev/dri/renderD128")

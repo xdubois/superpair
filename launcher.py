@@ -218,8 +218,11 @@ class Window(Adw.ApplicationWindow):
         confirm(self, "Créer la machine ?",
                 f"Le profil {self.profile} utilisera {spec['cpu']} vCPU, {spec['memory']} Gio de RAM "
                 f"et un disque de {spec['disk']} Gio. {details}Ubuntu, GNOME et les outils seront téléchargés. "
+                f"Les volumes iront dans {workspace.pool_path(self.profile)}. "
+                "Le compte libvirt-qemu obtiendra si nécessaire le droit de traverser le dossier personnel "
+                "et le chemin des volumes, sans droit de lister les dossiers. "
                 "Les raccourcis du poste et les alias SSH seront ajoutés. Garde la fenêtre ouverte.",
-                "Créer et installer", self.checked_command(["bootstrap"], "Machine configurée"))
+                "Créer et installer", self.checked_command(["bootstrap", "--allow-home-traversal"], "Machine configurée"))
 
     def sharing_summary(self):
         folders = self.cfg["shared_folders"]
@@ -257,6 +260,9 @@ class Window(Adw.ApplicationWindow):
                     details.append(f"{title}   {pretty(old)} → {pretty(new)}")
         if self.live.get("accel3d") is False:
             details.append("Activation de l’accélération 3D")
+        if "graphics.gpu" in self.changes:
+            old, new = self.changes["graphics.gpu"]
+            details.append(f"GPU   {old or '—'} → {new}")
         if "shared_folders" in self.changes:
             details.append(self.sharing_summary())
         if "resources.disk" in self.changes:
@@ -384,7 +390,13 @@ class Window(Adw.ApplicationWindow):
 
         ip = self.live.get("ip") or self.cfg["network"]["ip"]
         graphics = "  ·  3D" if self.live.get("accel3d") else ""
-        self.subtitle.set_text(f"Ubuntu 26.04  ·  GNOME{graphics}\n{ip}")
+        gpu = self.live.get("gpu") or {}
+        device = gpu.get("label", "")
+        if (device and self.cfg["graphics"]["gpu"] == "auto" and self.live.get("failed_gpus")
+                and device not in self.live["failed_gpus"]):
+            device += " · repli"
+        self.subtitle.set_text(f"Ubuntu 26.04  ·  GNOME{graphics}\n{ip}" + ("\n" + device if device else ""))
+        self.subtitle.set_tooltip_text(gpu.get("node"))
         aliases = {u: a for a, u in workspace.aliases(self.profile).items()}
         self.admin.set_subtitle("ssh " + aliases["ops"])
         self.terminal.set_tooltip_text("ssh " + aliases["dev"])

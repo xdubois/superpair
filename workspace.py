@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import subprocess
 import time
+from xml.sax.saxutils import quoteattr
 
 import config
 
@@ -22,7 +23,28 @@ def aliases(name=NAME):
 
 
 def pool_path(name):
+    return str(Path.home() / "AI Workspace" / config.valid_name(name))
+
+
+def legacy_pool_path(name):
     return f"/var/lib/libvirt/images/{config.valid_name(name)}"
+
+
+def cache_dir():
+    return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "ai-workspace"
+
+
+def locations(name, live):
+    disk = Path(live.get("disk_path") or Path(pool_path(name)) / "system.qcow2")
+    return {
+        "config": str(config.path(name)),
+        "active": str(config.BASE / "active"),
+        "state": str(state_dir(name)),
+        "disk": str(disk),
+        "seed": live["seed_path"] if "seed_path" in live else str(disk.parent / "seed.iso"),
+        "cache": str(cache_dir()),
+        "libvirt": URI,
+    }
 
 
 def virsh(*args, check=True):
@@ -43,10 +65,9 @@ def start(name=NAME):
     machines.verify_start(name)
     status = state(name)
     if status == "shut off":
-        graphics.ensure(name)
         if name not in virsh("net-list", "--name").splitlines():
             virsh("net-start", name)
-        virsh("start", name)
+        graphics.start(name, config.load(name)["graphics"]["gpu"])
     elif not graphics.enabled(virsh("dumpxml", name)):
         raise RuntimeError("Arrêter la VM avant d’activer VirGL.")
     elif status == "paused":
@@ -145,12 +166,12 @@ def domain_xml(cfg=None):
   <devices>
     <disk type="file" device="disk">
       <driver name="qemu" type="qcow2" discard="unmap"/>
-      <source file="{pool}/system.qcow2"/>
+      <source file={quoteattr(pool + '/system.qcow2')}/>
       <target dev="vda" bus="virtio"/>
     </disk>
     <disk type="file" device="cdrom">
       <driver name="qemu" type="raw"/>
-      <source file="{pool}/seed.iso"/>
+      <source file={quoteattr(pool + '/seed.iso')}/>
       <target dev="sda" bus="sata"/><readonly/>
     </disk>
     <interface type="network">

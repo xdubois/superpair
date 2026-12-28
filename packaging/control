@@ -1,5 +1,5 @@
 Package: ai-workspace
-Version: 1.0.0~rc1
+Version: 1.0.0~rc2
 Architecture: amd64
 Section: devel
 Priority: optional
@@ -10,7 +10,7 @@ Depends: python3 (>= 3.11), python3-yaml, python3-gi,
  qemu-system-modules-opengl, qemu-system-modules-spice, qemu-utils,
  virtiofsd, cpu-checker, iproute2, cloud-init-base, genisoimage,
  ubuntu-keyring, ca-certificates, curl, gpgv, openssl, openssh-client,
- desktop-file-utils, sensible-utils, libxml2-utils
+ desktop-file-utils, sensible-utils, libxml2-utils, acl, pciutils
 Description: Local GNOME development VMs for AI assistants
  Create and operate dedicated Ubuntu workspaces with KVM, VirGL, SPICE
  and SSH. Manage YAML profiles, agent updates and optional VirtioFS

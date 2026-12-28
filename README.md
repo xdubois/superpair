@@ -36,7 +36,7 @@ Il faut une virtualisation matérielle activée dans l’UEFI, l’accès à `qe
 **Avec le paquet local** construit depuis le dépôt, exécuter ces commandes en adaptant le chemin si nécessaire.
 
 ```bash
-sudo apt install ./dist/ai-workspace_1.0.0~rc1_amd64.deb
+sudo apt install ./dist/ai-workspace_1.0.0~rc2_amd64.deb
 kvm-ok
 virsh -c qemu:///system list --all
 ls /dev/dri/renderD*
@@ -50,7 +50,7 @@ sudo apt install python3 python3-yaml python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 \
   ptyxis virt-manager libvirt-clients libvirt-daemon-system qemu-system-x86 \
   qemu-system-modules-opengl qemu-system-modules-spice qemu-utils virtiofsd \
   cpu-checker iproute2 cloud-init-base genisoimage ubuntu-keyring ca-certificates \
-  curl gpgv openssl openssh-client desktop-file-utils sensible-utils libxml2-utils
+  curl gpgv openssl openssh-client desktop-file-utils sensible-utils libxml2-utils acl pciutils
 ./ai install
 ./ai
 ```
@@ -98,6 +98,55 @@ L’option `--profile` précède la commande et ne change que cet appel. Le sél
 - **Navigateur**. Ouvrir ChatGPT, Claude ou Le Chat dans Firefox **dans la VM**. Les cookies persistent sur le disque invité. C’est aussi l’endroit le plus simple pour valider un OAuth avec retour sur `localhost`. Les comptes, clés d’API et abonnements sont à fournir séparément.
 - **Développement web**. Pour une application écoutant sur le port 3000 de la VM, ouvrir `http://127.0.0.1:3000` dans son Firefox. Pour la consulter depuis le poste, garder `ssh -N -L 127.0.0.1:8080:127.0.0.1:3000 ai` ouvert et visiter `http://127.0.0.1:8080`.
 - **Ressources**. Le panneau mesure l’activité CPU entre deux relevés, la mémoire résidente de QEMU et l’espace alloué au volume sur le poste. Dans la VM, `df -h /` et `docker system df` indiquent l’espace réellement disponible et le coût des images.
+
+## Retrouver les fichiers d’une VM
+
+Ouvrir **⚙ Configuration → Emplacements** pour voir et copier les chemins du profil. La commande `aibox paths` donne les mêmes informations en JSON. Pour consulter une autre VM sans changer le profil actif, utiliser `aibox --profile labo paths`.
+
+| Donnée | Chemin par défaut sur le poste |
+|---|---|
+| Profil de chaque machine | `~/.config/ai-workspace/workspaces/<nom>.yaml` |
+| Nom du profil actif, après le premier changement | `~/.config/ai-workspace/active` |
+| Disque des nouvelles VM avec instantanés internes | `~/AI Workspace/<nom>/system.qcow2` |
+| Support de démarrage cloud-init | `~/AI Workspace/<nom>/seed.iso` |
+| Clés, mot de passe initial et notes du profil principal | `~/.local/share/ai-workspace/` |
+| Accès privés d’un autre profil | `~/.local/share/ai-workspace/profiles/<nom>/` |
+| Image Ubuntu téléchargée et cache de détection 3D | `~/.cache/ai-workspace/` |
+
+`~` représente le dossier personnel du compte qui exécute Aibox. `XDG_CONFIG_HOME` et `XDG_CACHE_HOME` peuvent déplacer la configuration et le cache. Les modèles fournis dans le dépôt servent à initialiser les profils. Une mise à jour du paquet laisse les YAML des utilisateurs en place. Les répertoires de volumes sont exclus des choix de partage VirtioFS.
+
+**Compatibilité.** Les VM créées avant la RC2 conservent leurs volumes dans `/var/lib/libvirt/images/<nom>/`. Aibox vérifie le chemin enregistré dans libvirt. Il ne déplace aucun disque existant. Éviter de renommer les répertoires ou de déplacer les fichiers manuellement, car le domaine, le pool et les instantanés contiennent des chemins absolus.
+
+**Accès au stockage personnel.** Le domaine, le pool, les filtres et le réseau restent gérés par `qemu:///system`. Les noms de ressources sont donc partagés à l’échelle du poste. Un répertoire personnel privé peut empêcher [le processus QEMU de traverser les dossiers parents](https://libvirt.org/drvqemu.html). Lors de la création, le panneau annonce le droit requis. En CLI interactive, Aibox demande confirmation si le droit manque sur le dossier personnel. Pour une installation automatisée, `aibox bootstrap --allow-home-traversal` permet de l’accorder explicitement.
+
+La règle ACL `u:libvirt-qemu:--x` est ajoutée si nécessaire sur le dossier personnel, `AI Workspace` et le répertoire de la machine. Elle est persistante et ne se propage pas aux sous-dossiers. Elle autorise la traversée de chemins connus, sans accorder le droit de lister le contenu. Les permissions des fichiers et les règles du système restent applicables. Ce droit concerne le compte de service commun à QEMU sur le poste. Vérifier avec `getfacl "$HOME" "$HOME/AI Workspace"`. Le système de fichiers doit accepter les ACL POSIX. Libvirt peut changer le propriétaire des volumes. Sauvegarder séparément les données de la VM éteinte, son profil et ses accès privés.
+
+## Choisir le GPU
+
+Dans **⚙ Configuration → Accélération graphique**, choisir un mode ou une carte détectée et enregistrer. La fiche de la VM affiche le GPU utilisé quand elle tourne, ou la carte configurée quand elle est arrêtée. La sélection est appliquée à la prochaine mise en marche depuis l’arrêt complet, sans couper une session en cours.
+
+```yaml
+graphics:
+  acceleration: true
+  gpu: auto
+```
+
+- `auto` privilégie une carte dédiée puis essaie les autres cartes disponibles en cas d’échec d’initialisation graphique. Le classement tient compte du modèle PCI et de la mémoire vidéo déclarée quand elle est disponible. C’est une estimation, sans mesure comparative des performances.
+- `power-save` privilégie le GPU intégré. Les deux modes gardent la 3D obligatoire.
+- Un identifiant PCI, par exemple `pci-0000:01:00.0`, impose une carte précise. L’identifiant est résolu à chaque démarrage. Si la carte manque ou si l’initialisation échoue, Aibox affiche l’erreur sans changer de GPU.
+
+```bash
+aibox gpu list
+aibox gpu set auto
+aibox gpu set power-save
+aibox gpu set pci-0000:01:00.0   # utiliser un identifiant de la liste locale
+aibox status
+aibox check
+```
+
+Les anciens profils sans section `graphics` utilisent `auto`. La carte choisie est le moteur de rendu du poste, partagé via VirGL. Un démarrage peut échouer avec libvirt même si OpenGL fonctionne directement sur le poste. Les échecs d’initialisation graphique des modes automatiques sont mémorisés pour ce compte jusqu’au redémarrage de l’hôte. `aibox gpu retry` permet de réessayer au prochain démarrage de la VM après une correction. Le mode forcé ignore le cache. Aibox ne modifie aucune règle globale AppArmor ni les autorisations des périphériques NVIDIA.
+
+Sur le poste de validation, le pilote NVIDIA 620.73.04 de la RTX 5070 Ti a renvoyé `EGL_NOT_INITIALIZED` sous libvirt. Le repli sur la Radeon intégrée a permis de démarrer GNOME et de tester le rendu matériel. Une erreur de disque, de réseau ou un échec après démarrage du système invité ne déclenchent pas un deuxième démarrage.
 
 ## Modifier la configuration
 
@@ -171,11 +220,11 @@ Pour consulter la prochaine exécution et le journal, utiliser `systemctl list-t
 
 ## Frontières de la VM et limites
 
-- **3D obligatoire.** [VirtIO-GPU avec VirGL](https://www.qemu.org/docs/master/system/devices/virtio/virtio-gpu.html) utilise un nœud de rendu DRM du poste. Le lanceur privilégie les pilotes Mesa AMD ou Intel sur les machines hybrides. [La console SPICE](https://libvirt.org/formatdomain.html#graphics-devices) est locale, sans port public. `aibox check` dessine dans un framebuffer EGL/GLES, relit la couleur et rejette les moteurs logiciels connus. Le bureau a été testé avec Radeon et Mesa. Aucun passage direct de carte PCI, CUDA ou accès dédié à la VRAM n’est configuré. Le rendu 3D sollicite les pilotes du poste.
+- **3D obligatoire.** [VirtIO-GPU avec VirGL](https://www.qemu.org/docs/master/system/devices/virtio/virtio-gpu.html) utilise un nœud de rendu DRM du poste. [La console SPICE](https://libvirt.org/formatdomain.html#graphics-devices) est locale, sans port public. `aibox check` dessine dans un framebuffer EGL/GLES, relit la couleur et rejette les moteurs logiciels connus. Le bureau a été testé avec Radeon et Mesa. Aucun passage direct de carte PCI, CUDA ou accès dédié à la VRAM n’est configuré. Le rendu 3D sollicite les pilotes du poste.
 - **Réseau.** NAT dédié par profil. Pour le premier profil, le pont `virbr-ai` utilise `192.168.241.1` et la VM `192.168.241.2`. [Le filtre libvirt](workspace.py) autorise SSH depuis cette passerelle, DNS vers elle et les sorties publiques TCP 22/80/443 et UDP 123. Il bloque notamment les plages privées et locales spécifiées. Une connexion HTTPS peut transmettre des données. Les adresses publiques accessibles via un VPN ne sont pas systématiquement bloquées. Il n’y a pas de filtrage par domaine.
 - **Données.** Aucun montage hôte, transfert d’agent SSH, presse-papiers partagé, transfert de fichiers SPICE ou socket Docker du poste par défaut. Un profil Firefox connecté et les secrets de `dev` restent lisibles par des processus de ce compte. Utiliser des identités distinctes et limiter les autorisations des services distants.
 - **Accès.** Les deux clés SSH et le mot de passe initial en clair résident dans `~/.local/share/ai-workspace/`, puis `profiles/<nom>/` pour les autres machines. Répertoire privé de mode 0700 et identifiants de mode 0600. Ne jamais le partager. `ops` dispose de sudo sans mot de passe dans la VM. La clé serveur est mémorisée à la première connexion. Vérifier tout changement inattendu. L’installation ajoute un `Include` dans `~/.ssh/config` et sauvegarde le contenu antérieur s’il existe dans `ssh-config.before`.
-- **Persistance.** Disque et support cloud-init dans `/var/lib/libvirt/images/<nom>/`, image de base en cache dans `~/.cache/ai-workspace/`. Le disque et ses instantanés peuvent contenir des identifiants. Prévoir le chiffrement du poste et des sauvegardes séparées. Retirer le paquet laisse les VM et les profils en place.
+- **Persistance.** La commande `aibox paths` identifie le disque et le support cloud-init, y compris pour les anciens profils. Le disque et ses instantanés peuvent contenir des identifiants. Prévoir le chiffrement du poste et des sauvegardes séparées. Retirer le paquet laisse les VM et les profils en place.
 
 ## Instantanés et dépannage
 
@@ -201,7 +250,7 @@ sudo apt install libgtk-4-bin jq dpkg
 /usr/bin/python3 -m unittest discover -s tests -v
 ./tests/ui.sh
 ./scripts/build-deb.sh
-apt-get -s --no-remove install ./dist/ai-workspace_1.0.0~rc1_amd64.deb
+apt-get -s --no-remove install ./dist/ai-workspace_1.0.0~rc2_amd64.deb
 ```
 
 Le test GTK fonctionne sur un affichage Broadway privé avec une VM simulée. `AI_UI_CAPTURE=assets/launcher.png ./tests/ui.sh` reproduit la capture du panneau. [La CI](.github/workflows/ci.yml) exécute les tests hors VM et vérifie le paquet. Le paquet contient l’application et les scripts, les modèles et le lanceur. L’installation ne crée aucune VM.
@@ -210,7 +259,7 @@ Sur un poste de test équipé de KVM, `aibox check` utilise une vraie VM. `/usr/
 
 ## Feuille de route
 
-| Étape | État de la version 1.0.0~rc1 |
+| Étape | État de la version 1.0.0~rc2 |
 |---|---|
 | 0.2 · Bureau et configuration | Ubuntu GNOME Wayland, 3D obligatoire, YAML validé et lecture des ressources libvirt. |
 | 0.3 · Application | Éditeur YAML, réglages du matériel et de SPICE, dossiers VirtioFS avec lecture seule par défaut. |

@@ -9,10 +9,11 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import config
 import launcher
+import graphics
 import machines
 import workspace
 from launcher import Adw, GLib, Gtk
-from ui_preferences import Agents, Hardware, NewProfile, Shares, Snapshots, YamlEditor
+from ui_preferences import Agents, Hardware, Locations, NewProfile, Shares, Snapshots, YamlEditor
 from gi.repository import Gio
 
 
@@ -37,13 +38,16 @@ def check():
                           flags=Gio.ApplicationFlags.NON_UNIQUE)
     app.register()
     Gtk.Settings.get_default().set_property('gtk-enable-animations', False)
-    live = {"state": "running", "cpu": 8, "memory": 20, "disk": 40,
+    gpu = dict(id="pci-0000:10:00.0", label="AMD Radeon Graphics", node="/dev/dri/renderD128",
+               driver="amdgpu", kind="integrated", vram=2147483648)
+    live = {"gpu": gpu, "state": "running", "cpu": 8, "memory": 20, "disk": 40,
             "cpu_percent": 18, "memory_used": 5.9, "disk_used": 19.6,
             "shared_folders": [], "accel3d": True, "file_transfer": False, "clipboard": False,
             "ip": "192.168.241.2", "mac": "52:54:00:af:41:02"}
     with tempfile.TemporaryDirectory() as root, patch.object(config, "BASE", Path(root)), \
             patch.dict(os.environ, HOME=root), \
             patch.object(workspace, "STATE", Path(root)), \
+            patch.object(graphics, "devices", return_value=[gpu]), \
             patch.object(machines, "inspect", return_value=live), \
             patch.object(machines, "snapshot_list", return_value=["base-ready"]), \
             patch.object(launcher.subprocess, "run") as execute, \
@@ -142,7 +146,14 @@ def check():
             snap.force_close()
             spin()
 
+            locations = open_sheet(Locations)
+            locations.force_close()
+            spin()
             settings = open_sheet(Hardware)
+            settings.gpu.set_selected(2)
+            assert settings.read_form()["graphics"]["gpu"] == gpu["id"]
+            settings.gpu.set_selected(1)
+            assert settings.read_form()["graphics"]["gpu"] == "power-save"
             settings.resources["cpu"].set_value(5)
             settings.buttons.get_first_child().emit("clicked")
             assert config.load()["resources"]["cpu"] == 5
@@ -202,7 +213,7 @@ def check():
             dialog = window.get_visible_dialog()
             assert "40 Gio" in dialog.get_body()
             dialog.emit("response", "yes")
-            assert command.call_args.args[0] == ["bootstrap"]
+            assert command.call_args.args[0] == ["bootstrap", "--allow-home-traversal"]
             dialog.force_close()
             spin()
         window.close()

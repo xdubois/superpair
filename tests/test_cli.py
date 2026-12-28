@@ -52,7 +52,7 @@ class CommandLine(unittest.TestCase):
                 patch.object(install, "install_ssh") as ssh:
             self.cli("bootstrap")
             self.cli("bootstrap")
-        create.assert_called_once_with(config.load())
+        create.assert_called_once_with(config.load(), allow_home_traversal=False)
         self.assertEqual(setup.call_count, 2)
         self.assertEqual(ssh.call_count, 2)
         self.assertTrue(config.path().exists())

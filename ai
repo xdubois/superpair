@@ -26,6 +26,7 @@ def arguments(argv):
         "gui": "ouvrir l’application (par défaut)",
         "install": "installer les raccourcis et les alias SSH des VM initialisées",
         "templates": "lister les modèles disponibles",
+        "paths": "afficher les emplacements des fichiers et volumes du profil",
         "create": "créer et démarrer uniquement la VM",
         "bootstrap": "créer si nécessaire, installer et tester le profil",
         "setup": "réappliquer la post-installation puis vérifier la VM",
@@ -39,7 +40,14 @@ def arguments(argv):
         "ssh": "ouvrir un terminal dev",
         "admin": "ouvrir un terminal ops avec accès sudo",
     }.items():
-        actions.add_parser(name, help=help_text)
+        sub = actions.add_parser(name, help=help_text)
+        if name in ("create", "bootstrap"):
+            sub.add_argument("--allow-home-traversal", action="store_true",
+                             help="autoriser la traversée du dossier personnel par libvirt-qemu si nécessaire")
+    gpu = actions.add_parser("gpu", help="voir ou choisir le GPU 3D").add_subparsers(dest="op", required=True)
+    gpu.add_parser("list")
+    gpu.add_parser("set").add_argument("mode", help="auto, power-save ou identifiant PCI")
+    gpu.add_parser("retry", help="réessayer les GPU au prochain démarrage")
     init = actions.add_parser("init", help="enregistrer un nouveau profil YAML")
     init.add_argument("--template", choices=config.templates(), default=config.DEFAULT_TEMPLATE)
     profiles = actions.add_parser("profiles", help="gérer les profils").add_subparsers(dest="op", required=True)
@@ -102,8 +110,6 @@ def configuration(name, op):
         state = ws.state_dir(name)
         if not (state / "ssh.conf").is_file():
             raise RuntimeError("État local absent. Appliquer depuis le compte qui a créé la VM.")
-        machines.verify_domain(name)
-        graphics.ensure(name)
         changes = machines.apply(cfg)
         for key, task in (("resources.disk", "grow"), ("shared_folders", "shares")):
             if key in changes:
@@ -135,6 +141,24 @@ def main(argv=None):
     if action == "gui":
         from launcher import run
         return run(name)
+    if action == "paths":
+        return print(json.dumps(ws.locations(name, machines.inspect(name)), ensure_ascii=False, indent=2))
+    if action == "gpu":
+        if args.op == "retry":
+            graphics.retry()
+            return print("Nouvel essai au prochain démarrage à froid.")
+        cfg = config.load(name)
+        if args.op == "set":
+            if args.mode not in graphics.MODES:
+                graphics.candidates(args.mode)
+            cfg["graphics"]["gpu"] = args.mode
+            config.save(cfg)
+            return print("GPU enregistré. Le changement prendra effet au prochain démarrage à froid.")
+        print("Sélection du profil  ", cfg["graphics"]["gpu"])
+        for card in graphics.devices():
+            status = " · échec 3D avec libvirt" if graphics.failed(card) else ""
+            print(f"{card['id']}  {card['label']}  {card['node']}  {card['driver']}{status}")
+        return
     if action == "templates":
         return print(*config.templates(), sep="\n")
     if action == "profiles":
@@ -196,7 +220,7 @@ def main(argv=None):
         if not config.path(name).exists():
             config.save(cfg)
         if action == "create" or machines.inspect(name)["state"] == "missing":
-            provision.create(cfg)
+            provision.create(cfg, allow_home_traversal=args.allow_home_traversal)
         if action == "create":
             return
     if action == "agents" and args.op == "list":

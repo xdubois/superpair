@@ -1,5 +1,6 @@
 """Read and reconcile managed libvirt domains. The guest OS is configured separately."""
 from pathlib import Path
+import os
 import re
 import tempfile
 import time
@@ -7,7 +8,7 @@ from xml.etree import ElementTree as ET
 
 import config
 import graphics
-from workspace import pool_path, state_dir, virsh
+from workspace import legacy_pool_path, pool_path, state_dir, virsh
 
 GIB = 1024 ** 3
 _samples = {}
@@ -24,6 +25,10 @@ def verify_domain(name, xml=None):
         xml = virsh("dumpxml", "--inactive", name)
     root = xml if isinstance(xml, ET.Element) else ET.fromstring(xml)
     disk = root.find("./devices/disk[@device='disk']")
+    source = disk.find("source") if disk is not None else None
+    file = source.get("file") if source is not None else None
+    expected = (pool_path(name), legacy_pool_path(name))
+    pool = next((p for p in expected if file == p + "/system.qcow2"), None)
     media = root.findall("./devices/disk[@device='cdrom']")
     nic = root.find("./devices/interface[@type='network']")
     if (root.tag != "domain" or root.get("type") != "kvm" or root.findtext("name") != name
@@ -31,7 +36,7 @@ def verify_domain(name, xml=None):
             or disk is None or disk.get("type") != "file"
             or disk.find("target[@dev='vda']") is None
             or disk.find("driver[@type='qcow2']") is None
-            or disk.find(f"source[@file='{_disk_path(name)}']") is None
+            or pool is None
             or len(root.findall("./devices/interface")) != 1 or nic is None
             or nic.find(f"source[@network='{name}']") is None
             or nic.find(f"filterref[@filter='{name}']") is None):
@@ -39,7 +44,7 @@ def verify_domain(name, xml=None):
     for drive in media:
         source = drive.find("source")
         if (drive.find("readonly") is None
-                or (source is not None and source.get("file") != f"{pool_path(name)}/seed.iso")):
+                or (source is not None and source.get("file") != f"{pool}/seed.iso")):
             raise RuntimeError("Lecteur de CD externe. Vérifier les volumes dans libvirt.")
     return root
 
@@ -66,6 +71,16 @@ def _shares(root):
 def verify_start(name):
     """Check effective source paths again in case a directory changed after apply."""
     domain = verify_domain(name)
+    disk = Path(domain.find("./devices/disk[@device='disk']/source").get("file"))
+    if disk.parent == Path(pool_path(name)):
+        for path in (disk.parent.parent, disk.parent):
+            if (path.resolve() != path or path.stat().st_uid != os.getuid()
+                    or path.stat().st_mode & 0o022):
+                raise RuntimeError(f"Chemin de stockage non sécurisé ({path}).")
+        for source in domain.findall("./devices/disk/source"):
+            file = Path(source.get("file"))
+            if not file.is_file() or file.is_symlink():
+                raise RuntimeError(f"Volume absent ou symbolique ({file}).")
     for share in _shares(domain):
         config.share_source(share["source"])
     return domain
@@ -178,8 +193,14 @@ def inspect(name=config.DEFAULT_NAME):
     spice = root.find("./devices/graphics[@type='spice']")
     nic = root.find("./devices/interface")
     ip = nic.find("filterref/parameter[@name='IP']")
+    seed = root.find("./devices/disk[@device='cdrom']/source")
+    cards = graphics.devices()
     return {
         "state": status, "cpu": count,
+        "seed_path": seed.get("file") if seed is not None else None,
+        "gpu": graphics.current(root, cards),
+        "failed_gpus": [c["label"] for c in cards if graphics.failed(c)],
+        "disk_path": root.find("./devices/disk[@device='disk']/source").get("file"),
         "memory": _memory_gib(ram if ram is not None else root.find("memory")),
         "disk": block["Capacity"] / GIB,
         "cpu_percent": busy, "memory_used": rss,
@@ -202,6 +223,18 @@ def diff(cfg, current=None):
               for group in ("resources", "security", "network")
               for key, wanted in cfg[group].items() if key in current}
     fields["shared_folders"] = current["shared_folders"], _config_shares(cfg)
+    cards = graphics.devices()
+    mode = cfg["graphics"]["gpu"]
+    if not current.get("accel3d", True):
+        fields["graphics.acceleration"] = False, True
+    if cards or mode not in graphics.MODES:
+        gpu = current.get("gpu") or {}
+        try:
+            wanted = graphics.candidates(mode, cards)[0]
+        except ValueError:
+            fields["graphics.gpu"] = gpu.get("node"), mode
+        else:
+            fields["graphics.gpu"] = gpu.get("node"), wanted["node"]
     return {k: (a, b) for k, (a, b) in fields.items() if a != b}
 
 
@@ -232,11 +265,16 @@ def apply(cfg):
     if resize:
         if resize[1] < resize[0]:
             raise ValueError("La réduction du disque est interdite.")
-        if virsh("vol-path", "system.qcow2", "--pool", name) != _disk_path(name):
+        actual = domain.find("./devices/disk[@device='disk']/source").get("file")
+        if virsh("vol-path", "system.qcow2", "--pool", name) != actual:
             raise RuntimeError("Volume système étranger au profil.")
     redefine = changes.keys() - {"resources.disk"}
     if redefine:
-        _define(configure_xml(ET.tostring(domain), cfg))
+        updated = configure_xml(ET.tostring(domain), cfg)
+        if {"graphics.gpu", "graphics.acceleration"} & redefine:
+            selected = graphics.candidates(cfg["graphics"]["gpu"])[0]
+            updated = graphics.enable(updated, selected["node"])
+        _define(updated)
     if resize:
         try:
             virsh("vol-resize", "system.qcow2", f"{resize[1]}GiB", "--pool", name)

@@ -9,6 +9,9 @@ resources:
   cpu: 4
   memory: 8
   disk: 40
+graphics:
+  acceleration: true
+  gpu: auto
 network:
   ip: 192.168.241.2
   gateway: 192.168.241.1

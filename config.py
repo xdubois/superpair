@@ -14,6 +14,7 @@ DEFAULT_NAME = "ai-workspace"
 DEFAULT_TEMPLATE = "ubuntu-dev"
 BASE = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "ai-workspace"
 TEMPLATES = Path(__file__).resolve().parent / "templates"
+GRAPHICS = {"acceleration": True, "gpu": "auto"}
 AGENTS = ("codex", "claude", "vibe", "opencode")
 SYSTEM = {"distribution": "ubuntu", "version": "26.04", "desktop": "gnome",
           "language": "fr_CH", "keyboard": "ch-fr"}
@@ -111,7 +112,8 @@ def share_source(source, *, check_sources=True):
         raise ValueError("La source du partage doit être un chemin absolu ou commencer par ~/.")
     directory = Path(source).expanduser()
     home = Path.home()
-    if (directory == home or not directory.is_relative_to(home)
+    if (directory == home or directory.is_relative_to(home / "AI Workspace")
+            or not directory.is_relative_to(home)
             or any(s.startswith(".") for s in directory.relative_to(home).parts)
             or (check_sources and (directory.resolve() != directory or not directory.is_dir()))):
         raise ValueError("Choisir un sous-dossier existant non masqué du dossier personnel sans lien symbolique.")
@@ -143,7 +145,7 @@ def _shares(folders, *, check_sources):
 
 
 def validate(cfg, *, check_sources=True):
-    _fields(cfg, ("name", "system", "resources", "network", "security", "agents",
+    _fields(cfg, ("name", "system", "resources", "network", "security", "agents", "graphics",
                   "updates", "shared_folders"), "le profil")
     valid_name(cfg["name"])
     if cfg["system"] != SYSTEM:
@@ -153,6 +155,13 @@ def validate(cfg, *, check_sources=True):
         number = cfg["resources"][key]
         if type(number) is not int or not lo <= number <= hi:
             raise ValueError(f"resources.{key} doit être un entier de {lo} à {hi}.")
+    gpu = cfg["graphics"]
+    _fields(gpu, ("gpu", "acceleration"), "graphics")
+    if gpu["acceleration"] is not True:
+        raise ValueError("La 3D est obligatoire. Utiliser graphics.acceleration: true.")
+    if not isinstance(gpu["gpu"], str) or not re.fullmatch(
+            r"auto|power-save|pci-[0-9a-f]{4}:[0-9a-f]{2}:[01][0-9a-f]\.[0-7]", gpu["gpu"]):
+        raise ValueError("GPU inconnu. Utiliser auto, power-save ou un identifiant de aibox gpu list.")
     _network(cfg["network"])
     _flags(cfg["security"], ("clipboard", "file_transfer"), "security")
     _flags(cfg["agents"], AGENTS, "agents")
@@ -171,6 +180,8 @@ def parse(text, *, check_sources=True):
         cfg = yaml.load(text, Loader=_Loader)
     except (RecursionError, yaml.YAMLError, TypeError) as error:
         raise ValueError(f"YAML invalide ({error}).") from error
+    if isinstance(cfg, dict):
+        cfg.setdefault("graphics", GRAPHICS.copy())  # Profiles created before 1.0 RC2
     return validate(cfg, check_sources=check_sources)
 
 

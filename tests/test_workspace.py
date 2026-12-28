@@ -100,10 +100,11 @@ class ConfigTests(unittest.TestCase):
 
     def test_start_also_starts_network(self):
         self.enterContext(patch.object(machines, "verify_start"))
-        self.enterContext(patch.object(graphics, "ensure"))
+        start = self.enterContext(patch.object(graphics, "start"))
         with patch.object(vm, "virsh", side_effect=["shut off", "", "", ""]) as run:
             vm.start()
-            self.assertEqual(run.call_args_list[-2:], [call("net-start", vm.NAME), call("start", vm.NAME)])
+            run.assert_called_with("net-start", vm.NAME)
+            start.assert_called_once_with(vm.NAME, "auto")
 
     def test_creation_refuses_existing_vm(self):
         with patch.object(provision, "run"), patch.object(provision, "virsh", return_value=vm.NAME) as run:
