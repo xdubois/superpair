@@ -11,6 +11,7 @@ app="$stage/usr/lib/ai-workspace"
 install -Dm644 packaging/control "$stage/DEBIAN/control"
 install -Dm644 packaging/control "$app/packaging/control"
 install -Dm644 README.md "$stage/usr/share/doc/ai-workspace/README.md"
+install -Dm644 assets/launcher.png "$stage/usr/share/doc/ai-workspace/assets/launcher.png"
 install -Dm755 ai "$app/ai"
 install -Dm755 scripts/image.sh "$app/scripts/image.sh"
 # Keep this list explicit so local scripts, keys and build products stay out.

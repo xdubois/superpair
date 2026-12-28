@@ -3,7 +3,7 @@
 AI Workspace gives developers a persistent Ubuntu 26.04 GNOME desktop for coding
 agents, editors and browsers inside a local KVM guest. Keep the first run simple.
 One **Ubuntu Dev** template lets users choose tools and access at creation time.
-The [README](README.md) covers installation, product decisions and alternatives.
+The [README](README.md) covers installation, first use and troubleshooting.
 
 ## Start here
 
