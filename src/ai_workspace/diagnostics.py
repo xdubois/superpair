@@ -29,6 +29,9 @@ if test -x /usr/bin/chatgpt && test -s /usr/share/applications/chatgpt.desktop; 
 if test -x /usr/bin/claude-desktop && test -s /usr/share/applications/com.anthropic.Claude.desktop; then
     echo claude-desktop
 fi
+if test -x /usr/bin/antigravity-app && test -s /usr/share/applications/antigravity-app.desktop; then
+    echo antigravity-app
+fi
 """
 JOURNAL = ("journalctl", "--no-pager", "-b", "-o", "short-iso", "--quiet",
            "-u", "cloud-final", "-u", "cloud-init", "-u", "gdm", "-u", "gdm3",

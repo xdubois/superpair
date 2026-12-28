@@ -18,7 +18,7 @@ DEFAULT_TEMPLATE = "ubuntu-dev"
 BASE = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "ai-workspace"
 TEMPLATES = ROOT / "templates"
 CLI_AGENTS = ("codex", "claude", "vibe", "opencode", "gemini")
-DESKTOP_APPS = ("chatgpt", "claude-desktop")
+DESKTOP_APPS = ("chatgpt", "claude-desktop", "antigravity-app")
 AGENTS = CLI_AGENTS + DESKTOP_APPS
 SYSTEM = {"distribution": "ubuntu", "version": "26.04", "desktop": "gnome",
           "language": "fr_CH", "keyboard": "ch-fr"}
