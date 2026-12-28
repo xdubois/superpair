@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import config
+from ai_workspace import config
 
 
 class Machines(unittest.TestCase):
@@ -102,6 +102,16 @@ class Machines(unittest.TestCase):
         for path in ("~", "~/alias", "~/.ssh", "~/public/../public", "~/missing", "/etc", "relative"):
             with self.subTest(path=path), self.assertRaises(ValueError):
                 config.share_source(path)
+
+    def test_dev_sudo_requires_a_boolean_opt_in(self):
+        cfg = config.from_template()
+        self.assertIs(cfg["security"]["dev_sudo"], False)
+        missing = config.dumps(cfg).replace("  dev_sudo: false\n", "")
+        self.assertIs(config.parse(missing)["security"]["dev_sudo"], False)
+        for value in (1, "true", None, []):
+            cfg["security"]["dev_sudo"] = value
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                config.validate(cfg)
 
     def test_share_target_and_overlap(self):
         folder = self.home / "public"

@@ -6,12 +6,12 @@ import subprocess
 import time
 from xml.sax.saxutils import quoteattr
 
-from i18n import _
-import config
+from . import ROOT, config
+from .i18n import _
 
 NAME = config.DEFAULT_NAME
 URI = "qemu:///system"
-ROOT = Path(__file__).resolve().parent
+ACCESS_NS = "urn:ai-workspace:access:1"
 with (ROOT / "packaging/control").open(encoding="utf-8") as _control:
     _metadata = Parser().parse(_control)
 VERSION = _metadata["Version"]
@@ -21,6 +21,11 @@ STATE = Path.home() / ".local/share/ai-workspace"
 
 def state_dir(name=NAME):
     return STATE / "machines" / config.valid_name(name)
+
+
+def log_path(name):
+    # Creating the credentials directory before provisioning would block preflight.
+    return STATE / "logs" / (config.valid_name(name) + ".log")
 
 
 def aliases(name=NAME):
@@ -42,6 +47,7 @@ def locations(name):
         "config": str(config.path(name)),
         "active": str(config.BASE / "active"),
         "state": str(state_dir(name)),
+        "log": str(log_path(name)),
         "disk": str(pool / "system.qcow2"),
         "seed": str(pool / "seed.iso"),
         "cache": str(cache_dir()),
@@ -50,8 +56,9 @@ def locations(name):
 
 
 def virsh(*args, check=True):
+    query = args[0] in ("list", "net-list", "pool-list", "domstate", "dumpxml", "domblkinfo", "domstats")
     result = subprocess.run(["virsh", "-c", URI, *args], text=True,
-                            env={**os.environ, "LC_ALL": "C"}, capture_output=True)
+                            env={**os.environ, "LC_ALL": "C"}, capture_output=True, timeout=10 if query else None)
     if check and result.returncode:
         raise RuntimeError(result.stderr.strip() or _("virsh {command} failed").format(command=args[0]))
     return result.stdout.strip()
@@ -62,8 +69,8 @@ def state(name=NAME):
 
 
 def start(name=NAME):
-    import graphics
-    import machines
+    from . import graphics
+    from . import machines
     machines.verify_start(name)
     status = state(name)
     if status == "shut off":
@@ -157,10 +164,12 @@ def domain_xml(cfg=None):
     network = cfg["network"]
     clipboard = "yes" if cfg["security"]["clipboard"] else "no"
     file_transfer = "yes" if cfg["security"]["file_transfer"] else "no"
+    dev_sudo = "yes" if cfg["security"]["dev_sudo"] is True else "no"
     pool = pool_path(name)
     return f"""<domain type="kvm">
   <name>{name}</name>
   <title>AI Workspace · {name}</title>
+  <metadata><aibox:access xmlns:aibox="{ACCESS_NS}" dev_sudo="{dev_sudo}"/></metadata>
   <memory unit="GiB">{resources["memory"]}</memory>
   <vcpu>{resources["cpu"]}</vcpu>
   <os><type arch="x86_64" machine="q35">hvm</type><boot dev="hd"/></os>

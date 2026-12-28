@@ -1,9 +1,11 @@
 """Offline checks of the scripts sent to Ubuntu. No libvirt, credentials or VM."""
+import hashlib
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import unittest
 
@@ -27,7 +29,7 @@ class GuestScripts(unittest.TestCase):
             """, "parse", GUEST / "agent-list.sh", csv], capture_output=True, text=True)
 
     def test_names_and_versions(self):
-        for value in ["none", "codex", "claude=latest,vibe,opencode=2.6.7"]:
+        for value in ["none", "codex", "claude=latest,vibe,opencode=2.6.7,gemini"]:
             with self.subTest(value=value):
                 result = self.parse(value)
                 self.assertEqual(0, result.returncode, result.stderr)
@@ -38,7 +40,8 @@ class GuestScripts(unittest.TestCase):
     def test_no_arbitrary_commands_or_registries(self):
         for value in ["", "vibe,vibe", "codex,", ",claude", "none,vibe", "npm:pkg",
                       "codex=1.0", "codex=1.0.0;id", "vibe\nother", "opencode=../dev",
-                      "codex=$(id)", "vibe --index x", "other", "codex,,opencode"]:
+                      "codex=$(id)", "vibe --index x", "other", "codex,,opencode",
+                      "gemini=../agy", "agy", "gemini,gemini"]:
             with self.subTest(value=value):
                 self.assertEqual(self.parse(value).returncode, 64)
 
@@ -66,6 +69,9 @@ class GuestScripts(unittest.TestCase):
             binary.parent.mkdir(parents=True)
             binary.write_text('#!/bin/bash\necho \'codex-cli 2.12.5 "$(id)"\'\n')
             binary.chmod(0o755)
+            agy = binary.with_name("agy")
+            agy.write_text("#!/bin/bash\necho 1.6.4\n")
+            agy.chmod(0o755)
             # Exercise the formatter in a temporary HOME unrelated to the guest.
             source = (GUEST / "agent-list.sh").read_text()
             source = "\n".join(line for line in source.splitlines() if "/etc/aibox-guest" not in line)
@@ -73,7 +79,71 @@ class GuestScripts(unittest.TestCase):
             script.write_text(source)
             result = subprocess.check_output(["bash", script], env={"HOME": tmp}, text=True)
             self.assertEqual(json.loads(result),
-                             {"codex": "2.12.5", "claude": None, "vibe": None, "opencode": None})
+                             {"codex": "2.12.5", "claude": None, "vibe": None,
+                              "opencode": None, "gemini": "1.6.4"})
+
+    @unittest.skipUnless(shutil.which("jq"), "Install jq to simulate Google's release manifest")
+    @unittest.skipIf(os.geteuid() == 0, "Agent hooks intentionally refuse root")
+    def test_antigravity_sync_updates_and_rejects_bad_downloads(self):
+        source = (GUEST / "agents.sh").read_text()
+        shell = """
+set -euo pipefail
+source "$3"
+parse_agents "$1"
+curl() {
+    while [[ "$1" != -o ]]; do shift; done
+    case "$3" in
+        https://antigravity-cli-auto-updater-*.run.app/manifests/linux_amd64.json)
+            cp "$HOME/manifest.json" "$2" ;;
+        *)
+            echo "$3" >> "$HOME/downloads"
+            cp "$HOME/release.tar.gz" "$2" ;;
+    esac
+}
+""" + source[source.index("mode=$2"):]
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            binary = home / ".local/bin/agy"
+            shortcut = home / ".local/share/applications/ai-gemini.desktop"
+            downloads = home / "downloads"
+            package = home / "release.tar.gz"
+            manifest = home / "manifest.json"
+
+            def sync(mode, agents="gemini", *, succeeds=True):
+                result = subprocess.run(["bash", "-ec", shell, "test", agents, mode, GUEST / "agent-list.sh"],
+                                        env={"HOME": tmp, "PATH": "/usr/bin:/bin"},
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode == 0, succeeds, result.stderr)
+
+            def publish(version, *, host="storage.googleapis.com", corrupt=False, reported=None):
+                fake = home / "antigravity"
+                fake.write_text(f"#!/bin/bash\necho {reported or version}\n")
+                with tarfile.open(package, "w:gz") as archive:
+                    archive.add(fake, arcname=fake.name)
+                url = (f"https://{host}/antigravity-public/antigravity-cli/"
+                       f"{version}-123/linux-x64/cli_linux_x64.tar.gz")
+                digest = "0" * 128 if corrupt else hashlib.sha512(package.read_bytes()).hexdigest()
+                manifest.write_text(json.dumps({"version": version, "url": url, "sha512": digest}))
+
+            publish("1.6.4")
+            sync("install")
+            self.assertIn(f"Exec={binary}\n", shortcut.read_text())
+            self.assertIn("1.6.4", binary.read_text())
+            sync("update")
+            self.assertEqual(len(downloads.read_text().splitlines()), 1)
+            publish("1.6.5", host="other.example")
+            sync("update", succeeds=False)
+            self.assertEqual(len(downloads.read_text().splitlines()), 1)
+            for failure in [{"corrupt": True}, {"reported": "1.5.0"}]:
+                publish("1.6.5", **failure)
+                sync("update", succeeds=False)
+                self.assertIn("1.6.4", binary.read_text())
+            publish("1.6.5")
+            sync("update")
+            self.assertIn("1.6.5", binary.read_text())
+            sync("install", "none")
+            self.assertFalse(shortcut.exists())
+            self.assertTrue(binary.exists())
 
     @unittest.skipIf(os.geteuid() == 0, "Agent hooks intentionally refuse root")
     def test_offline_sync_preserves_disabled_tools(self):

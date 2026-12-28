@@ -4,15 +4,13 @@ import json
 import subprocess
 from copy import deepcopy
 
-import config
-import graphics
-import machines
-import workspace
-from i18n import _
-from ui_common import Adw, GLib, Gtk, Sheet, background, button, confirm, icon_button, label, row
+from . import config, graphics, machines, workspace
+from .i18n import _
+from .ui_common import Adw, GLib, Gtk, Sheet, background, button, confirm, icon_button, label, row
 from gi.repository import GObject
 
-AGENT_LABELS = {"codex": "Codex", "claude": "Claude Code", "vibe": "Mistral Vibe", "opencode": "OpenCode"}
+AGENT_LABELS = {"codex": "Codex", "claude": "Claude Code", "vibe": "Mistral Vibe", "opencode": "OpenCode",
+                "gemini": "Antigravity (Gemini)"}
 RESOURCE_LABELS = {"cpu": _("Virtual CPUs"), "memory": _("Memory (GiB)"), "disk": _("Disk (GiB)")}
 PERIODS = ("off", "daily", "weekly")
 
@@ -41,12 +39,15 @@ def values(fields):
 
 def gpu_field(mode):
     labels = graphics.MODES.copy()
-    for card in graphics.devices():
-        labels[card["id"]] = card["label"] + " · " + card["id"][9:]
+    devices = graphics.devices()
+    names = [card["label"] for card in devices]
+    for card in devices:
+        name = card["label"]
+        labels[card["id"]] = name if names.count(name) == 1 else name + " · " + card["id"][9:]
     if mode not in labels:
         labels[mode] = _("Missing GPU · {mode}").format(mode=mode)
     ids = list(labels)
-    return ids, combo("GPU", list(labels.values()), ids.index(mode))
+    return ids, combo(_("Graphics card"), list(labels.values()), ids.index(mode))
 
 
 def update_field(updates, title):
@@ -57,8 +58,8 @@ def update_field(updates, title):
 def sharing_fields(add, security):
     fields = {}
     for key, title, hint in (
-            ("clipboard", _("Shared clipboard"), _("The VM and host can read each other’s copied text.")),
-            ("file_transfer", _("File transfer"), _("Allow files to be dropped into the VM through SPICE."))):
+            ("clipboard", _("Shared clipboard"), _("Copy and paste between this computer and the VM.")),
+            ("file_transfer", _("File transfer"), _("Drag files into the VM."))):
         widget = Adw.SwitchRow(title=title, subtitle=hint, active=security[key])
         add(widget)
         fields[key] = widget
@@ -81,34 +82,34 @@ def sharing_summary(cfg):
 
 def confirm_creation(parent, cfg, action):
     name = cfg["name"]
-    details = [_("{name} will use {cpu} vCPU, {memory} GiB of RAM and a {disk} GiB disk.")
-               .format(name=name, **cfg["resources"])]
+    details = [_("{cpu} vCPU · {memory} GiB RAM · {disk} GiB disk").format(**cfg["resources"])]
     selected = [title for key, title in AGENT_LABELS.items() if cfg["agents"][key]]
-    details.append(_("Agents to install · {agents}").format(agents=", ".join(selected))
-                   if selected else _("No preinstalled agents"))
+    details.append(", ".join(selected) if selected else _("No preinstalled agents"))
+    if cfg["security"]["dev_sudo"]:
+        details.append(_("Administrator access is on. The dev account and its agents can change "
+                         "or delete anything in the VM without a password."))
     if cfg["security"]["clipboard"]:
-        details.append(_("Clipboard sharing is on. Agents may read text you copy on the host."))
+        details.append(_("Agents can read text you copy on this computer."))
     if cfg["shared_folders"]:
         details.append(sharing_summary(cfg))
-    details.append(_("Ubuntu, GNOME and development tools will be downloaded. "
-                     "Volumes will be stored in {path}.").format(path=workspace.pool_path(name)))
-    details.append(_("Setup will add shortcuts and SSH aliases on the host. Keep this window open."))
-    confirm(parent, _("Create VM?"), "\n\n".join(details), _("Create and install"), action)
+    details.append(_("Setup downloads Ubuntu and adds shortcuts and SSH aliases to this computer."))
+    confirm(parent, _("Create “{name}”?").format(name=name), "\n\n".join(details),
+            _("Create and install"), action, destructive=cfg["security"]["dev_sudo"])
 
 
 class NewMachine(Sheet):
     def __init__(self, owner, name=""):
         super().__init__(owner, _("New machine"))
         cfg = config.from_template()
-        group = self.group("Ubuntu Dev", _("Ubuntu 26.04 LTS · GNOME · 3D · Private network"))
+        group = self.group("Ubuntu Dev · 26.04 LTS")
         self.name = Adw.EntryRow(title=_("Machine name"), text=name)
         group.add(self.name)
 
-        group = self.group(_("AI agents"), _("You can add agents later under “Agents and updates”."))
+        group = self.group(_("AI agents"))
         self.toggle = button("", self.toggle_all, "flat")
         group.set_header_suffix(self.toggle)
         grid = Gtk.Grid(column_homogeneous=True, column_spacing=8, row_spacing=2,
-                        margin_start=10, margin_end=10, margin_top=8, margin_bottom=8)
+                        margin_start=10, margin_end=10, margin_top=6, margin_bottom=6)
         self.agents = {}
         for i, (key, title) in enumerate(AGENT_LABELS.items()):
             field = Gtk.CheckButton(label=title, active=cfg["agents"][key], height_request=34)
@@ -130,7 +131,6 @@ class NewMachine(Sheet):
         self.hardware.add_row(self.gpu)
         for field in self.resources.values():
             field.connect("notify::value", self.update_resources)
-        self.gpu.connect("notify::selected", self.update_resources)
         self.update_resources()
         self.sharing = Adw.ExpanderRow(title=_("Sharing with the host"))
         group.add(self.sharing)
@@ -138,14 +138,17 @@ class NewMachine(Sheet):
         for field in self.switches.values():
             field.connect("notify::active", self.update_sharing)
         self.update_sharing()
-        self.set_content_height(600)
+        self.dev_sudo = Adw.SwitchRow(title=_("Administrator access"),
+                                     subtitle=_("Let dev and its agents use sudo without a password."),
+                                     active=cfg["security"]["dev_sudo"])
+        group.add(self.dev_sudo)
+        self.set_content_height(636)
         self.action(_("Save settings"), self.save)
         self.action(_("Create VM…"), self.review, True)
 
     def update_resources(self, *_args):
-        gpu = self.gpu.get_selected_item().get_string()
-        self.hardware.set_subtitle(_("{cpu} vCPU · {memory} GiB RAM · {disk} GiB disk · GPU {gpu}")
-                                   .format(**values(self.resources), gpu=gpu))
+        self.hardware.set_subtitle(_("{cpu} vCPU · {memory} GiB RAM · {disk} GiB disk")
+                                   .format(**values(self.resources)))
 
     def update_toggle(self, *_args):
         active = all(field.get_active() for field in self.agents.values())
@@ -167,7 +170,8 @@ class NewMachine(Sheet):
         cfg = config.from_template(name=name)
         cfg["resources"] = values(self.resources)
         cfg["graphics"]["gpu"] = self.gpu_ids[self.gpu.get_selected()]
-        cfg["security"] = {key: widget.get_active() for key, widget in self.switches.items()}
+        cfg["security"].update({key: widget.get_active() for key, widget in self.switches.items()})
+        cfg["security"]["dev_sudo"] = self.dev_sudo.get_active()
         set_software(cfg, self.agents, self.period)
         return config.validate(cfg)
 
@@ -207,6 +211,7 @@ class Editor(Sheet):
             if cfg["name"] != self.owner.machine:
                 raise ValueError(_("Create a new machine to use a different name."))
             if self.owner.status != "missing":
+                machines.require_dev_sudo(cfg, self.owner.live.get("dev_sudo", False))
                 if cfg["network"] != self.original["network"]:
                     raise ValueError(_("You can’t change an existing VM’s network."))
                 if cfg["resources"]["disk"] < (self.owner.live.get("disk") or 0):
@@ -229,58 +234,54 @@ class Editor(Sheet):
 class Locations(Sheet):
     def __init__(self, owner):
         super().__init__(owner, _("File locations"))
+        self.set_content_height(628)
         files = workspace.locations(owner.machine)
-        description = _("Libvirt manages the disk and cloud-init drive on this computer.")
-        volumes = self.group(_("Virtual machine"), description)
-        personal = self.group(_("Settings and credentials"),
-                              _("The credentials folder contains private keys and the initial password."))
+        volumes = self.group(_("Virtual machine"))
+        personal = self.group(_("Settings and credentials"))
         for key, title in (("disk", _("Disk and internal snapshots")), ("seed", _("Cloud-init drive")),
                            ("libvirt", _("libvirt connection")), ("config", _("YAML configuration")),
                            ("active", _("Active machine")), ("state", _("Private credentials")),
-                           ("cache", _("Downloaded images and GPU cache"))):
+                           ("cache", _("Downloaded images and GPU cache")), ("log", _("Activity log"))):
             if files[key]:
                 item = Adw.ActionRow(title=title, subtitle=files[key], use_markup=False,
-                                     subtitle_selectable=True, subtitle_lines=0)
+                                     subtitle_selectable=True, subtitle_lines=1, tooltip_text=files[key])
                 item.add_suffix(icon_button("edit-copy-symbolic", _("Copy path"),
                                            lambda value=files[key]: self.get_clipboard().set(value)))
                 (volumes if key in ("disk", "seed", "libvirt") else personal).add(item)
-        self.action(_("Close"), self.close)
 
 
 class Hardware(Editor):
     def __init__(self, owner):
         super().__init__(owner, _("Settings"))
-        group = self.group(_("Resources"), _("Hardware changes take effect when the VM is off."))
+        self.set_content_height(560)
+        group = self.group(_("Resources"))
         current = self.current = owner.live
         self.resources = resource_fields(group.add, self.original["resources"], current.get("disk") or 0)
         if all(current.get(k) for k in self.resources) and any(
                 current[k] != self.original["resources"][k] for k in self.resources):
             group.set_header_suffix(button(_("Read from VM"), self.import_resources, "flat"))
-            group.set_description(_("“Read from VM” fills in the current values from libvirt."))
         self.gpu_ids, self.gpu = gpu_field(self.original["graphics"]["gpu"])
-        actual = current.get("gpu") or {}
-        info = _("3D is required. Automatic mode prefers a compatible dedicated GPU.")
-        if actual:
-            device = _("In use · {gpu}.") if owner.status == "running" else _("Configured · {gpu}.")
-            info += " " + device.format(gpu=actual["label"])
-        failed = current.get("failed_gpus", [])
-        if failed:
-            info += " " + _("3D failed in libvirt · {gpus}.").format(gpus=", ".join(failed))
-        video = self.group(_("Graphics acceleration"), info)
-        video.add(self.gpu)
-        security = self.group(_("Sharing with the host"), _("Shut down the VM to apply SPICE changes."))
+        group.add(self.gpu)
+        security = self.group(_("Sharing with the host"))
         self.switches = sharing_fields(security.add, self.original["security"])
-        advanced = self.group()
-        row(advanced, _("File locations"), "folder-open-symbolic",
-            lambda: Locations(owner).present(self), workspace.locations(owner.machine)["disk"])
-        row(advanced, _("Edit YAML"), "document-edit-symbolic", self.edit_yaml,
-            str(config.path(owner.machine)))
+        advanced = Adw.PreferencesGroup(width_request=270)
+        self.advanced = Gtk.MenuButton(label=_("Advanced"), popover=Gtk.Popover(child=advanced))
+        self.header.pack_start(self.advanced)
+
+        def item(title, icon, callback, subtitle=""):
+            def activate():
+                self.advanced.popdown()
+                callback()
+            row(advanced, title, icon, activate, subtitle)
+
+        item(_("File locations"), "folder-open-symbolic", lambda: Locations(owner).present(self))
+        item(_("Edit YAML"), "document-edit-symbolic", self.edit_yaml)
         if owner.status != "missing":
-            row(advanced, _("Open virt-manager"), "preferences-system-symbolic", lambda: owner.launch("settings"))
-            maintenance = self.group(_("Maintenance"), _("These actions start the VM if it is off."))
-            row(maintenance, _("Check 3D and tools"), "system-search-symbolic",
-                lambda: self.maintenance("check", _("Desktop, 3D and tools verified")))
-            row(maintenance, _("Run setup again"), "view-refresh-symbolic", self.retry)
+            item(_("Open virt-manager"), "preferences-system-symbolic", lambda: owner.launch("settings"))
+            starts_vm = _("Starts the VM") if owner.status != "running" else ""
+            item(_("Check 3D and tools"), "system-search-symbolic",
+                 lambda: self.maintenance("check", _("Desktop, 3D and tools verified")), starts_vm)
+            item(_("Run setup again"), "view-refresh-symbolic", self.retry, starts_vm)
         self.action(_("Save"), lambda: self.save(self.read_form()), True)
 
     def maintenance(self, command, success):
@@ -303,7 +304,7 @@ class Hardware(Editor):
         cfg = deepcopy(self.original)
         cfg["resources"] = values(self.resources)
         cfg["graphics"]["gpu"] = self.gpu_ids[self.gpu.get_selected()]
-        cfg["security"] = {key: widget.get_active() for key, widget in self.switches.items()}
+        cfg["security"].update({key: widget.get_active() for key, widget in self.switches.items()})
         return cfg
 
     def edit_yaml(self):
@@ -339,10 +340,10 @@ class YamlEditor(Editor):
 class Shares(Editor):
     def __init__(self, owner):
         super().__init__(owner, _("Shared folders"))
+        self.set_content_height(440)
         self.shares = deepcopy(self.original["shared_folders"])
-        self.items = self.group("VirtioFS",
-            _("Agents can read shared folders. The VM can modify or delete files in writable "
-              "folders. Apply changes while the VM is off."))
+        self.items = self.group(description=_("Agents can read shared files. Write access also lets them "
+                                             "change or delete files on this computer."))
         self.rows = []
         self.populate()
         self.action(_("Add…"), lambda: self.edit(None))
@@ -372,8 +373,9 @@ class Shares(Editor):
 
     def edit(self, index):
         item = self.shares[index] if index is not None else {"source": "", "target": "/mnt/shared", "readonly": True}
-        dialog = Sheet(self, _("VirtioFS share"))
-        group = dialog.group(_("On the host"), _("Choose a non-hidden folder in your home directory."))
+        dialog = Sheet(self, _("Shared folder"))
+        dialog.set_content_height(390)
+        group = dialog.group(_("On this computer"))
         source = dialog.source = Adw.EntryRow(title=_("Source folder"), text=item["source"])
 
         def selected(chooser, result):
@@ -390,7 +392,7 @@ class Shares(Editor):
         source.add_suffix(icon_button("folder-open-symbolic", _("Browse"), browse))
         group.add(source)
         group = dialog.group(_("In the VM"))
-        target = Adw.EntryRow(title=_("Mount point"), text=item["target"])
+        target = Adw.EntryRow(title=_("Folder path"), text=item["target"])
         readonly = Adw.SwitchRow(title=_("Read-only"), active=item["readonly"])
         group.add(target)
         group.add(readonly)
@@ -420,8 +422,9 @@ class Shares(Editor):
 class Agents(Editor):
     def __init__(self, owner):
         super().__init__(owner, _("Agents and updates"))
+        self.set_content_height(560)
         self.agents = {}
-        group = self.group(_("Managed agents"), _("Turning off an agent stops updates and preserves its data."))
+        group = self.group(description=_("Turning off an agent stops updates and keeps its data."))
         for key, title in AGENT_LABELS.items():
             widget = Adw.SwitchRow(title=title, active=self.original["agents"][key], use_markup=False)
             if owner.status != "missing":
@@ -441,17 +444,17 @@ class Agents(Editor):
 
             background(read, self.versions, lambda _error: self.fail(_("Versions unavailable. Check SSH access.")))
 
-        group = self.group(_("Automatic updates"),
-                           _("The schedule applies to Ubuntu and selected agents while the VM is running."))
-        self.period = update_field(self.original["updates"], _("Frequency"))
+        group = self.group()
+        self.period = update_field(self.original["updates"], _("Automatic updates"))
+        self.period.set_subtitle(_("Ubuntu and selected agents"))
         group.add(self.period)
         if owner.status == "missing":
             self.action(_("Save"), self.submit, True)
         else:
             if owner.status != "running":
                 self.body.append(label(_("These actions start the VM."), "dim-label", "caption"))
-            self.action(_("Update"), self.update)
-            self.action(_("Sync"), self.submit, True)
+            self.action(_("Update all"), self.update)
+            self.action(_("Apply changes"), self.submit, True)
 
     def versions(self, versions):
         for entry in versions:
@@ -465,15 +468,15 @@ class Agents(Editor):
 
     def update(self, agent=None):
         if self.read_form() != self.original:
-            return self.fail(_("Sync changes before updating."))
+            return self.fail(_("Apply changes before updating."))
         targets = [agent] if agent else []
         heading = _("Update {agent}?").format(agent=AGENT_LABELS[agent]) if agent else _("Update agents?")
 
         def execute():
             self.close()
             self.owner.command(["agents", "update", *targets], _("Update complete"))
-        confirm(self, heading, _("Managed agents may change versions."),
-                _("Update"), execute)
+        confirm(self, heading, _("Install the latest version?") if agent else
+                _("Install the latest versions of all selected agents?"), _("Update"), execute)
 
     def submit(self):
         if self.owner.status == "missing":
@@ -485,14 +488,15 @@ class Agents(Editor):
 class Snapshots(Sheet):
     def __init__(self, owner):
         super().__init__(owner, _("Snapshots"))
+        self.set_content_height(540)
         self.name = Adw.EntryRow(title=_("Snapshot name"),
                                  text=datetime.datetime.now().strftime("base-%Y%m%d-%H%M%S"))
         self.actions = []
-        self.settings = self.group(_("New snapshot"))
+        self.settings = self.group()
         self.settings.add(self.name)
         self.create = self.action(_("Create snapshot"), self.new, True)
         self.refresh_actions()
-        self.items = self.group(_("Available snapshots"))
+        self.items = self.group(_("Saved snapshots"))
         machine = owner.machine
         background(lambda: machines.snapshot_list(machine), self.populate, self.fail)
 
@@ -522,7 +526,7 @@ class Snapshots(Sheet):
     def refresh_actions(self):
         off = self.owner.status == "shut off" and not self.owner.busy
         self.settings.set_description("" if off else
-            _("Shut down the VM to create, restore or delete snapshots."))
+            _("Shut down the VM to manage snapshots."))
         for widget in (self.name, self.create, *self.actions):
             widget.set_sensitive(off)
 

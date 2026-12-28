@@ -5,11 +5,9 @@ import sys
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import config
-import graphics
-import machines
-import workspace as ws
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from ai_workspace import config, graphics, machines
+from ai_workspace import workspace as ws
 
 
 def run():

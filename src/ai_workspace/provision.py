@@ -10,10 +10,9 @@ import tempfile
 import uuid
 
 import yaml
-from i18n import _
-import config
-import graphics
-from workspace import (ROOT, aliases, pool_path, state_dir, start, ssh_config, virsh,
+from .i18n import _
+from . import activity, config, graphics
+from .workspace import (ROOT, aliases, pool_path, state_dir, start, ssh_config, virsh,
                        domain_xml, network_xml, filter_xml)
 
 
@@ -30,6 +29,8 @@ def cloud_data(keys, password_hash, cfg=None):
             entry.update(lock_passwd=True, sudo="ALL=(ALL) NOPASSWD:ALL")
         else:
             entry.update(lock_passwd=False, passwd=password_hash, gecos="AI Workspace")
+            if user == "dev" and cfg["security"]["dev_sudo"] is True:
+                entry["sudo"] = "ALL=(ALL) NOPASSWD:ALL"
         users.append(entry)
     setup = dict(users=users, disable_root=True, ssh_pwauth=False, ssh_deletekeys=True,
                  timezone="Europe/Zurich", growpart={"mode": "auto", "devices": ["/"]},
@@ -66,7 +67,7 @@ def seed(directory, cfg):
 
 
 def templates(directory, cfg, node):
-    import machines
+    from . import machines
     domain = machines.configure_xml(graphics.enable(domain_xml(cfg), node), cfg)
     for typ, xml in [("network", network_xml(cfg)), ("nwfilter", filter_xml(cfg)), ("domain", domain)]:
         path = directory / (typ + ".xml")
@@ -107,11 +108,13 @@ def create(cfg):
     config.validate(cfg)
     name = cfg["name"]
     state = state_dir(name)
+    activity.stage(_("Checking host requirements"))
     preflight(cfg)
     node = graphics.candidates(cfg["graphics"]["gpu"])[0]["node"]
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp)
         templates(directory, cfg, node)
+        activity.stage(_("Preparing Ubuntu image"))
         base = subprocess.check_output([ROOT / "scripts/image.sh"], text=True).strip()
         disk = directory / "system.qcow2"
         shutil.copyfile(base, disk)
@@ -125,12 +128,14 @@ def create(cfg):
             (state / "base-image").write_text(Path(base).name + "\n")
         finally:
             os.umask(old_mask)
+        activity.stage(_("Storage"))
         virsh("pool-define-as", name, "dir", "--target", pool_path(name))
         virsh("pool-build", name)
         virsh("pool-start", name)
         virsh("pool-autostart", name)
         upload(disk, "qcow2", cfg)
         upload(directory / "seed.iso", "raw", cfg)
+        activity.stage(_("Network"))
         virsh("net-define", str(directory / "network.xml"))
         virsh("net-start", name)
         virsh("net-autostart", name)

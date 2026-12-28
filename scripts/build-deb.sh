@@ -11,11 +11,14 @@ app="$stage/usr/lib/ai-workspace"
 install -Dm644 packaging/control "$stage/DEBIAN/control"
 install -Dm644 packaging/control "$app/packaging/control"
 install -Dm644 README.md "$stage/usr/share/doc/ai-workspace/README.md"
+install -Dm644 assets/launcher.png "$stage/usr/share/doc/ai-workspace/assets/launcher.png"
 install -Dm755 ai "$app/ai"
 install -Dm755 scripts/image.sh "$app/scripts/image.sh"
 # Keep this list explicit so local scripts, keys and build products stay out.
-install -m644 config.py graphics.py i18n.py install.py launcher.py login.py machines.py provision.py \
-    remote.py ui_common.py ui_preferences.py workspace.py "$app/"
+for module in __init__ activity cli config diagnostics graphics i18n install launcher login \
+              machines provision remote ui_common ui_diagnostics ui_preferences workspace; do
+    install -Dm644 "src/ai_workspace/$module.py" "$app/src/ai_workspace/$module.py"
+done
 for file in templates/*.yaml guest/*.sh guest/*.py locale/fr/LC_MESSAGES/ai-workspace.mo; do
     [[ -f "$file" && ! -L "$file" ]] || { echo "Unexpected file: $file" >&2; exit 1; }
     install -Dm644 "$file" "$app/$file"
@@ -26,7 +29,9 @@ ln -s ../lib/ai-workspace/ai "$stage/usr/bin/aibox"
 # Reuse the same application ID and desktop actions as the local installer.
 app_id=$(cd "$app" && /usr/bin/python3 -EsB - <<'PY'
 from pathlib import Path
-import install
+import sys
+sys.path.insert(0, str(Path.cwd() / "src"))
+from ai_workspace import install
 install.ROOT = Path("/usr/lib/ai-workspace")
 entry = Path("../../share/applications") / (install.APP_ID + ".desktop")
 entry.write_text(install.desktop_entry(), encoding="utf8")

@@ -6,15 +6,11 @@ import sys
 import tempfile
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from i18n import LANGUAGE
-import config
-import launcher
-import graphics
-import machines
-import workspace
-from launcher import Adw, GLib, Gtk
-from ui_preferences import Agents, Hardware, Locations, NewMachine, Shares, Snapshots, YamlEditor
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from ai_workspace.i18n import LANGUAGE, _
+from ai_workspace import config, graphics, launcher, machines, workspace
+from ai_workspace.launcher import Adw, GLib, Gtk
+from ai_workspace.ui_preferences import Agents, Hardware, Locations, NewMachine, Shares, Snapshots, YamlEditor
 from gi.repository import Gio
 
 
@@ -43,7 +39,7 @@ def check():
     Gtk.Settings.get_default().set_property('gtk-enable-animations', False)
     gpu = dict(id="pci-0000:10:00.0", label="AMD Radeon Graphics", node="/dev/dri/renderD128",
                driver="amdgpu", kind="integrated", vram=2147483648)
-    live = {"gpu": gpu, "state": "running", "cpu": 8, "memory": 20, "disk": 40,
+    live = {"gpu": gpu, "state": "running", "cpu": 8, "memory": 20, "disk": 40, "dev_sudo": False,
             "cpu_percent": 18, "memory_used": 5.9, "disk_used": 19.6,
             "shared_folders": [], "accel3d": True, "file_transfer": True, "clipboard": True,
             "ip": "192.168.241.2", "mac": "52:54:00:af:41:02"}
@@ -87,7 +83,27 @@ def check():
         assert window.desktop.get_label() == ("Ouvrir le bureau" if fr else "Open desktop")
         assert window.terminal.get_label() == ("Terminal SSH" if fr else "SSH terminal")
         assert window.get_width() > 350 and window.get_height() > 320
+        assert window.diagnostics.get_sensitive()
+        assert gpu["label"] not in window.subtitle.get_text()
         render(window, paint)
+
+        def audit(name, view):
+            adjustment = view.scroll.get_vadjustment()
+            print(name, "scroll", adjustment.get_upper() - adjustment.get_page_size())
+
+        if base := os.environ.get("AI_UI_AUDIT"):
+            for kind in (Hardware, Agents, Shares, Locations, YamlEditor, Snapshots, NewMachine):
+                preview = kind(window)
+                spin()
+                preview.present(None)
+                root_window = preview.get_root()
+                preview_paint = Gtk.WidgetPaintable.new(root_window)
+                spin(400)
+                with patch.dict(os.environ, AI_UI_VIEW=str(Path(base) / f"{LANGUAGE}-{kind.__name__}.png")):
+                    render(root_window, preview_paint, "AI_UI_VIEW")
+                preview.force_close()
+                spin()
+        audit("Main", window)
 
         def open_sheet(kind):
             window.sheet(kind)
@@ -96,6 +112,7 @@ def check():
             assert isinstance(dialog, kind)
             window.allocate(window.get_width(), window.get_height(), -1, None)
             print(kind.__name__, dialog.get_width(), dialog.get_height())
+            audit(kind.__name__, dialog)
             return dialog
 
         window.desktop.emit("clicked")
@@ -151,7 +168,48 @@ def check():
         live["accel3d"] = False
         window.paint()
         assert window.notice.get_revealed() and not window.desktop.get_sensitive()
+        assert window.diagnostics.get_sensitive()
+        with patch.object(window, "sheet") as show:
+            window.diagnostics.emit("activated")
+            show.assert_called_once_with(launcher.Diagnostics)
+            show.reset_mock()
+            window.error("Test failure")
+            dialog = window.get_visible_dialog()
+            assert dialog.get_default_response() == "close"
+            dialog.emit("response", "diagnose")
+            show.assert_called_once_with(launcher.Diagnostics)
+            dialog.force_close()
+            spin()
         live["accel3d"] = True
+        inventory = execute.return_value.stdout
+        titles = ["Settings", "Host tools", "Hardware virtualization", "Graphics card",
+                  "Virtualization service", "Virtual machine", "Network", "Storage", "SSH files",
+                  "SSH connection", "Ubuntu desktop", "Guest disk space", "Selected agents"]
+        checks = [dict(title=_(title), status="ok", detail=gpu["label"] if i == 3 else "")
+                  for i, title in enumerate(titles)]
+        execute.return_value.stdout = json.dumps({"checks": checks})
+        window.diagnostics.emit("activated")
+        spin(260)
+        report = window.get_visible_dialog()
+        assert isinstance(report, launcher.Diagnostics) and report.copy.get_sensitive()
+        assert execute.call_args.args[0][-2:] == ["doctor", "--json"]
+        assert _("Graphics card") in report.report
+        audit("Diagnostics", report)
+        report.copy.emit("clicked")
+        assert report.get_clipboard().get_content() is not None
+        for i, source in enumerate(("app", "libvirt", "guest"), 1):
+            execute.return_value.stdout = json.dumps({"lines": ["first", "last"]})
+            report.choice.set_selected(i)
+            spin(180)
+            assert execute.call_args.args[0][-4:] == ["logs", "--source", source, "--json"]
+            assert report.report == "last\nfirst"
+        execute.return_value.stdout = json.dumps({"ok": False, "error": "unavailable"})
+        report.reload.emit("clicked")
+        spin(160)
+        assert report.report == "unavailable"
+        report.force_close()
+        spin()
+        execute.return_value.stdout = inventory
         window.command(["agents", "update"], "Test")
         assert window.busy and not window.desktop.get_sensitive()
         spin(300)
@@ -167,6 +225,7 @@ def check():
             spin()
             agent = open_sheet(Agents)
             assert agent.agents["codex"].get_subtitle() == "1.2.3"
+            assert "gemini" in agent.agents
             agent.update("codex")
             dialog = window.get_visible_dialog()
             dialog.emit("response", "yes")
@@ -225,8 +284,14 @@ def check():
             settings = open_sheet(Hardware)
             assert all(w.get_active() for w in settings.switches.values())
             settings.switches["file_transfer"].set_active(False)
-            assert settings.read_form()["security"] == {"clipboard": True, "file_transfer": False}
+            assert settings.read_form()["security"] == {"clipboard": True, "file_transfer": False,
+                                                         "dev_sudo": False}
             settings.switches["file_transfer"].set_active(True)
+            settings.advanced.popup()
+            spin()
+            assert settings.advanced.get_popover().get_visible()
+            settings.advanced.popdown()
+            spin()
             settings.gpu.set_selected(2)
             assert settings.read_form()["graphics"]["gpu"] == gpu["id"]
             settings.gpu.set_selected(1)
@@ -245,6 +310,12 @@ def check():
             dialog.force_close()
             spin()
             yaml = open_sheet(YamlEditor)
+            draft = config.load()
+            draft["security"]["dev_sudo"] = True
+            yaml.editor.get_buffer().set_text(config.dumps(draft))
+            yaml.submit()
+            assert yaml.error.get_visible()
+            assert not config.load()["security"]["dev_sudo"]
             yaml.editor.get_buffer().set_text("name: bad")
             yaml.submit()
             assert yaml.error.get_visible()
@@ -256,7 +327,8 @@ def check():
             shares.edit(None)
             spin()
             edit = window.get_visible_dialog()
-            assert edit.get_title() == ("Partage VirtioFS" if fr else "VirtioFS share")
+            audit("SharedFolder", edit)
+            assert edit.get_title() == _("Shared folder")
             edit.buttons.get_first_child().emit("clicked")
             assert edit.error.get_visible()
             source = Path(root) / "partage"
@@ -267,7 +339,7 @@ def check():
             shares.submit()
             spin()
             assert "shared_folders" in window.changes
-            for _ in range(2):
+            for _attempt in range(2):
                 window.choose.popup()
                 spin()
                 assert window.choose.get_popover()
@@ -277,6 +349,7 @@ def check():
             assert window.add_machine.get_tooltip_text() == ("Nouvelle machine" if fr else "New machine")
             create = open_sheet(NewMachine)
             assert all(w.get_active() for w in create.switches.values())
+            assert not create.dev_sudo.get_active()
             create.switches["clipboard"].set_active(False)
             assert create.get_title() == ("Nouvelle machine" if fr else "New machine")
             assert all(field.get_active() for field in create.agents.values())
@@ -293,6 +366,7 @@ def check():
             create.period.set_selected(1)
             assert "4 vCPU" in create.hardware.get_subtitle()
             spin()
+            create.dev_sudo.set_active(True)
             live.clear()
             live["state"] = "missing"
             create.save()
@@ -300,8 +374,8 @@ def check():
             assert config.active_name() == "test-gnome"
             assert window.machine == "test-gnome"
             saved = config.load("test-gnome")
-            assert saved["security"] == {"clipboard": False, "file_transfer": True}
-            assert saved["agents"] == dict(codex=True, claude=False, vibe=True, opencode=False)
+            assert saved["security"] == {"clipboard": False, "file_transfer": True, "dev_sudo": True}
+            assert saved["agents"] == dict(codex=True, claude=False, vibe=True, opencode=False, gemini=True)
             assert saved["resources"]["cpu"] == 4
             assert saved["graphics"]["gpu"] == "power-save"
             assert saved["updates"] == dict(enabled=True, channel="daily")
@@ -313,6 +387,8 @@ def check():
             dialog = window.get_visible_dialog()
             assert ("40 Gio" if fr else "40 GiB") in dialog.get_body()
             assert "Mistral Vibe" in dialog.get_body() and "Claude Code" not in dialog.get_body()
+            assert "Antigravity" in dialog.get_body() and "dev" in dialog.get_body()
+            assert dialog.get_response_appearance("yes") == Adw.ResponseAppearance.DESTRUCTIVE
             dialog.emit("response", "yes")
             bootstrap = ["bootstrap", "--new-only"]
             assert command.call_args.args[0] == bootstrap

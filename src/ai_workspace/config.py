@@ -9,14 +9,15 @@ import tempfile
 
 import yaml
 
-from i18n import _
+from . import ROOT
+from .i18n import _
 
 
 DEFAULT_NAME = "ai-workspace"
 DEFAULT_TEMPLATE = "ubuntu-dev"
 BASE = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "ai-workspace"
-TEMPLATES = Path(__file__).resolve().parent / "templates"
-AGENTS = ("codex", "claude", "vibe", "opencode")
+TEMPLATES = ROOT / "templates"
+AGENTS = ("codex", "claude", "vibe", "opencode", "gemini")
 SYSTEM = {"distribution": "ubuntu", "version": "26.04", "desktop": "gnome",
           "language": "fr_CH", "keyboard": "ch-fr"}
 LIMITS = {"cpu": (1, 256), "memory": (4, 1024), "disk": (20, 16384)}
@@ -166,7 +167,13 @@ def validate(cfg, *, check_sources=True):
             r"auto|power-save|pci-[0-9a-f]{4}:[0-9a-f]{2}:[01][0-9a-f]\.[0-7]", gpu["gpu"]):
         raise ValueError(_("Unknown GPU. Use auto, power-save or an ID from aibox gpu list."))
     _network(cfg["network"])
-    _flags(cfg["security"], ("clipboard", "file_transfer"), "security")
+    # Omitted privileges never grant administrator access.
+    if isinstance(cfg["security"], dict):
+        cfg["security"].setdefault("dev_sudo", False)
+    _flags(cfg["security"], ("clipboard", "file_transfer", "dev_sudo"), "security")
+    # A missing opt-in for a new provider must never install it on an existing VM.
+    if isinstance(cfg["agents"], dict):
+        cfg["agents"].setdefault("gemini", False)
     _flags(cfg["agents"], AGENTS, "agents")
     _fields(cfg["updates"], ("enabled", "channel"), "updates")
     update = cfg["updates"]

@@ -3,7 +3,7 @@
 AI Workspace gives developers a persistent Ubuntu 26.04 GNOME desktop for coding
 agents, editors and browsers inside a local KVM guest. Keep the first run simple.
 One **Ubuntu Dev** template lets users choose tools and access at creation time.
-The [README](README.md) covers installation, product decisions and alternatives.
+The [README](README.md) covers installation, first use and troubleshooting.
 
 ## Start here
 
@@ -14,22 +14,31 @@ The [README](README.md) covers installation, product decisions and alternatives.
 - Run `./ai machines list` and `./ai --machine NAME paths` to identify the target.
   With system libvirt access, `status` and `config diff` inspect the actual VM.
   Specify `--machine NAME` before the command when working with multiple VMs.
+- For a startup problem, try `./ai --machine NAME doctor --json` and
+  `./ai --machine NAME logs -n 50`. Append `--source libvirt` for QEMU or service
+  events. `--source guest` explicitly reads Ubuntu service logs via `ops` on
+  a running guest. Inspect logs locally and redact private data before sharing.
 - For the next priorities and limits of previous testing, see [Handoff](#handoff).
 
-## Gitflow and review
+## Branches and review
 
-- Use Gitflow. Branch from `develop` for regular work and open a merge request
-  (pull request on GitHub) back to `develop`. Use a short, descriptive name such
-  as `feature/clipboard-settings`, `fix/desktop-black-screen`, `docs/setup` or
-  `chore/ci-dependencies`. Check the remote branches before choosing the base.
-- Prepare `release/*` from `develop` and urgent `hotfix/*` from `main`. Target
-  `main` for the release or hotfix and bring the changes back to `develop` via review.
-- Keep each change on its own branch. Never push directly to `main` or `develop`.
+- Use [xdubois/ai-workspace](https://github.com/xdubois/ai-workspace) as the private
+  upstream. Keep it private until the maintainer decides to publish it.
+- Branch from the latest `main`. Use a short, descriptive branch name such as
+  `feature/clipboard-settings`, `fix/desktop-black-screen` or `release/1.0.0`.
+- Open a merge request (pull request on GitHub) directly into `main` for each
+  change, including releases. Never push directly to `main`.
   Include the reason, tests run, untested hardware or guest behavior, and any
   impact on user data or permissions in the merge request. Leave merging to
   the maintainer unless explicitly asked.
 
 ## Architecture
+
+Host Python modules in the table below live under [src/ai_workspace](src/ai_workspace).
+Use package-relative imports inside the app. The root `ai` launcher resolves its own
+path and loads the package from `src/` both in a checkout and in the Debian package.
+The package defines `ROOT` for shared resources outside `src/`, including templates,
+guest scripts, translations, icons and packaging metadata.
 
 `init` writes a configuration. `bootstrap` creates the VM if needed, boots it,
 runs guest setup over SSH and installs host shortcuts. `desktop` starts the VM
@@ -37,11 +46,12 @@ if needed and opens the console. Use `./ai --help` for individual operations.
 
 | Area | Where to work |
 | --- | --- |
-| Entry points | `ai` dispatches CLI commands and starts the GTK 4 / libadwaita app. `launcher.py` owns the panel, `ui_preferences.py` the dialogs, and `ui_common.py` the shared widgets and background work. Keep blocking operations off the GTK thread. |
+| Entry points | `cli.py` dispatches CLI commands and starts the GTK 4 / libadwaita app. `launcher.py` owns the panel, `ui_preferences.py` the dialogs, and `ui_common.py` the shared widgets and background work. Keep blocking operations off the GTK thread. |
 | Configuration | `templates/ubuntu-dev.yaml` seeds new machines. `config.py` validates the strict schema and saves YAML atomically. YAML describes desired state. `machines.py` inspects libvirt XML, computes differences, applies managed changes and handles snapshots. |
 | Creation | `scripts/image.sh` prepares the Ubuntu image. `provision.py` builds cloud-init data and provisions storage, networking and the domain. `workspace.py` supplies paths, SSH configuration, virsh helpers and XML definitions. |
 | Boot and console | `graphics.py` selects a DRM render node on cold start. `remote.py` handles pending disk growth and mounts over SSH. `virt-manager` displays the local SPICE console. `login.py` handles confirmed password entry at the greeter. |
-| Guest setup | `remote.py` deploys `guest/` to `/usr/local/lib/aibox` and runs setup in order. `guest/post-install.sh` manages the update timer. `guest/agent-list.sh` and `guest/agents.sh` select and install Codex, Claude Code, Vibe and OpenCode. |
+| Guest setup | `remote.py` deploys `guest/` to `/usr/local/lib/aibox` and runs setup in order. `guest/post-install.sh` manages the update timer. `guest/agent-list.sh` and `guest/agents.sh` select and install Codex, Claude Code, Vibe, OpenCode and Antigravity CLI (selection `gemini`, command `agy`). |
+| Diagnostics | `diagnostics.py` runs checks and reads log sources. `ui_diagnostics.py` consumes the same CLI JSON in a worker. `activity.py` records limited events in `~/.local/share/ai-workspace/logs/<name>.log`. Never record raw shell output or command arguments. |
 | Distribution | `install.py` manages desktop and SSH integration. `packaging/control` supplies version, homepage and dependencies. Add new host modules to the explicit file list in `scripts/build-deb.sh`. |
 
 For a new setting, check the template, validation, initial XML, inspection,
@@ -64,7 +74,11 @@ editing separately. Avoid legacy profile or VM compatibility code unless request
   from SPICE. Enabling SPICE OpenGL caused black screens across GPUs. Automatic
   selection can retry another GPU on initialization failure. A pinned GPU must
   fail visibly. Keep the console local.
-- Run agents as `dev` without sudo. Reserve `ops` and its separate SSH key for
+- By default `dev` has no sudo. Only the explicit creation option
+  `security.dev_sudo` (`init --dev-sudo`) gives agents passwordless sudo inside
+  the guest. Keep the cloud-init policy consistent with libvirt metadata and
+  check effective permissions in `guest/check.sh`. Keep root login disabled.
+  Reserve `ops` and its separate SSH key for
   guest administration with passwordless sudo. Never mount the host's `.ssh`,
   forward its agent or expose its Docker socket by default.
 - `security.clipboard` and `security.file_transfer` default to `true` and can be
@@ -79,8 +93,8 @@ for dependencies and package inspection. These checks need no live VM.
 ```bash
 for file in scripts/*.sh guest/*.sh tests/*.sh update.sh; do bash -n "$file" || exit 1; done
 ./scripts/translations.py --check
-LANGUAGE=en /usr/bin/python3 -B -m unittest discover -s tests
-LANGUAGE=fr /usr/bin/python3 -B -m unittest discover -s tests
+LANGUAGE=en PYTHONPATH=src /usr/bin/python3 -B -m unittest discover -s tests
+LANGUAGE=fr PYTHONPATH=src /usr/bin/python3 -B -m unittest discover -s tests
 ./tests/ui.sh
 ./scripts/build-deb.sh
 git diff --check
@@ -99,17 +113,20 @@ Guest scripts run inside the VM only.
 
 ## Handoff
 
-At `1.0.0~rc6` (`1028748`), both language runs passed 74 tests each, GTK smoke
-tests passed, and the Debian package built locally. Snapshot deletion preserved
-the child snapshot on a disposable QCOW2 disk. The panel includes password copy,
-confirmed keyboard entry, snapshot deletion and About. Recheck the working tree
-and live state before relying on this baseline.
+RC7 includes diagnostics, Google Antigravity CLI, administrator mode and shorter
+GTK forms. The app and CLI use the same diagnostics. GTK tests cover English
+and French. Live checks on the standard VM returned healthy and both system
+and guest log sources were readable. The Antigravity download, verification
+and installation ran in a temporary home. Recheck current state before changes.
+
+Next validation on a disposable guest should cover `init --dev-sudo --agents gemini`
+followed by `bootstrap --new-only`, `check` and the guest launcher. Cloud-init and
+libvirt metadata were tested separately. No Google account was used.
 
 1. Verify clipboard round trips and a file drop in a signed-in GNOME session
    with harmless test data. Test each switch independently after a cold start.
    SPICE connectivity was confirmed. Password entry was tested with mocks only.
 2. Test Intel-only and NVIDIA-only hosts. Radeon passed hardware rendering after
    an NVIDIA EGL initialization failure on a mixed-GPU workstation.
-3. Before publishing, confirm the license with the maintainer and verify remote
-   CI. The configured [GitHub project](https://github.com/xdubois/ai-workspace)
-   link alone does not establish a Git remote or a published release.
+3. Before opening the repository to the public, confirm the license with the
+   maintainer and verify remote CI on the release revision.

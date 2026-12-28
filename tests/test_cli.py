@@ -2,21 +2,17 @@
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
-import runpy
+import subprocess
 import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
 
-import config
-import graphics
+from ai_workspace import cli, config, graphics, install, machines, provision, remote
 from guest import shares
-import install
-import machines
-import provision
-import remote
-import workspace as ws
+from ai_workspace import workspace as ws
 
 
 class CommandLine(unittest.TestCase):
@@ -27,13 +23,23 @@ class CommandLine(unittest.TestCase):
         self.enterContext(patch.dict("os.environ", HOME=tmp.name))
         self.enterContext(patch.object(config, "BASE", self.home / "config"))
         self.enterContext(patch.object(ws, "STATE", self.home / "state"))
-        self.entry = runpy.run_path(str(ws.ROOT / "ai"))["main"]
+        self.entry = cli.main
 
     def cli(self, *args):
         stream = io.StringIO()
         with contextlib.redirect_stdout(stream):
             self.entry(list(args))
         return stream.getvalue()
+
+    def test_launcher_finds_resources_from_an_unrelated_directory(self):
+        link = self.home / "aibox"
+        link.symlink_to(ws.ROOT / "ai")
+        env = {**os.environ, "XDG_CONFIG_HOME": str(self.home), "LANGUAGE": "fr"}
+        env.pop("PYTHONPATH", None)
+        for args, expected in [(("--version",), f"AI Workspace {ws.VERSION}"),
+                               (("config", "validate"), "Configuration valide")]:
+            actual = subprocess.check_output([link, *args], cwd=self.home, text=True, env=env)
+            self.assertEqual(actual.strip(), expected)
 
     def test_create_and_select(self):
         self.assertEqual(self.cli("templates"), "ubuntu-dev\n")
@@ -54,6 +60,27 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(paths["disk"], "/var/lib/libvirt/images/labo/system.qcow2")
         self.assertEqual(paths["state"], str(ws.state_dir("labo")))
         self.assertFalse(ws.state_dir("labo").exists())
+
+    def test_dev_sudo_is_explicit_and_limited_to_new_machines(self):
+        self.cli("init")
+        self.assertIs(config.load()["security"]["dev_sudo"], False)
+        with self.assertRaises(ValueError):
+            self.cli("init", "--dev-sudo")
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            self.cli("--machine", "labo", "init", "--dev")
+        self.cli("--machine", "labo", "init", "--dev-sudo")
+        self.assertIs(config.load("labo")["security"]["dev_sudo"], True)
+        self.assertIs(config.load()["security"]["dev_sudo"], False)
+
+    def test_check_passes_expected_guest_access(self):
+        cfg = config.from_template()
+        for flag, access in ((False, "standard"), (True, "sudo")):
+            cfg["security"]["dev_sudo"] = flag
+            with self.subTest(flag=flag), patch.object(remote, "run") as run:
+                remote.check(cfg)
+                self.assertEqual(run.call_args.args,
+                                 (ws.NAME, "bash", "-se", "--", remote.selected(cfg), access))
+                self.assertFalse(run.call_args.kwargs.get("admin"))
 
     def test_customize_ubuntu_dev(self):
         for name, selection, schedule in (("empty", "none", "off"), ("pair", "claude,vibe", "daily")):

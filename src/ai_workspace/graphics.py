@@ -8,9 +8,9 @@ import sys
 import tempfile
 from xml.etree import ElementTree as ET
 
-from i18n import _
-import config
-from workspace import cache_dir, virsh
+from .i18n import _
+from . import activity, config
+from .workspace import cache_dir, virsh
 
 DRM = Path("/sys/class/drm")
 DEV = Path("/dev/dri")
@@ -171,10 +171,12 @@ def ensure(name, node):
 def start(name, mode):
     cards = candidates(mode)
     for index, card in enumerate(cards):
+        activity.stage("GPU · " + card["label"])
         ensure(name, card["node"])
         try:
             virsh("start", name)
         except RuntimeError as exc:
+            activity.stage(str(exc))
             # Never retry a disk/network error, nor a VM that actually started.
             if not re.search(r"eglInitialize|EGL_NOT_INITIALIZED|render node init|virgl|OpenGL|/dev/dri/renderD",
                              str(exc), re.I) or virsh("domstate", name) != "shut off":

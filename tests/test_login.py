@@ -3,8 +3,7 @@ import subprocess
 import unittest
 from unittest.mock import call, patch
 
-import login
-import workspace
+from ai_workspace import login, workspace
 
 
 class PasswordEntry(unittest.TestCase):
