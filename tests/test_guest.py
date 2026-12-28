@@ -47,7 +47,7 @@ class GuestScripts(unittest.TestCase):
         for value in ["", "vibe,vibe", "codex,", ",claude", "none,vibe", "npm:pkg",
                       "codex=1.0", "codex=1.0.0;id", "vibe\nother", "opencode=../dev",
                       "codex=$(id)", "vibe --index x", "other", "codex,,opencode",
-                      "gemini=../agy", "agy", "gemini,gemini"]:
+                      "gemini=../agy", "agy", "gemini,gemini", "chatgpt", "claude-desktop"]:
             with self.subTest(value=value):
                 self.assertEqual(self.parse(value).returncode, 64)
 

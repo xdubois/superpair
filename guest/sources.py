@@ -218,19 +218,20 @@ def desktop_files_present(package, usr=Path("/usr")):
 
 def desktop_apps(repos, selected, *, update=False, apt_dir=Path("/etc/apt")):
     """Sync the optional APT sources. A one-off update owns only its targets."""
+    if not set(selected).issubset(repos):
+        raise ValueError("Unknown desktop app")
     pending = {}
     disabled = []
     repairs = []
-    for agent, repo in repos.items():
-        if update and agent not in selected:
+    for package, repo in repos.items():
+        if update and package not in selected:
             continue
         source, entry, keyring, pin = desktop_source(repo, apt_dir)
         managed = source.is_file() and source.read_text() == entry
-        if agent not in selected:
+        if package not in selected:
             if managed:
                 disabled.append((source, keyring, pin))
             continue
-        package, = repo["packages"]
         if source.exists() and not managed:
             raise ValueError(f"{package}: refusing to overwrite {source}")
         # A normal sync installs missing tools without upgrading an existing
@@ -239,20 +240,20 @@ def desktop_apps(repos, selected, *, update=False, apt_dir=Path("/etc/apt")):
                                 capture_output=True, text=True)
         if status.returncode == 0 and status.stdout == "installed":
             if not desktop_files_present(package):
-                repairs.append(agent)
+                repairs.append(package)
             elif not update and managed and keyring.is_file() and pin.is_file():
                 continue
-        pending[agent] = (source, entry, keyring, pin, verified_key(repo))
+        pending[package] = (source, entry, keyring, pin, verified_key(repo))
 
     for files in disabled:
         for path in files:
             path.unlink(missing_ok=True)
     if not pending:
         return
-    for agent, (source, entry, keyring, pin, key) in pending.items():
+    for package, (source, entry, keyring, pin, key) in pending.items():
         keyring.write_bytes(key)
         keyring.chmod(0o644)
-        pin.write_text(preferences(repos[agent]))
+        pin.write_text(preferences(repos[package]))
         source.write_text(entry)
     subprocess.run(["apt-get", "-o", "Acquire::Retries=3", "-o", "APT::Update::Error-Mode=any",
                     "update"], check=True)
@@ -292,7 +293,7 @@ def install_apt(data, group, *, reinstall=False):
                    check=True)
 
 
-def main(action, *agents):
+def main(action, *apps):
     if not Path("/etc/aibox-guest").is_file() or not Path("/dev/vda").is_block_device():
         raise SystemExit(64)
     catalog = LIB / "packages.json"
@@ -309,7 +310,7 @@ def main(action, *agents):
     elif os.geteuid() == 0 and action == "repositories":
         install_repositories(data["repositories"])
     elif os.geteuid() == 0 and action in ("install-desktop-apps", "update-desktop-apps"):
-        desktop_apps(data["desktop_repositories"], agents, update=action == "update-desktop-apps")
+        desktop_apps(data["desktop_repositories"], apps, update=action == "update-desktop-apps")
     elif os.geteuid() == 0 and action in ("system", "desktop", "apps"):
         install_apt(data, action)
     else:

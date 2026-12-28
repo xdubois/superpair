@@ -7,7 +7,7 @@ import subprocess
 import sys
 from xml.etree import ElementTree
 
-from . import activity, config, graphics, machines, packages, remote
+from . import activity, config, graphics, machines, remote
 from .i18n import _
 from . import workspace as ws
 
@@ -69,9 +69,7 @@ def _guest(name, cfg, add):
     if cfg:
         missing = [key for key, enabled in cfg["agents"].items()
                    if enabled and ("agy" if key == "gemini" else key) not in flags]
-        missing.extend(package for key, package in packages.DESKTOP_PACKAGES.items()
-                       if cfg["agents"][key] and package not in flags)
-        add("agents", _("Selected agents"), "warning" if missing else "ok",
+        add("agents", _("Selected agents and apps"), "warning" if missing else "ok",
             _("Missing: {agents}. Run aibox agents sync.").format(agents=", ".join(missing)) if missing else "")
 
 

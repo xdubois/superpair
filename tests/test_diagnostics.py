@@ -86,6 +86,16 @@ class Diagnostics(unittest.TestCase):
         self.ssh.side_effect = subprocess.TimeoutExpired("ssh", 5)
         self.assertEqual(self.keys()["ssh"], "error")
 
+    def test_only_selected_clients_are_required(self):
+        self.keys_on_disk()
+        cfg = config.from_template()
+        cfg["agents"] = {key: key in ("codex", "claude-desktop") for key in config.AGENTS}
+        config.save(cfg)
+        self.ssh.return_value = "connected\nsetup\ndesktop\ncodex\nclaude-desktop\n"
+        self.assertEqual(self.keys()["agents"], "ok")
+        self.ssh.return_value = "connected\nsetup\ndesktop\ncodex\nclaude\n"
+        self.assertEqual(self.keys()["agents"], "warning")
+
     def test_failed_start_is_private_and_separate_from_creation(self):
         self.start.side_effect = RuntimeError("EGL failed token=private")
         with self.assertRaises(RuntimeError):

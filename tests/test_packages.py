@@ -32,10 +32,10 @@ class CatalogTests(unittest.TestCase):
             ("repositories.docker.key", "https://example.org/key"),
             ("repositories.mozilla.fingerprint", "12345678"),
             ("repositories.vscode.suite", "stable\ntrusted=yes"),
-            ("desktop_repositories.codex.key", "https://example.org/key.gpg"),
-            ("desktop_repositories.claude.url", "https://downloads.claude.ai.example.org/apt"),
-            ("desktop_repositories.codex.packages", ["unrelated"]),
-            ("desktop_repositories.claude.packages", ["claude-desktop", "extra"]),
+            ("desktop_repositories.chatgpt.key", "https://example.org/key.gpg"),
+            ("desktop_repositories.claude-desktop.url", "https://downloads.claude.ai.example.org/apt"),
+            ("desktop_repositories.chatgpt.packages", ["unrelated"]),
+            ("desktop_repositories.claude-desktop.packages", ["claude-desktop", "extra"]),
             ("glab.project", "https://gitlab.com/api/v4/projects/42"),
             ("rust.dist_server", "https://example.org"),
             ("rust.channel", "nightly"),
@@ -114,7 +114,7 @@ class DesktopAppTests(unittest.TestCase):
 
     def test_first_install_fetches_both_selected_apps_together(self):
         self.run.return_value = SimpleNamespace(returncode=1, stdout="")
-        self.sync("codex", "claude", "gemini")
+        self.sync("chatgpt", "claude-desktop")
         command = self.run.call_args.args[0]
         self.assertEqual(command[-3:], ["install", "chatgpt", "claude-desktop"])
         self.assertIn("--no-remove", command)
@@ -122,13 +122,15 @@ class DesktopAppTests(unittest.TestCase):
         self.present.assert_not_called()
 
     def test_selection_scopes_packages_keys_pins_and_updates(self):
-        self.sync("vibe")
+        with self.assertRaisesRegex(ValueError, "Unknown desktop app"):
+            self.sync("codex")
+        self.sync()
         self.key.assert_not_called()
         self.run.assert_not_called()
         chatgpt = self.root / "sources.list.d/chatgpt.sources"
         claude = self.root / "sources.list.d/claude-desktop.list"
-        self.sync("codex")
-        self.key.assert_called_once_with(self.repos["codex"])
+        self.sync("chatgpt")
+        self.key.assert_called_once_with(self.repos["chatgpt"])
         self.assertEqual(self.run.call_args.args[0][-2:], ["install", "chatgpt"])
         self.assertIn(f"Signed-By: {self.root}/keyrings/ai-workspace-chatgpt.gpg", chatgpt.read_text())
         self.assertFalse(claude.exists())
@@ -138,16 +140,16 @@ class DesktopAppTests(unittest.TestCase):
 
         self.key.reset_mock()
         self.run.reset_mock()
-        self.sync("codex")
+        self.sync("chatgpt")
         self.key.assert_not_called()
         self.assertEqual(self.run.call_args.args[0][0], "dpkg-query")
-        self.sync("codex", "claude")
+        self.sync("chatgpt", "claude-desktop")
         self.assertIn(f"signed-by={self.root}/keyrings/ai-workspace-claude-desktop.asc", claude.read_text())
         self.assertEqual(self.run.call_args.args[0][-2:], ["install", "claude-desktop"])
-        self.sync("codex", update=True)
+        self.sync("chatgpt", update=True)
         self.assertEqual(self.run.call_args.args[0][-2:], ["install", "chatgpt"])
         self.assertTrue(claude.exists())
-        self.sync("claude")
+        self.sync("claude-desktop")
         self.assertFalse(chatgpt.exists())
         self.assertTrue(claude.exists())
         self.run.reset_mock()
@@ -159,15 +161,15 @@ class DesktopAppTests(unittest.TestCase):
         path = self.root / "sources.list.d/chatgpt.sources"
         path.write_text("# managed elsewhere\n")
         with self.assertRaisesRegex(ValueError, "overwrite"):
-            self.sync("codex")
+            self.sync("chatgpt")
         self.sync()
         self.assertEqual(path.read_text(), "# managed elsewhere\n")
         self.run.assert_not_called()
 
     def test_sync_repairs_a_missing_launcher_without_reinstalling_the_other_app(self):
-        self.sync("codex", "claude")
+        self.sync("chatgpt", "claude-desktop")
         self.present.side_effect = lambda package: package == "chatgpt"
-        self.sync("codex", "claude")
+        self.sync("chatgpt", "claude-desktop")
         command = self.run.call_args.args[0]
         self.assertIn("--reinstall", command)
         self.assertEqual(command[-2:], ["install", "claude-desktop"])
@@ -175,14 +177,14 @@ class DesktopAppTests(unittest.TestCase):
     def test_invalid_key_changes_nothing_and_untrusted_candidates_never_install(self):
         self.key.side_effect = [b"verified", ValueError("unexpected key")]
         with self.assertRaisesRegex(ValueError, "unexpected key"):
-            self.sync("codex", "claude")
+            self.sync("chatgpt", "claude-desktop")
         self.assertFalse(any(path.is_file() for path in self.root.rglob("*")))
         self.assertTrue(all(call.args[0][0] == "dpkg-query" for call in self.run.call_args_list))
         self.run.reset_mock()
         self.key.side_effect = None
         self.cache["chatgpt"].candidate.origins[0].trusted = False
         with self.assertRaisesRegex(ValueError, "chatgpt"):
-            self.sync("codex")
+            self.sync("chatgpt")
         self.assertEqual(self.run.call_count, 2)
         self.assertEqual(self.run.call_args.args[0][-1], "update")
 
