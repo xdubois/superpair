@@ -6,15 +6,7 @@ export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l
 echo 'gdm3 shared/default-x-display-manager select gdm3' | debconf-set-selections
 # Select the desktop recommendations explicitly. The Ubuntu Firefox transitional
 # package would pull a second browser alongside the Mozilla Debian package.
-apt-get -y -o Acquire::Retries=3 -o DPkg::Lock::Timeout=180 --no-install-recommends install \
-    ubuntu-desktop-minimal gdm3 ubuntu-session gsettings-ubuntu-schemas gnome-shell-ubuntu-extensions \
-    gnome-keyring libpam-gnome-keyring gnome-text-editor gnome-calculator gnome-disk-utility \
-    yaru-theme-gnome-shell yaru-theme-gtk yaru-theme-icon yaru-theme-sound ubuntu-wallpapers \
-    rtkit loupe papers gnome-logs file-roller gvfs-backends desktop-file-utils \
-    gir1.2-dbusmenu-glib-0.4 libayatana-appindicator3-1 \
-    ptyxis xwayland xdg-desktop-portal-gnome xdg-desktop-portal-gtk spice-vdagent \
-    language-pack-fr language-pack-gnome-fr fonts-ubuntu fonts-noto-color-emoji \
-    libgl1-mesa-dri libegl-mesa0 libgles2 libgbm1 mesa-utils mesa-vulkan-drivers
+python3 -I /usr/local/lib/aibox/sources.py desktop
 test -e /usr/share/wayland-sessions/ubuntu.desktop
 # The development account needs the unprivileged render node for SSH/EGL tests.
 # Access to the primary DRM node is granted by logind to the active local session.

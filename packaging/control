@@ -1,5 +1,5 @@
 Package: ai-workspace
-Version: 1.0.0~rc7
+Version: 1.0.0~rc8
 Homepage: https://github.com/xdubois/ai-workspace
 Architecture: amd64
 Section: devel

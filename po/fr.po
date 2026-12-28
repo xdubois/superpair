@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: AI Workspace 1.0\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-28 21:38+0100\n"
+"POT-Creation-Date: 2026-12-28 22:18+0100\n"
 "PO-Revision-Date: 2026-12-28 19:13+0000\n"
 "Last-Translator: AI Workspace contributors\n"
 "Language: fr\n"
@@ -568,6 +568,10 @@ msgstr "Installation des agents"
 msgid "Invalid YAML ({error})."
 msgstr "YAML invalide ({error})."
 
+#: src/ai_workspace/packages.py
+msgid "Invalid YAML in guest/packages.yml."
+msgstr "YAML incorrect dans guest/packages.yml."
+
 #: src/ai_workspace/machines.py
 msgid "Invalid administrator access setting in libvirt."
 msgstr "Accès administrateur mal défini dans libvirt."
@@ -584,6 +588,11 @@ msgstr "Réseau invalide. Utiliser 192.168.N.2 à .254 et la passerelle 192.168.
 #, python-brace-format
 msgid "Invalid or duplicate YAML key on line {line}."
 msgstr "Clé YAML invalide ou en double à la ligne {line}."
+
+#: src/ai_workspace/packages.py
+#, python-brace-format
+msgid "Invalid package catalog field: {field}"
+msgstr "Champ incorrect dans le catalogue des logiciels : {field}"
 
 #: src/ai_workspace/machines.py
 msgid "Invalid snapshot name. Use 1 to 64 letters, digits, periods, underscores or hyphens."

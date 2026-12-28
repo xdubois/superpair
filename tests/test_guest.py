@@ -9,11 +9,17 @@ import tarfile
 import tempfile
 import unittest
 
+from ai_workspace import packages
+
 
 GUEST = Path(__file__).resolve().parents[1] / "guest"
 
 
 class GuestScripts(unittest.TestCase):
+    def setUp(self):
+        self.catalog = Path(self.enterContext(tempfile.TemporaryDirectory())) / "packages.json"
+        self.catalog.write_text(json.dumps(packages.load()))
+
     def test_shell_syntax(self):
         for script in GUEST.glob("*.sh"):
             with self.subTest(script=script):
@@ -90,6 +96,7 @@ class GuestScripts(unittest.TestCase):
 set -euo pipefail
 source "$3"
 parse_agents "$1"
+catalog="$4"
 curl() {
     while [[ "$1" != -o ]]; do shift; done
     case "$3" in
@@ -110,7 +117,7 @@ curl() {
             manifest = home / "manifest.json"
 
             def sync(mode, agents="gemini", *, succeeds=True):
-                result = subprocess.run(["bash", "-ec", shell, "test", agents, mode, GUEST / "agent-list.sh"],
+                result = subprocess.run(["bash", "-ec", shell, "test", agents, mode, GUEST / "agent-list.sh", self.catalog],
                                         env={"HOME": tmp, "PATH": "/usr/bin:/bin"},
                                         capture_output=True, text=True)
                 self.assertEqual(result.returncode == 0, succeeds, result.stderr)
@@ -145,6 +152,7 @@ curl() {
             self.assertFalse(shortcut.exists())
             self.assertTrue(binary.exists())
 
+    @unittest.skipUnless(shutil.which("jq"), "Install jq to read the catalog")
     @unittest.skipIf(os.geteuid() == 0, "Agent hooks intentionally refuse root")
     def test_offline_sync_preserves_disabled_tools(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -154,11 +162,11 @@ curl() {
             binary.chmod(0o755)
             source = (GUEST / "agents.sh").read_text()
             source = source[source.index('mode=$2'):]
-            shell = 'set -eu\nsource "$3"\nparse_agents "$1"\n' + source
+            shell = 'set -eu\nsource "$3"\nparse_agents "$1"\ncatalog="$4"\n' + source
             env = {"HOME": tmp, "PATH": "/usr/bin:/bin"}
             shortcut = Path(tmp) / ".local/share/applications/ai-codex.desktop"
             for csv in ("codex=0.180.0", "none"):
-                result = subprocess.run(["bash", "-ec", shell, "test", csv, "install", GUEST / "agent-list.sh"],
+                result = subprocess.run(["bash", "-ec", shell, "test", csv, "install", GUEST / "agent-list.sh", self.catalog],
                                         env=env, capture_output=True, text=True)
                 self.assertEqual(0, result.returncode, result.stderr)
                 self.assertEqual(shortcut.exists(), csv != "none")
@@ -183,10 +191,11 @@ chmod +x "$HOME/.local/bin/vibe"
 set -euo pipefail
 source "$3"
 parse_agents "$1"
+catalog="$4"
 curl() {
     case "${!#}" in
-        https://registry.npmjs.org/@openai/codex/latest) echo '{"version":"0.180.0"}' ;;
-        https://pypi.org/pypi/mistral-vibe/json) echo '{"info":{"version":"3.2.9"}}' ;;
+        https://registry.npmjs.org/@openai/codex/latest) echo '{"name":"@openai/codex","version":"0.180.0"}' ;;
+        https://pypi.org/pypi/mistral-vibe/json) echo '{"info":{"name":"mistral-vibe","version":"3.2.9"}}' ;;
         *) return 64 ;;
     esac
 }
@@ -198,7 +207,7 @@ npm() {
 """ + source[source.index('mode=$2'):]
             for action in ("install", "update"):
                 result = subprocess.run(["bash", "-ec", shell, "test", "codex,vibe", action,
-                                         GUEST / "agent-list.sh"], env={"HOME": tmp, "PATH": "/usr/bin:/bin"},
+                                         GUEST / "agent-list.sh", self.catalog], env={"HOME": tmp, "PATH": "/usr/bin:/bin"},
                                         capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual((Path(tmp) / "downloads").read_text().splitlines(),

@@ -11,7 +11,7 @@ Run these commands from the project folder. Open the app as your regular user.
 ```bash
 sudo apt install python3-yaml desktop-file-utils
 ./scripts/build-deb.sh
-sudo apt install ./dist/ai-workspace_1.0.0~rc7_amd64.deb
+sudo apt install ./dist/ai-workspace_1.0.0~rc8_amd64.deb
 aibox
 ```
 
@@ -34,11 +34,13 @@ You can change settings, add agents and share folders from the app. To save a re
 | Category | Inside the VM |
 | --- | --- |
 | Desktop | Ubuntu 26.04 LTS, GNOME, Firefox, VS Code |
-| Development | Git, GitHub CLI, SSH, Python, uv, Node.js, npm, pnpm |
-| Containers and testing | Rootless Docker, Compose, Playwright, Chromium |
+| Development | Git, GitHub CLI (`gh`), GitLab CLI (`glab`), SSH, Python, uv, Node.js, npm, pnpm |
+| Containers and testing | Rootless Docker, Compose, Playwright with its own Chromium |
 | Optional agents | Codex, Claude Code, Mistral Vibe, OpenCode, Google Antigravity CLI (`agy`) |
 
-**Tested with** Ubuntu 26.04.1, QEMU 10.2.1, libvirt 12.0.0 and GNOME 50.1. Run `aibox agents list` while the VM is running to see your installed agent versions.
+See the [package list and sources](guest/packages.yml). Run `aibox agents list` while the VM is running to see your installed agent versions.
+
+**Tested with** Ubuntu 26.04.1, QEMU 10.2.1, libvirt 12.0.0 and GNOME 50.1.
 
 ## Troubleshooting
 

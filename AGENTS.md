@@ -51,6 +51,7 @@ if needed and opens the console. Use `./ai --help` for individual operations.
 | Creation | `scripts/image.sh` prepares the Ubuntu image. `provision.py` builds cloud-init data and provisions storage, networking and the domain. `workspace.py` supplies paths, SSH configuration, virsh helpers and XML definitions. |
 | Boot and console | `graphics.py` selects a DRM render node on cold start. `remote.py` handles pending disk growth and mounts over SSH. `virt-manager` displays the local SPICE console. `login.py` handles confirmed password entry at the greeter. |
 | Guest setup | `remote.py` deploys `guest/` to `/usr/local/lib/aibox` and runs setup in order. `guest/post-install.sh` manages the update timer. `guest/agent-list.sh` and `guest/agents.sh` select and install Codex, Claude Code, Vibe, OpenCode and Antigravity CLI (selection `gemini`, command `agy`). |
+| Software sources | [guest/packages.yml](guest/packages.yml) defines guest packages, repositories, signing fingerprints and tool versions. `packages.py` validates it before `remote.py` sends a root-owned JSON copy. `guest/sources.py` installs APT packages as root and GitLab CLI as `dev`. |
 | Diagnostics | `diagnostics.py` runs checks and reads log sources. `ui_diagnostics.py` consumes the same CLI JSON in a worker. `activity.py` records limited events in `~/.local/share/ai-workspace/logs/<name>.log`. Never record raw shell output or command arguments. |
 | Distribution | `install.py` manages desktop and SSH integration. `packaging/control` supplies version, homepage and dependencies. Add new host modules to the explicit file list in `scripts/build-deb.sh`. |
 
@@ -111,9 +112,19 @@ For live checks, `./ai --machine NAME check` can start the guest.
 `ai-workspace` machine with its original settings and no shared folders.
 Guest scripts run inside the VM only.
 
+For catalog changes, run `./scripts/check-sources.py --online` from the checkout.
+The weekly [source check](.github/workflows/sources.yml) checks public metadata
+separately from offline CI. If a key or URL changes, verify it independently
+with the publisher before changing the catalog and host validation.
+Keep Firefox as the desktop browser. Chromium belongs to Playwright only.
+Setup and scheduled updates resolve stable `glab` releases directly from GitLab
+and check the publisher's SHA-256 before replacing the binary.
+
 ## Handoff
 
-RC7 includes diagnostics, Google Antigravity CLI, administrator mode and shorter
+RC8 adds the guest package catalog and GitLab CLI. Test a clean installation
+on a disposable guest after changing the catalog or the APT preferences.
+RC7 introduced diagnostics, Google Antigravity CLI, administrator mode and shorter
 GTK forms. The app and CLI use the same diagnostics. GTK tests cover English
 and French. Live checks on the standard VM returned healthy and both system
 and guest log sources were readable. The Antigravity download, verification

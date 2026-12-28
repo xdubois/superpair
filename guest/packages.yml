@@ -1,0 +1,134 @@
+# Guest software for Ubuntu 26.04 amd64. This file ships with AI Workspace.
+# Review source and key changes in Git. VM settings only select agents.
+ubuntu:
+  system:
+    - unattended-upgrades
+    - dbus-user-session
+    - fonts-noto-color-emoji
+    - fonts-liberation
+    - fonts-dejavu-core
+    - xdg-utils
+    - xauth
+    - openssh-client
+    - openssh-server
+    - curl
+    - wget
+    - ca-certificates
+    - gnupg
+    - uidmap
+    - slirp4netns
+    - fuse-overlayfs
+    - iptables
+    - libnss3
+    - libnspr4
+    - libatk-bridge2.0-0t64
+    - libxkbcommon0
+    - libasound2t64
+    - libgbm1
+    - libxcomposite1
+    - libxdamage1
+    - libxrandr2
+    - libxfixes3
+  development:
+    - git
+    - gh
+    - tmux
+    - build-essential
+    - python3-venv
+    - python3-apt
+    - python3-pip
+    - nodejs
+    - npm
+    - jq
+    - ripgrep
+    - unzip
+    - zip
+  desktop:
+    - ubuntu-desktop-minimal
+    - gdm3
+    - ubuntu-session
+    - gsettings-ubuntu-schemas
+    - gnome-shell-ubuntu-extensions
+    - gnome-keyring
+    - libpam-gnome-keyring
+    - gnome-text-editor
+    - gnome-calculator
+    - gnome-disk-utility
+    - yaru-theme-gnome-shell
+    - yaru-theme-gtk
+    - yaru-theme-icon
+    - yaru-theme-sound
+    - ubuntu-wallpapers
+    - rtkit
+    - loupe
+    - papers
+    - gnome-logs
+    - file-roller
+    - gvfs-backends
+    - desktop-file-utils
+    - gir1.2-dbusmenu-glib-0.4
+    - libayatana-appindicator3-1
+    - ptyxis
+    - xwayland
+    - xdg-desktop-portal-gnome
+    - xdg-desktop-portal-gtk
+    - spice-vdagent
+    - language-pack-fr
+    - language-pack-gnome-fr
+    - fonts-ubuntu
+    - libgl1-mesa-dri
+    - libegl-mesa0
+    - libgles2
+    - mesa-utils
+    - mesa-vulkan-drivers
+
+# Each APT source gets its own keyring. Verify a new primary fingerprint
+# independently with the publisher before replacing one here.
+repositories:
+  docker:
+    url: https://download.docker.com/linux/ubuntu
+    suite: resolute
+    component: stable
+    key: https://download.docker.com/linux/ubuntu/gpg
+    fingerprint: 9DC858229FC7DD38854AE2D88D81803C0EBFCD88
+    packages: [docker-ce, docker-ce-cli, containerd.io, docker-ce-rootless-extras, docker-buildx-plugin, docker-compose-plugin]
+  mozilla:
+    url: https://packages.mozilla.org/apt
+    suite: mozilla
+    component: main
+    key: https://packages.mozilla.org/apt/repo-signing-key.gpg
+    fingerprint: 35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3
+    packages: [firefox, firefox-l10n-fr]
+  vscode:
+    url: https://packages.microsoft.com/repos/code
+    suite: stable
+    component: main
+    key: https://packages.microsoft.com/keys/microsoft.asc
+    fingerprint: BC528686B50D79E339D3721CEB3E94ADBE1229CF
+    packages: [code]
+
+# gitlab.com/gitlab-org/cli. Resolve the latest stable release by project ID.
+glab:
+  project: https://gitlab.com/api/v4/projects/34675721
+  archive: glab_{version}_linux_amd64.tar.gz
+  checksums: checksums.txt
+
+registries:
+  npm: https://registry.npmjs.org
+  pypi: https://pypi.org
+  antigravity:
+    manifest: https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json
+    downloads: https://storage.googleapis.com/antigravity-public/antigravity-cli
+
+tools:
+  pnpm: {package: pnpm, version: 12.31.0}
+  playwright: {package: '@playwright/test', version: 1.66.1, browser: chromium}
+  uv: {package: uv, version: 0.14.0}
+
+# Latest stable versions from each registry. The template controls selection.
+agents:
+  codex:    {source: npm, package: '@openai/codex'}
+  claude:   {source: npm, package: '@anthropic-ai/claude-code'}
+  vibe:     {source: pypi, package: mistral-vibe}
+  opencode: {source: npm, package: '@opencode/cli'}
+  gemini:   {source: antigravity, package: antigravity}

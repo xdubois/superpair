@@ -5,7 +5,7 @@ set -euo pipefail
 [[ -f /etc/aibox-guest && -b /dev/vda && "$EUID" == 0 ]] || exit 64
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 lib=/usr/local/lib/aibox
-for path in "$lib" "$lib"/{post-install,agent-list,agents}.sh; do
+for path in "$lib" "$lib"/{post-install,agent-list,agents}.sh "$lib/sources.py" "$lib/packages.json"; do
     [[ ! -L "$path" && "$(stat -c %u "$path")" == 0 && $(stat -c %a "$path") != *[2367]? &&
        $(stat -c %a "$path") != *[2367] ]] || {
         if [[ ${AIBOX_LANG:-en} == fr ]]; then
@@ -29,6 +29,12 @@ parse_agents "$csv"
 [[ "$frequency" == off || "$frequency" == daily || "$frequency" == weekly ]] || exit 64
 [[ "$mode" == install || "$mode" == update || "$mode" == scheduled ]] || exit 64
 
+as_dev() {
+    runuser -u dev -- /usr/bin/env -i HOME=/home/dev USER=dev LOGNAME=dev LANG=C.UTF-8 \
+        AIBOX_LANG="${AIBOX_LANG:-en}" PATH=/usr/bin:/bin "$@" 9>&-
+}
+
+status=0
 if [[ "$mode" == scheduled ]]; then
     export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l
     apt() { apt-get -o Acquire::Retries=3 -o DPkg::Lock::Timeout=300 -o APT::Update::Error-Mode=any "$@"; }
@@ -36,12 +42,12 @@ if [[ "$mode" == scheduled ]]; then
     apt -y --no-remove --with-new-pkgs --no-install-recommends \
         -o Dpkg::Options::=--force-confold upgrade
     apt clean
+    as_dev /usr/bin/python3 -I "$lib/sources.py" update-glab || status=$?
     mode=update
 fi
 
-runuser -u dev -- /usr/bin/env -i HOME=/home/dev USER=dev LOGNAME=dev LANG=C.UTF-8 \
-    AIBOX_LANG="${AIBOX_LANG:-en}" PATH=/usr/bin:/bin /usr/bin/bash "$lib/agents.sh" "$csv" "$mode" 9>&-
-if [[ "$mode" == update ]]; then exit 0; fi
+as_dev /usr/bin/bash "$lib/agents.sh" "$csv" "$mode"
+if [[ "$mode" == update ]]; then exit "$status"; fi
 
 # Applying a new selection is distinct from a manual, one-off agent upgrade.
 printf '%s\n' "$csv" > /etc/aibox-agents
