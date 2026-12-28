@@ -4,12 +4,9 @@ import json
 import subprocess
 from copy import deepcopy
 
-import config
-import graphics
-import machines
-import workspace
-from i18n import _
-from ui_common import Adw, GLib, Gtk, Sheet, background, button, confirm, icon_button, label, row
+from . import config, graphics, machines, workspace
+from .i18n import _
+from .ui_common import Adw, GLib, Gtk, Sheet, background, button, confirm, icon_button, label, row
 from gi.repository import GObject
 
 AGENT_LABELS = {"codex": "Codex", "claude": "Claude Code", "vibe": "Mistral Vibe", "opencode": "OpenCode",

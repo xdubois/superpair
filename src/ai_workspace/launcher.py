@@ -1,15 +1,12 @@
 """Native AI Workspace panel. The CLI owns every machine-changing operation."""
 import subprocess
 
-import config
-import login
-import machines
-import workspace
-from i18n import _
-from install import APP_ID
-from ui_common import Adw, GLib, Gtk, Pango, background, button, confirm, icon_button, label, row
-from ui_diagnostics import Diagnostics
-from ui_preferences import Agents, Hardware, NewMachine, Shares, Snapshots, confirm_creation, sharing_summary
+from . import config, login, machines, workspace
+from .i18n import _
+from .install import APP_ID
+from .ui_common import Adw, GLib, Gtk, Pango, background, button, confirm, icon_button, label, row
+from .ui_diagnostics import Diagnostics
+from .ui_preferences import Agents, Hardware, NewMachine, Shares, Snapshots, confirm_creation, sharing_summary
 from gi.repository import Gio
 
 

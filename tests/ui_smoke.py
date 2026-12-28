@@ -6,15 +6,11 @@ import sys
 import tempfile
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from i18n import LANGUAGE, _
-import config
-import launcher
-import graphics
-import machines
-import workspace
-from launcher import Adw, GLib, Gtk
-from ui_preferences import Agents, Hardware, Locations, NewMachine, Shares, Snapshots, YamlEditor
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from ai_workspace.i18n import LANGUAGE, _
+from ai_workspace import config, graphics, launcher, machines, workspace
+from ai_workspace.launcher import Adw, GLib, Gtk
+from ai_workspace.ui_preferences import Agents, Hardware, Locations, NewMachine, Shares, Snapshots, YamlEditor
 from gi.repository import Gio
 
 

@@ -10,11 +10,9 @@ import tempfile
 import uuid
 
 import yaml
-from i18n import _
-import activity
-import config
-import graphics
-from workspace import (ROOT, aliases, pool_path, state_dir, start, ssh_config, virsh,
+from .i18n import _
+from . import activity, config, graphics
+from .workspace import (ROOT, aliases, pool_path, state_dir, start, ssh_config, virsh,
                        domain_xml, network_xml, filter_xml)
 
 
@@ -69,7 +67,7 @@ def seed(directory, cfg):
 
 
 def templates(directory, cfg, node):
-    import machines
+    from . import machines
     domain = machines.configure_xml(graphics.enable(domain_xml(cfg), node), cfg)
     for typ, xml in [("network", network_xml(cfg)), ("nwfilter", filter_xml(cfg)), ("domain", domain)]:
         path = directory / (typ + ".xml")

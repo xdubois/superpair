@@ -2,21 +2,17 @@
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
-import runpy
+import subprocess
 import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
 
-import config
-import graphics
+from ai_workspace import cli, config, graphics, install, machines, provision, remote
 from guest import shares
-import install
-import machines
-import provision
-import remote
-import workspace as ws
+from ai_workspace import workspace as ws
 
 
 class CommandLine(unittest.TestCase):
@@ -27,13 +23,23 @@ class CommandLine(unittest.TestCase):
         self.enterContext(patch.dict("os.environ", HOME=tmp.name))
         self.enterContext(patch.object(config, "BASE", self.home / "config"))
         self.enterContext(patch.object(ws, "STATE", self.home / "state"))
-        self.entry = runpy.run_path(str(ws.ROOT / "ai"))["main"]
+        self.entry = cli.main
 
     def cli(self, *args):
         stream = io.StringIO()
         with contextlib.redirect_stdout(stream):
             self.entry(list(args))
         return stream.getvalue()
+
+    def test_launcher_finds_resources_from_an_unrelated_directory(self):
+        link = self.home / "aibox"
+        link.symlink_to(ws.ROOT / "ai")
+        env = {**os.environ, "XDG_CONFIG_HOME": str(self.home), "LANGUAGE": "fr"}
+        env.pop("PYTHONPATH", None)
+        for args, expected in [(("--version",), f"AI Workspace {ws.VERSION}"),
+                               (("config", "validate"), "Configuration valide")]:
+            actual = subprocess.check_output([link, *args], cwd=self.home, text=True, env=env)
+            self.assertEqual(actual.strip(), expected)
 
     def test_create_and_select(self):
         self.assertEqual(self.cli("templates"), "ubuntu-dev\n")

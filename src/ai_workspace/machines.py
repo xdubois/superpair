@@ -5,10 +5,9 @@ import tempfile
 import time
 from xml.etree import ElementTree as ET
 
-from i18n import _
-import config
-import graphics
-from workspace import ACCESS_NS, pool_path, state_dir, virsh
+from .i18n import _
+from . import config, graphics
+from .workspace import ACCESS_NS, pool_path, state_dir, virsh
 
 GIB = 1024 ** 3
 _samples = {}

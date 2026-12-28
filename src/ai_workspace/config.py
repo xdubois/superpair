@@ -9,13 +9,14 @@ import tempfile
 
 import yaml
 
-from i18n import _
+from . import ROOT
+from .i18n import _
 
 
 DEFAULT_NAME = "ai-workspace"
 DEFAULT_TEMPLATE = "ubuntu-dev"
 BASE = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "ai-workspace"
-TEMPLATES = Path(__file__).resolve().parent / "templates"
+TEMPLATES = ROOT / "templates"
 AGENTS = ("codex", "claude", "vibe", "opencode", "gemini")
 SYSTEM = {"distribution": "ubuntu", "version": "26.04", "desktop": "gnome",
           "language": "fr_CH", "keyboard": "ch-fr"}

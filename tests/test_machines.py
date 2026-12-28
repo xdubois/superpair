@@ -6,10 +6,7 @@ import unittest
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
-import config
-import graphics
-import machines
-import workspace
+from ai_workspace import config, graphics, machines, workspace
 
 
 class ManagedDomain(unittest.TestCase):

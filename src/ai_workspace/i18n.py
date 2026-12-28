@@ -1,10 +1,11 @@
 """Application messages use English source strings and standard gettext catalogs."""
 import gettext
 import os
-from pathlib import Path
+
+from . import ROOT
 
 DOMAIN = "ai-workspace"
-LOCALEDIR = Path(__file__).resolve().parent / "locale"
+LOCALEDIR = ROOT / "locale"
 
 
 def detect_language(env=None):

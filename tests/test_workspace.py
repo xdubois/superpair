@@ -7,12 +7,8 @@ from xml.etree import ElementTree as ET
 
 import yaml
 
-import config
-import graphics
-import machines
-import install
-import provision
-import workspace as vm
+from ai_workspace import config, graphics, install, machines, provision
+from ai_workspace import workspace as vm
 
 
 class ConfigTests(unittest.TestCase):

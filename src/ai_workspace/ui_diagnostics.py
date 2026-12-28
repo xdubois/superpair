@@ -2,9 +2,9 @@
 import json
 import subprocess
 
-import diagnostics
-from i18n import _
-from ui_common import Adw, Gtk, Pango, background, icon_button, label
+from . import diagnostics
+from .i18n import _
+from .ui_common import Adw, Gtk, Pango, background, icon_button, label
 
 
 class Diagnostics(Adw.Dialog):

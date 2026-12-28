@@ -22,6 +22,8 @@ The [README](README.md) covers installation, product decisions and alternatives.
 
 ## Branches and review
 
+- Use [xdubois/ai-workspace](https://github.com/xdubois/ai-workspace) as the private
+  upstream. Keep it private until the maintainer decides to publish it.
 - Branch from the latest `main`. Use a short, descriptive branch name such as
   `feature/clipboard-settings`, `fix/desktop-black-screen` or `release/1.0.0`.
 - Open a merge request (pull request on GitHub) directly into `main` for each
@@ -32,13 +34,19 @@ The [README](README.md) covers installation, product decisions and alternatives.
 
 ## Architecture
 
+Host Python modules in the table below live under [src/ai_workspace](src/ai_workspace).
+Use package-relative imports inside the app. The root `ai` launcher resolves its own
+path and loads the package from `src/` both in a checkout and in the Debian package.
+The package defines `ROOT` for shared resources outside `src/`, including templates,
+guest scripts, translations, icons and packaging metadata.
+
 `init` writes a configuration. `bootstrap` creates the VM if needed, boots it,
 runs guest setup over SSH and installs host shortcuts. `desktop` starts the VM
 if needed and opens the console. Use `./ai --help` for individual operations.
 
 | Area | Where to work |
 | --- | --- |
-| Entry points | `ai` dispatches CLI commands and starts the GTK 4 / libadwaita app. `launcher.py` owns the panel, `ui_preferences.py` the dialogs, and `ui_common.py` the shared widgets and background work. Keep blocking operations off the GTK thread. |
+| Entry points | `cli.py` dispatches CLI commands and starts the GTK 4 / libadwaita app. `launcher.py` owns the panel, `ui_preferences.py` the dialogs, and `ui_common.py` the shared widgets and background work. Keep blocking operations off the GTK thread. |
 | Configuration | `templates/ubuntu-dev.yaml` seeds new machines. `config.py` validates the strict schema and saves YAML atomically. YAML describes desired state. `machines.py` inspects libvirt XML, computes differences, applies managed changes and handles snapshots. |
 | Creation | `scripts/image.sh` prepares the Ubuntu image. `provision.py` builds cloud-init data and provisions storage, networking and the domain. `workspace.py` supplies paths, SSH configuration, virsh helpers and XML definitions. |
 | Boot and console | `graphics.py` selects a DRM render node on cold start. `remote.py` handles pending disk growth and mounts over SSH. `virt-manager` displays the local SPICE console. `login.py` handles confirmed password entry at the greeter. |
@@ -85,8 +93,8 @@ for dependencies and package inspection. These checks need no live VM.
 ```bash
 for file in scripts/*.sh guest/*.sh tests/*.sh update.sh; do bash -n "$file" || exit 1; done
 ./scripts/translations.py --check
-LANGUAGE=en /usr/bin/python3 -B -m unittest discover -s tests
-LANGUAGE=fr /usr/bin/python3 -B -m unittest discover -s tests
+LANGUAGE=en PYTHONPATH=src /usr/bin/python3 -B -m unittest discover -s tests
+LANGUAGE=fr PYTHONPATH=src /usr/bin/python3 -B -m unittest discover -s tests
 ./tests/ui.sh
 ./scripts/build-deb.sh
 git diff --check
@@ -120,6 +128,5 @@ libvirt metadata were tested separately. No Google account was used.
    SPICE connectivity was confirmed. Password entry was tested with mocks only.
 2. Test Intel-only and NVIDIA-only hosts. Radeon passed hardware rendering after
    an NVIDIA EGL initialization failure on a mixed-GPU workstation.
-3. Before publishing, confirm the license with the maintainer and verify remote
-   CI. The configured [GitHub project](https://github.com/xdubois/ai-workspace)
-   link alone does not establish a Git remote or a published release.
+3. Before opening the repository to the public, confirm the license with the
+   maintainer and verify remote CI on the release revision.

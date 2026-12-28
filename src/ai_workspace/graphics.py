@@ -8,10 +8,9 @@ import sys
 import tempfile
 from xml.etree import ElementTree as ET
 
-from i18n import _
-import activity
-import config
-from workspace import cache_dir, virsh
+from .i18n import _
+from . import activity, config
+from .workspace import cache_dir, virsh
 
 DRM = Path("/sys/class/drm")
 DEV = Path("/dev/dri")

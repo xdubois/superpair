@@ -235,7 +235,7 @@ An agent can read and transmit shared data. Write access also lets it modify or 
 
 ## What gets installed
 
-AI Workspace starts from the official [Ubuntu Cloud 26.04 LTS amd64 image](https://cloud-images.ubuntu.com/releases/26.04/release/). The [download script](scripts/image.sh) verifies the manifest signature against the Ubuntu keyring, then checks the image’s SHA-256 digest. [Cloud-init](provision.py) configures the accounts, local password, network, and disk. The guest uses the Ubuntu GNOME session from `ubuntu-desktop-minimal`, plus the applications selected in [desktop.sh](guest/desktop.sh). This keeps the installation smaller than the extended Ubuntu Desktop ISO installation.
+AI Workspace starts from the official [Ubuntu Cloud 26.04 LTS amd64 image](https://cloud-images.ubuntu.com/releases/26.04/release/). The [download script](scripts/image.sh) verifies the manifest signature against the Ubuntu keyring, then checks the image’s SHA-256 digest. [Cloud-init](src/ai_workspace/provision.py) configures the accounts, local password, network, and disk. The guest uses the Ubuntu GNOME session from `ubuntu-desktop-minimal`, plus the applications selected in [desktop.sh](guest/desktop.sh). This keeps the installation smaller than the extended Ubuntu Desktop ISO installation.
 
 | Component | Packages and sources |
 |---|---|
@@ -261,7 +261,7 @@ To add it to an existing VM, select **Agents and updates → Antigravity (Gemini
 
 ## Installation and updates
 
-AI Workspace [copies scripts](remote.py) to `/usr/local/lib/aibox` in the guest. System scripts run through `ops`. Agent downloads and installs through npm, uv and Google’s release service run as `dev`. The [post-install script](guest/post-install.sh) writes the selection to `/etc/aibox-agents` and configures the systemd timer. The [agent list and registries](guest/agents.sh) are defined in code. The YAML contains no executable commands.
+AI Workspace [copies scripts](src/ai_workspace/remote.py) to `/usr/local/lib/aibox` in the guest. System scripts run through `ops`. Agent downloads and installs through npm, uv and Google’s release service run as `dev`. The [post-install script](guest/post-install.sh) writes the selection to `/etc/aibox-agents` and configures the systemd timer. The [agent list and registries](guest/agents.sh) are defined in code. The YAML contains no executable commands.
 
 | Command | Effect |
 |---|---|
@@ -279,7 +279,7 @@ To check the next run and the log, open `aibox admin` and run `systemctl list-ti
 ## Isolation and limitations
 
 - **Hardware 3D is required.** [VirtIO-GPU with VirGL](https://www.qemu.org/docs/master/system/devices/virtio/virtio-gpu.html) uses a DRM render node on the host. The [SPICE console](https://libvirt.org/formatdomain.html#graphics-devices) is local and exposes no public port. `aibox check` draws into an EGL/GLES framebuffer, reads the color back, and rejects known software renderers. The desktop has been tested with Radeon and Mesa. Rendering uses host drivers. The VM receives no PCI passthrough, CUDA access, or dedicated VRAM.
-- **Each machine has its own NAT network.** The default machine uses bridge `virbr-ai` at `192.168.241.1` and guest address `192.168.241.2`. The [libvirt filter](workspace.py) allows SSH from this gateway, DNS to it, and outbound public connections over TCP 22/80/443 and UDP 123. It blocks specified private and local address ranges. HTTPS can carry data out of the VM. Public addresses reachable through a VPN may still be accessible. The filter does not restrict destinations by domain name.
+- **Each machine has its own NAT network.** The default machine uses bridge `virbr-ai` at `192.168.241.1` and guest address `192.168.241.2`. The [libvirt filter](src/ai_workspace/workspace.py) allows SSH from this gateway, DNS to it, and outbound public connections over TCP 22/80/443 and UDP 123. It blocks specified private and local address ranges. HTTPS can carry data out of the VM. Public addresses reachable through a VPN may still be accessible. The filter does not restrict destinations by domain name.
 - **Clipboard sharing is bidirectional.** By default, SPICE clipboard sharing and file transfers are enabled. The guest may receive sensitive data you copy on the host. Host directory mounts, SSH agent forwarding, and the host Docker socket are excluded by default. Use separate identities and limit their permissions on remote services.
 - **Protect the access files.** AI Workspace stores both SSH private keys and the initial plaintext password under `~/.local/share/ai-workspace/machines/<name>/`. The private directory uses mode 0700 and credentials use 0600. Never share it. The `ops` account has passwordless sudo in the guest. SSH records the server key on first connection. Investigate unexpected changes. Installation adds an `Include` to `~/.ssh/config` and saves any previous content in `ssh-config.before`.
 - **Data persists after uninstall.** Use `aibox paths` to locate the disk and cloud-init seed. Disks and snapshots may contain credentials. Use host disk encryption and keep separate backups. Removing the package leaves VMs and their settings in place.
@@ -336,10 +336,15 @@ Check QEMU’s permissions on `/dev/dri/renderD*`, the OpenGL and SPICE modules,
 
 ## Testing and packaging
 
+The host application lives in [src/ai_workspace](src/ai_workspace). The small
+[`ai` launcher](ai) loads it from the checkout or the Debian installation.
+[guest/](guest) contains the scripts deployed inside the VM, and [scripts/](scripts)
+contains build, download and translation tools. Run the checks from the repository root.
+
 ```bash
 sudo apt install libgtk-4-bin jq dpkg python3-babel
 ./scripts/translations.py --check
-/usr/bin/python3 -m unittest discover -s tests -v
+PYTHONPATH=src /usr/bin/python3 -m unittest discover -s tests -v
 ./tests/ui.sh
 ./scripts/build-deb.sh
 apt-get -s --no-remove install ./dist/ai-workspace_1.0.0~rc7_amd64.deb

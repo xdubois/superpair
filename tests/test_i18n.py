@@ -8,11 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import config
-import i18n
-import install
-import remote
-import workspace
+from ai_workspace import config, i18n, install, remote, workspace
 
 
 class Localization(unittest.TestCase):

@@ -3,19 +3,13 @@ from contextlib import redirect_stdout
 import io
 import json
 from pathlib import Path
-import runpy
 import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
-import activity
-import config
-import diagnostics
-import graphics
-import machines
-import remote
-import workspace as ws
+from ai_workspace import activity, cli, config, diagnostics, graphics, machines, remote
+from ai_workspace import workspace as ws
 
 
 class Diagnostics(unittest.TestCase):
@@ -31,7 +25,7 @@ class Diagnostics(unittest.TestCase):
         self.enterContext(patch.object(machines, "diff", return_value={}))
         self.ssh = self.enterContext(patch.object(diagnostics, "_ssh"))
         self.start = self.enterContext(patch.object(remote, "start"))
-        self.entry = runpy.run_path(str(ws.ROOT / "ai"))["main"]
+        self.entry = cli.main
 
     def invoke(self, *args):
         with redirect_stdout(io.StringIO()) as output:

@@ -4,8 +4,8 @@ import os
 import subprocess
 import tempfile
 
-from i18n import _
-from workspace import ROOT, aliases, ssh_config, state_dir
+from .i18n import _
+from .workspace import ROOT, aliases, ssh_config, state_dir
 
 APP_ID = "ch.local.AIWorkspace"
 

@@ -7,13 +7,9 @@ import subprocess
 import sys
 from xml.etree import ElementTree
 
-import activity
-import config
-import graphics
-from i18n import _
-import machines
-import remote
-import workspace as ws
+from . import activity, config, graphics, machines, remote
+from .i18n import _
+from . import workspace as ws
 
 ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError, ElementTree.ParseError)
 TOOLS = ("virsh", "virt-manager", "qemu-system-x86_64", "qemu-img", "ssh", "cloud-init", "genisoimage")

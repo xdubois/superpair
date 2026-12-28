@@ -6,11 +6,9 @@ import shlex
 import subprocess
 import tarfile
 
-from i18n import _, LANGUAGE
-import activity
-import config
-import machines
-import workspace as ws
+from .i18n import _, LANGUAGE
+from . import activity, config, machines
+from . import workspace as ws
 
 LIB = "/usr/local/lib/aibox"
 

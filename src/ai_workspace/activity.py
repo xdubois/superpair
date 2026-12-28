@@ -9,8 +9,8 @@ import re
 import stat
 import subprocess
 
-from i18n import _
-from workspace import log_path as path
+from .i18n import _
+from .workspace import log_path as path
 
 LIMIT = 256 * 1024
 _machine = ContextVar("machine", default=None)

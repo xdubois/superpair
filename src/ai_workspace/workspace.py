@@ -6,13 +6,12 @@ import subprocess
 import time
 from xml.sax.saxutils import quoteattr
 
-from i18n import _
-import config
+from . import ROOT, config
+from .i18n import _
 
 NAME = config.DEFAULT_NAME
 URI = "qemu:///system"
 ACCESS_NS = "urn:ai-workspace:access:1"
-ROOT = Path(__file__).resolve().parent
 with (ROOT / "packaging/control").open(encoding="utf-8") as _control:
     _metadata = Parser().parse(_control)
 VERSION = _metadata["Version"]
@@ -70,8 +69,8 @@ def state(name=NAME):
 
 
 def start(name=NAME):
-    import graphics
-    import machines
+    from . import graphics
+    from . import machines
     machines.verify_start(name)
     status = state(name)
     if status == "shut off":

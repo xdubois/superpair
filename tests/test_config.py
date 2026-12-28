@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import config
+from ai_workspace import config
 
 
 class Machines(unittest.TestCase):

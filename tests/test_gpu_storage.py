@@ -6,12 +6,9 @@ import unittest
 from unittest.mock import patch, call
 from xml.etree import ElementTree as ET
 
-import config
-from i18n import LANGUAGE
-import graphics
-import machines
-import provision
-import workspace as ws
+from ai_workspace import config, graphics, machines, provision
+from ai_workspace.i18n import LANGUAGE
+from ai_workspace import workspace as ws
 
 
 RADEON = dict(id="pci-0000:10:00.0", node="/dev/dri/renderD128", driver="amdgpu",

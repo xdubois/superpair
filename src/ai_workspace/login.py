@@ -5,9 +5,8 @@ import time
 
 import libvirt
 
-from i18n import _
-import machines
-import workspace
+from .i18n import _
+from . import machines, workspace
 
 # Only the generated hex alphabet. The Swiss French and US layouts share these keys.
 _KEYS = dict(zip("1234567890abcdef", (*range(2, 12), 30, 48, 46, 32, 18, 33)))

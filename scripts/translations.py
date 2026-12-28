@@ -32,14 +32,14 @@ ARGPARSE = (
 
 def extract():
     messages = Catalog(project="AI Workspace", charset="utf-8")
-    for source in [ROOT / "ai", *sorted(ROOT.glob("*.py"))]:
+    for source in sorted((ROOT / "src/ai_workspace").rglob("*.py")):
         tree = ast.parse(source.read_text(encoding="utf-8"), filename=str(source))
         for node in ast.walk(tree):
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "_":
                 if (len(node.args) != 1 or not isinstance(node.args[0], ast.Constant)
                         or not isinstance(node.args[0].value, str)):
                     raise ValueError(f"{source.name}:{node.lineno}: _() requires a literal message")
-                messages.add(node.args[0].value, locations=[(source.name, node.lineno)])
+                messages.add(node.args[0].value, locations=[(source.relative_to(ROOT).as_posix(), node.lineno)])
     for message in ARGPARSE:
         messages.add(message, locations=[("argparse", 0)])
     return messages

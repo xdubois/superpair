@@ -2,7 +2,7 @@
 import threading
 
 import gi
-from i18n import _
+from .i18n import _
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
