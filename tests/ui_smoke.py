@@ -1,4 +1,4 @@
-"""Exercise GTK with fake libvirt/SSH results and isolated profile storage."""
+"""Exercise GTK with fake libvirt/SSH results and isolated machine storage."""
 import json
 import os
 from pathlib import Path
@@ -99,12 +99,13 @@ def check():
             return dialog
 
         window.desktop.emit("clicked")
-        assert spawn.call_args.args[0][-3:] == ["--profile", "ai-workspace", "desktop"]
+        assert spawn.call_args.args[0][-3:] == ["--machine", "ai-workspace", "desktop"]
         window.terminal.emit("clicked")
         assert spawn.call_args.args[0][-1] == "ssh"
         window.admin.emit("activated")
         assert spawn.call_args.args[0][-1] == "admin"
-        (Path(root) / "desktop-password").write_text("test-only")
+        workspace.state_dir().mkdir(parents=True)
+        (workspace.state_dir() / "desktop-password").write_text("test-only")
         window.reveal()
         dialog = window.get_visible_dialog()
         assert dialog.get_extra_child().get_text() == "test-only"
@@ -217,7 +218,7 @@ def check():
                 window.choose.popdown()
                 spin()
 
-            assert window.add_profile.get_tooltip_text() == ("Nouvelle machine" if fr else "New machine")
+            assert window.add_machine.get_tooltip_text() == ("Nouvelle machine" if fr else "New machine")
             create = open_sheet(NewMachine)
             assert create.get_title() == ("Nouvelle machine" if fr else "New machine")
             assert all(field.get_active() for field in create.agents.values())
@@ -239,7 +240,7 @@ def check():
             create.save()
             spin()
             assert config.active_name() == "test-gnome"
-            assert window.profile == "test-gnome"
+            assert window.machine == "test-gnome"
             saved = config.load("test-gnome")
             assert saved["agents"] == dict(codex=True, claude=False, vibe=True, opencode=False)
             assert saved["resources"]["cpu"] == 4
@@ -254,13 +255,13 @@ def check():
             assert ("40 Gio" if fr else "40 GiB") in dialog.get_body()
             assert "Mistral Vibe" in dialog.get_body() and "Claude Code" not in dialog.get_body()
             dialog.emit("response", "yes")
-            bootstrap = ["bootstrap", "--new-only", "--allow-home-traversal"]
+            bootstrap = ["bootstrap", "--new-only"]
             assert command.call_args.args[0] == bootstrap
             dialog.force_close()
             spin()
 
             command.reset_mock()
-            window.add_profile.emit("clicked")
+            window.add_machine.emit("clicked")
             spin()
             create = window.get_visible_dialog()
             assert isinstance(create, NewMachine)
@@ -288,7 +289,7 @@ def check():
             dialog.force_close()
             spin()
             assert command.call_args.args[0] == bootstrap
-            assert window.profile == config.active_name() == "empty"
+            assert window.machine == config.active_name() == "empty"
             assert not any(config.load("empty")["agents"].values())
             assert not config.load("empty")["updates"]["enabled"]
             assert saved == config.load("test-gnome")
@@ -312,7 +313,7 @@ def check():
         def close_app():
             for item in Gtk.Window.list_toplevels():
                 if isinstance(item, launcher.Window) and item.get_visible():
-                    opened.append(item.profile)
+                    opened.append(item.machine)
                     item.close()
             return GLib.SOURCE_REMOVE
 

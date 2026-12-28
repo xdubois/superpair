@@ -15,7 +15,7 @@ STATE = Path.home() / ".local/share/ai-workspace"
 
 
 def state_dir(name=NAME):
-    return STATE if name == NAME else STATE / "profiles" / config.valid_name(name)
+    return STATE / "machines" / config.valid_name(name)
 
 
 def aliases(name=NAME):
@@ -24,10 +24,6 @@ def aliases(name=NAME):
 
 
 def pool_path(name):
-    return str(Path.home() / "AI Workspace" / config.valid_name(name))
-
-
-def legacy_pool_path(name):
     return f"/var/lib/libvirt/images/{config.valid_name(name)}"
 
 
@@ -35,14 +31,14 @@ def cache_dir():
     return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "ai-workspace"
 
 
-def locations(name, live):
-    disk = Path(live.get("disk_path") or Path(pool_path(name)) / "system.qcow2")
+def locations(name):
+    pool = Path(pool_path(name))
     return {
         "config": str(config.path(name)),
         "active": str(config.BASE / "active"),
         "state": str(state_dir(name)),
-        "disk": str(disk),
-        "seed": live["seed_path"] if "seed_path" in live else str(disk.parent / "seed.iso"),
+        "disk": str(pool / "system.qcow2"),
+        "seed": str(pool / "seed.iso"),
         "cache": str(cache_dir()),
         "libvirt": URI,
     }

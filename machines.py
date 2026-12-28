@@ -1,6 +1,5 @@
 """Read and reconcile managed libvirt domains. The guest OS is configured separately."""
 from pathlib import Path
-import os
 import re
 import tempfile
 import time
@@ -9,7 +8,7 @@ from xml.etree import ElementTree as ET
 from i18n import _
 import config
 import graphics
-from workspace import legacy_pool_path, pool_path, state_dir, virsh
+from workspace import pool_path, state_dir, virsh
 
 GIB = 1024 ** 3
 _samples = {}
@@ -20,7 +19,7 @@ def _disk_path(name):
 
 
 def verify_domain(name, xml=None):
-    """Never operate on a foreign VM just because its name matches a saved profile."""
+    """Never operate on a foreign VM just because its name matches a saved configuration."""
     config.valid_name(name)
     if xml is None:
         xml = virsh("dumpxml", "--inactive", name)
@@ -28,8 +27,7 @@ def verify_domain(name, xml=None):
     disk = root.find("./devices/disk[@device='disk']")
     source = disk.find("source") if disk is not None else None
     file = source.get("file") if source is not None else None
-    expected = (pool_path(name), legacy_pool_path(name))
-    pool = next((p for p in expected if file == p + "/system.qcow2"), None)
+    pool = pool_path(name)
     media = root.findall("./devices/disk[@device='cdrom']")
     nic = root.find("./devices/interface[@type='network']")
     if (root.tag != "domain" or root.get("type") != "kvm" or root.findtext("name") != name
@@ -37,7 +35,7 @@ def verify_domain(name, xml=None):
             or disk is None or disk.get("type") != "file"
             or disk.find("target[@dev='vda']") is None
             or disk.find("driver[@type='qcow2']") is None
-            or pool is None
+            or file != _disk_path(name)
             or len(root.findall("./devices/interface")) != 1 or nic is None
             or nic.find(f"source[@network='{name}']") is None
             or nic.find(f"filterref[@filter='{name}']") is None):
@@ -73,16 +71,6 @@ def _shares(root):
 def verify_start(name):
     """Check effective source paths again in case a directory changed after apply."""
     domain = verify_domain(name)
-    disk = Path(domain.find("./devices/disk[@device='disk']/source").get("file"))
-    if disk.parent == Path(pool_path(name)):
-        for path in (disk.parent.parent, disk.parent):
-            if (path.resolve() != path or path.stat().st_uid != os.getuid()
-                    or path.stat().st_mode & 0o022):
-                raise RuntimeError(_("Unsafe storage path ({path}).").format(path=path))
-        for source in domain.findall("./devices/disk/source"):
-            file = Path(source.get("file"))
-            if not file.is_file() or file.is_symlink():
-                raise RuntimeError(_("The volume is missing or is a symbolic link ({file}).").format(file=file))
     for share in _shares(domain):
         config.share_source(share["source"])
     return domain

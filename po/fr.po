@@ -108,19 +108,6 @@ msgstr "Agents à installer · {agents}"
 msgid "Aibox will retry the GPUs on the next cold start."
 msgstr "Nouvel essai au prochain démarrage à froid."
 
-#: provision.py
-#, python-brace-format
-msgid ""
-"Allow libvirt-qemu to traverse {directory} without listing its contents? Existing permissions "
-"still apply to known paths. [y/N]"
-msgstr ""
-"Autoriser libvirt-qemu à traverser {directory} sans en lister le contenu ? Les chemins connus "
-"restent soumis à leurs propres permissions. [o/N]"
-
-#: provision.py
-msgid "Another deployment is in progress."
-msgstr "Un autre déploiement est en cours."
-
 #: config.py
 msgid "Another machine already uses this subnet or MAC address."
 msgstr "Une autre machine utilise déjà ce sous-réseau ou cette adresse MAC."
@@ -219,6 +206,10 @@ msgstr "Support cloud-init"
 msgid "Command failed"
 msgstr "Commande impossible"
 
+#: ai
+msgid "Configured GPU"
+msgstr "GPU configuré"
+
 #: ui_preferences.py
 #, python-brace-format
 msgid "Configured · {gpu}."
@@ -267,15 +258,6 @@ msgstr "Créer l’instantané"
 #: launcher.py
 msgid "Creating snapshot…"
 msgstr "Création de l’instantané…"
-
-#: provision.py
-msgid "Creation canceled. Home directory permissions are unchanged."
-msgstr "Création annulée. Droits du dossier personnel inchangés."
-
-#: provision.py
-#, python-brace-format
-msgid "Custom ACL mask on {directory}. Check traversal permissions."
-msgstr "Masque ACL personnalisé sur {directory}. Vérifier les droits de traversée."
 
 #: machines.py
 msgid "Custom CPU topology detected. Adjust the vCPUs in virt-manager."
@@ -378,10 +360,6 @@ msgstr "Emplacements"
 msgid "File transfer"
 msgstr "Transfert de fichiers"
 
-#: ui_preferences.py
-msgid "Files will be created in these locations."
-msgstr "Les fichiers seront créés à ces emplacements."
-
 #: launcher.py
 msgid "Finish the current operation before switching machines."
 msgstr "Termine l’opération en cours avant de changer de machine."
@@ -394,11 +372,6 @@ msgstr "Fréquence"
 msgid "GPU selection saved. The change takes effect on the next cold start."
 msgstr "GPU enregistré. Le changement prendra effet au prochain démarrage à froid."
 
-#: provision.py
-#, python-brace-format
-msgid "Granting libvirt-qemu traversal permission only on {directory}"
-msgstr "Traversée uniquement pour libvirt-qemu sur {directory}"
-
 #: ui_preferences.py
 msgid "Graphics acceleration"
 msgstr "Accélération graphique"
@@ -406,14 +379,6 @@ msgstr "Accélération graphique"
 #: ui_preferences.py
 msgid "Hardware changes take effect when the VM is off."
 msgstr "Les changements matériels s’appliquent une fois la machine éteinte."
-
-#: ui_preferences.py
-msgid ""
-"If needed, libvirt-qemu will get permission to traverse your home folder and the folders leading "
-"to the volumes without listing their contents."
-msgstr ""
-"Le compte libvirt-qemu obtiendra si nécessaire le droit de traverser ton dossier personnel et les"
-" dossiers menant aux volumes, sans pouvoir en lister le contenu."
 
 #: ui_preferences.py
 msgid "In the VM"
@@ -473,6 +438,10 @@ msgstr "NOM"
 #: ai
 msgid "LIST"
 msgstr "LISTE"
+
+#: ui_preferences.py
+msgid "Libvirt manages the disk and cloud-init drive on this computer."
+msgstr "Libvirt gère le disque et le lecteur cloud-init sur cet ordinateur."
 
 #: provision.py
 #, python-brace-format
@@ -630,10 +599,6 @@ msgstr "Économie d’énergie"
 msgid "Private credentials"
 msgstr "Accès privés"
 
-#: ai
-msgid "Profile selection"
-msgstr "Sélection du profil"
-
 #: launcher.py
 msgid "RAM in GiB"
 msgstr "RAM en Gio"
@@ -652,8 +617,8 @@ msgstr "Lecture seule"
 
 #: ai
 #, python-brace-format
-msgid "Ready. Run aibox --profile {name} desktop or aibox --profile {name} ssh."
-msgstr "Prêt. Lancer aibox --profile {name} desktop ou aibox --profile {name} ssh."
+msgid "Ready. Run aibox --machine {name} desktop or aibox --machine {name} ssh."
+msgstr "Prêt. Lancer aibox --machine {name} desktop ou aibox --machine {name} ssh."
 
 #: ui_preferences.py
 msgid "Remove from machine"
@@ -952,11 +917,11 @@ msgstr "L’état de la machine a changé. Opération annulée."
 #: ui_preferences.py
 #, python-brace-format
 msgid ""
-"The VM {profile} will return to “{name}”. Later changes will be lost. Shared folders will not be "
+"The VM {machine} will return to “{name}”. Later changes will be lost. Shared folders will not be "
 "restored."
 msgstr ""
-"La machine {profile} reviendra à l’état « {name} ». Les changements ultérieurs seront perdus. Les"
-" dossiers partagés ne sont pas restaurés."
+"La machine {machine} reviendra à l’état « {name} ». Les changements ultérieurs seront perdus. Les"
+" dossiers partagés ne seront pas restaurés."
 
 #: install.py
 #, python-brace-format
@@ -981,11 +946,6 @@ msgstr "La configuration YAML est limitée à 64 Kio."
 msgid "The credentials folder contains private keys and the initial password."
 msgstr "Le dossier des accès contient les clés privées et le mot de passe initial."
 
-#: provision.py
-#, python-brace-format
-msgid "The directory {pool} already exists. Creation canceled."
-msgstr "Le dossier {pool} existe déjà. Création annulée."
-
 #: ui_preferences.py
 msgid "The file has changed. Reopen settings before continuing."
 msgstr "Le fichier a changé. Rouvre les réglages avant de poursuivre."
@@ -995,12 +955,8 @@ msgid "The file has changed. Review the settings before continuing."
 msgstr "Le fichier a changé. Vérifie les réglages avant de continuer."
 
 #: ai
-msgid "The libvirt settings differ from the YAML profile."
-msgstr "Écarts entre libvirt et le YAML."
-
-#: provision.py
-msgid "The libvirt-qemu account is missing. Check libvirt-daemon-system."
-msgstr "Compte libvirt-qemu introuvable. Vérifier libvirt-daemon-system."
+msgid "The libvirt settings differ from the YAML configuration."
+msgstr "Les paramètres libvirt diffèrent de la configuration YAML."
 
 #: config.py
 #, python-brace-format
@@ -1014,10 +970,6 @@ msgstr "Le réseau est défini à la création. Restaurer les valeurs initiales.
 #: ai
 msgid "The password can only be shown in an interactive terminal."
 msgstr "Afficher le mot de passe dans un terminal interactif uniquement."
-
-#: ai
-msgid "The profile changed while you were editing it."
-msgstr "Le profil a été modifié pendant l’édition."
 
 #: config.py
 msgid "The readonly field must be true or false."
@@ -1036,6 +988,10 @@ msgstr "Le calendrier couvre Ubuntu et les agents sélectionnés pendant le fonc
 msgid "The selected GPU is unavailable ({mode}). Choose an available GPU or use auto."
 msgstr "GPU imposé absent ({mode}). Choisir un GPU disponible ou le mode auto."
 
+#: ai
+msgid "The settings changed while you were editing them."
+msgstr "La configuration a changé pendant la modification."
+
 #: config.py
 msgid "The shared folder path must be absolute or start with ~/."
 msgstr "La source du partage doit être un chemin absolu ou commencer par ~/."
@@ -1044,18 +1000,9 @@ msgstr "La source du partage doit être un chemin absolu ou commencer par ~/."
 msgid "The snapshot and the VM have different shared folders."
 msgstr "Les partages de l’instantané diffèrent de ceux de la machine."
 
-#: machines.py
+#: machines.py provision.py
 msgid "The system volume does not belong to this machine."
 msgstr "Le volume système n’appartient pas à cette machine."
-
-#: machines.py
-#, python-brace-format
-msgid "The volume is missing or is a symbolic link ({file})."
-msgstr "Volume absent ou symbolique ({file})."
-
-#: ui_preferences.py
-msgid "The volumes are in your home folder."
-msgstr "Les volumes sont dans ton dossier personnel."
 
 #: ui_preferences.py
 msgid "These actions start the VM if it is off."
@@ -1069,9 +1016,9 @@ msgstr "Ces opérations démarrent la machine."
 msgid "These options allow sharing over SPICE."
 msgstr "Activer ces options ouvre un accès via SPICE."
 
-#: ui_preferences.py
-msgid "This VM still uses system storage. New VMs use your home folder."
-msgstr "Cette VM utilise le stockage système d’origine. Les nouvelles VM sont dans ton dossier personnel."
+#: ai
+msgid "This machine already exists. Use config edit."
+msgstr "Cette machine existe déjà. Utiliser config edit."
 
 #: config.py
 msgid "This machine requires Ubuntu 26.04 GNOME in Swiss French (fr_CH, ch-fr)."
@@ -1084,10 +1031,6 @@ msgstr "Ce nom existe déjà. Choisis un autre nom."
 #: config.py
 msgid "This name is reserved for administrator SSH aliases."
 msgstr "Nom réservé aux alias SSH administrateur."
-
-#: ai
-msgid "This profile already exists. Use config edit."
-msgstr "Profil existant. Utiliser config edit."
 
 #: ui_preferences.py
 msgid "Turning off an agent stops updates and preserves its data."
@@ -1141,21 +1084,6 @@ msgstr "Point de montage non géré."
 msgid "Unrecognized VM ({name}). Check the disk and network in libvirt."
 msgstr "Machine non reconnue ({name}). Vérifier le disque et le réseau dans libvirt."
 
-#: provision.py
-#, python-brace-format
-msgid "Unsafe VM directory ({directory})."
-msgstr "Dossier de machines non sécurisé ({directory})."
-
-#: machines.py
-#, python-brace-format
-msgid "Unsafe storage path ({path})."
-msgstr "Chemin de stockage non sécurisé ({path})."
-
-#: provision.py
-#, python-brace-format
-msgid "Unsupported home directory ({directory})."
-msgstr "Dossier personnel non pris en charge ({directory})."
-
 #: ui_preferences.py
 msgid "Update"
 msgstr "Mettre à jour"
@@ -1187,8 +1115,8 @@ msgid "Use /mnt/<name> with a name of up to 32 letters, digits, underscores or h
 msgstr "Cible attendue sous /mnt/<nom>, 32 caractères simples au maximum."
 
 #: ai
-msgid "Use init to create another profile."
-msgstr "Utiliser init pour créer un autre profil."
+msgid "Use init to create another machine."
+msgstr "Utiliser init pour créer une autre machine."
 
 #: config.py
 #, python-brace-format
@@ -1205,16 +1133,16 @@ msgstr "Machine démarrée"
 
 #: provision.py
 #, python-brace-format
-msgid "VM started. Run aibox --profile {name} setup to install the software."
-msgstr "VM démarrée. Installation des logiciels avec aibox --profile {name} setup."
+msgid "VM started. Run aibox --machine {name} setup to install the software."
+msgstr "VM démarrée. Installation des logiciels avec aibox --machine {name} setup."
 
 #: ui_preferences.py
 msgid "VM status unknown. Try again when connected."
 msgstr "État de la machine inconnu. Réessaie une fois la connexion rétablie."
 
 #: ai
-msgid "Valid profile"
-msgstr "Profil valide"
+msgid "Valid configuration"
+msgstr "Configuration valide"
 
 #: ui_preferences.py
 msgid "Validate and save"
@@ -1308,10 +1236,6 @@ msgstr "annoter localement un point de restauration"
 msgid "agents to install, e.g. codex,claude or none"
 msgstr "agents à installer, par exemple codex,claude ou none"
 
-#: ai
-msgid "allow libvirt-qemu to traverse the home directory if needed"
-msgstr "autoriser la traversée du dossier personnel par libvirt-qemu si nécessaire"
-
 #: argparse
 #, python-format
 msgid "ambiguous option: %(option)s could match %(matches)s"
@@ -1390,22 +1314,17 @@ msgstr "choix incorrect : %(value)r, voulais-tu dire %(closest)r ? (choisir parm
 msgid "libvirt connection"
 msgstr "Connexion libvirt"
 
-#: provision.py
-#, python-brace-format
-msgid "libvirt-qemu cannot traverse {directory}. Check the ACLs."
-msgstr "Droit de traversée refusé à libvirt-qemu sur {directory}. Vérifier les ACL."
-
-#: provision.py
-msgid ""
-"libvirt-qemu needs permission to traverse the home directory. Confirm with --allow-home-traversal"
-" or create the VM from the app."
-msgstr ""
-"Le compte libvirt-qemu a besoin du droit de traverser le dossier personnel. Confirmer avec "
-"--allow-home-traversal ou créer la VM depuis le panneau."
+#: ai
+msgid "list and select machines"
+msgstr "lister et sélectionner les machines"
 
 #: ai
 msgid "list available templates"
 msgstr "lister les modèles disponibles"
+
+#: ai
+msgid "machine to use for this command"
+msgstr "machine à utiliser pour cette commande"
 
 #: ai
 msgid "manage YAML settings and virtual hardware"
@@ -1418,10 +1337,6 @@ msgstr "gérer les agents"
 #: ai
 msgid "manage offline snapshots"
 msgstr "gérer les instantanés à froid"
-
-#: ai
-msgid "manage profiles"
-msgstr "gérer les profils"
 
 #: ai
 msgid "managed"
@@ -1469,10 +1384,6 @@ msgid "positional arguments"
 msgstr "arguments positionnels"
 
 #: ai
-msgid "profile to use for this command"
-msgstr "profil à utiliser pour cette commande"
-
-#: ai
 msgid "repeat the installation steps and check the VM"
 msgstr "réappliquer la post-installation puis vérifier la VM"
 
@@ -1490,8 +1401,8 @@ msgid "retry GPUs on the next VM start"
 msgstr "réessayer les GPU au prochain démarrage"
 
 #: ai
-msgid "save a new YAML profile"
-msgstr "enregistrer un nouveau profil YAML"
+msgid "save settings for a new machine"
+msgstr "enregistrer les réglages d’une nouvelle machine"
 
 #: ai
 msgid "show current VM resources and status"
@@ -1502,8 +1413,8 @@ msgid "show the initial password for dev in a terminal"
 msgstr "révéler le mot de passe initial de dev dans un terminal"
 
 #: ai
-msgid "show the profile’s file and volume locations"
-msgstr "afficher les emplacements des fichiers et volumes du profil"
+msgid "show the machine’s file and volume locations"
+msgstr "afficher les emplacements des fichiers et volumes de la machine"
 
 #: argparse
 msgid "show this help message and exit"

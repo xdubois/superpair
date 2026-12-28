@@ -21,16 +21,9 @@ class ManagedDomain(unittest.TestCase):
         self.enterContext(patch.dict("os.environ", HOME=directory.name))
         self.enterContext(patch.object(machines, "_samples", {}))
         self.enterContext(patch.object(machines, "virsh", side_effect=self.virsh))
-        old_ssh = self.home / ".local/share/ai-workspace/ssh.conf"
-        old_ssh.parent.mkdir(parents=True)
-        old_ssh.touch()
         self.enterContext(patch.object(graphics, "devices", return_value=[]))
-        pool = Path(workspace.pool_path(config.DEFAULT_NAME))
-        pool.parent.mkdir(mode=0o700)
-        pool.mkdir(mode=0o700)
-        for volume in ("system.qcow2", "seed.iso"):
-            (pool / volume).touch()
         self.cfg = config.load()
+        self.cfg["resources"]["disk"] = 20
         self.name = self.cfg["name"]
         self.xml = graphics.enable(workspace.domain_xml(self.cfg), "/dev/dri/renderD128")
         self.xml = self.xml.replace("</name>", "</name><uuid>eac8bd29-5ffd-4abb-890e-877feac43baf</uuid>")

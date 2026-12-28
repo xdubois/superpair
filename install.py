@@ -84,11 +84,10 @@ def launcher():
     target = home / ".local/share/applications" / (APP_ID + ".desktop")
     write(target, desktop_entry(), 0o644)
     subprocess.run(["desktop-file-validate", target], check=True)
-    for command in ("aibox", "ai-box"):
-        link = home / ".local/bin" / command
-        link.parent.mkdir(parents=True, exist_ok=True)
-        if not link.exists() and not link.is_symlink():
-            link.symlink_to(ROOT / "ai")
-        elif link.resolve() != ROOT / "ai":
-            raise RuntimeError(_("The command {command} is already in use.").format(command=command))
+    link = home / ".local/bin/aibox"
+    link.parent.mkdir(parents=True, exist_ok=True)
+    if not link.exists() and not link.is_symlink():
+        link.symlink_to(ROOT / "ai")
+    elif link.resolve() != ROOT / "ai":
+        raise RuntimeError(_("The command {command} is already in use.").format(command=link.name))
     print(target)

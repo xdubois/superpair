@@ -22,13 +22,13 @@ import workspace as ws
 def arguments(argv):
     setup_cli()
     parser = argparse.ArgumentParser(prog="aibox", description=_("AI Workspace · Isolated local Ubuntu desktop"))
-    parser.add_argument("--profile", metavar=_("NAME"), help=_("profile to use for this command"))
+    parser.add_argument("--machine", metavar=_("NAME"), help=_("machine to use for this command"))
     actions = parser.add_subparsers(dest="action", metavar=_("command"))
     for name, help_text in {
         "gui": _("open the app (default)"),
         "install": _("install shortcuts and SSH aliases for initialized VMs"),
         "templates": _("list available templates"),
-        "paths": _("show the profile’s file and volume locations"),
+        "paths": _("show the machine’s file and volume locations"),
         "create": _("create and start the VM without installing tools"),
         "bootstrap": _("create the VM if needed, install tools and run checks"),
         "setup": _("repeat the installation steps and check the VM"),
@@ -43,9 +43,6 @@ def arguments(argv):
         "admin": _("open a terminal as ops with sudo access"),
     }.items():
         sub = actions.add_parser(name, help=help_text)
-        if name in ("create", "bootstrap"):
-            sub.add_argument("--allow-home-traversal", action="store_true",
-                             help=_("allow libvirt-qemu to traverse the home directory if needed"))
         if name == "bootstrap":
             sub.add_argument("--new-only", action="store_true",
                              help=_("stop if a VM with this name already exists"))
@@ -54,13 +51,13 @@ def arguments(argv):
     gpu.add_parser("list")
     gpu.add_parser("set").add_argument("mode", help=_("auto, power-save or a PCI ID"))
     gpu.add_parser("retry", help=_("retry GPUs on the next VM start"))
-    init = actions.add_parser("init", help=_("save a new YAML profile"))
+    init = actions.add_parser("init", help=_("save settings for a new machine"))
     init.add_argument("--template", choices=config.templates(), default=config.DEFAULT_TEMPLATE)
     init.add_argument("--agents", metavar=_("LIST"), help=_("agents to install, e.g. codex,claude or none"))
     init.add_argument("--updates", choices=("off", "daily", "weekly"), help=_("automatic update frequency"))
-    profiles = actions.add_parser("profiles", help=_("manage profiles")).add_subparsers(dest="op", required=True)
-    profiles.add_parser("list")
-    profiles.add_parser("use").add_argument("name", metavar=_("NAME"))
+    selection = actions.add_parser("machines", help=_("list and select machines")).add_subparsers(dest="op", required=True)
+    selection.add_parser("list")
+    selection.add_parser("use").add_argument("name", metavar=_("NAME"))
     conf = actions.add_parser("config", help=_("manage YAML settings and virtual hardware"))
     conf.add_argument("op", choices=("path", "show", "edit", "validate", "diff", "apply"))
     agents = actions.add_parser("agents", help=_("manage agents")).add_subparsers(dest="op", required=True)
@@ -93,9 +90,9 @@ def edit(name):
         subprocess.run([*shlex.split(editor), str(file)], check=True)
         cfg = config.parse(file.read_text())
         if cfg["name"] != name:
-            raise ValueError(_("Use init to create another profile."))
+            raise ValueError(_("Use init to create another machine."))
         if (path.read_bytes() if path.exists() else None) != original:
-            raise RuntimeError(_("The profile changed while you were editing it."))
+            raise RuntimeError(_("The settings changed while you were editing them."))
         print(config.save(cfg))
 
 
@@ -109,7 +106,7 @@ def configuration(name, op):
         return print(config.dumps(cfg), end="")
     config.validate(cfg)
     if op == "validate":
-        return print(_("Valid profile"))
+        return print(_("Valid configuration"))
     if op == "diff":
         current = machines.inspect(name)
         if current["state"] == "missing":
@@ -127,7 +124,7 @@ def configuration(name, op):
     for key, (before, after) in changes.items():
         print(f"{key}  {before} → {after}")
     print(_("No hardware changes.") if not changes else
-          _("Settings applied.") if op == "apply" else _("The libvirt settings differ from the YAML profile."))
+          _("Settings applied.") if op == "apply" else _("The libvirt settings differ from the YAML configuration."))
 
 
 def manage_agents(cfg, args):
@@ -147,13 +144,13 @@ def manage_agents(cfg, args):
 
 def main(argv=None):
     args = arguments(argv)
-    name = config.valid_name(args.profile or config.active_name())
+    name = config.valid_name(args.machine or config.active_name())
     action = args.action or "gui"
     if action == "gui":
         from launcher import run
         return run(name)
     if action == "paths":
-        return print(json.dumps(ws.locations(name, machines.inspect(name)), ensure_ascii=False, indent=2))
+        return print(json.dumps(ws.locations(name), ensure_ascii=False, indent=2))
     if action == "gpu":
         if args.op == "retry":
             graphics.retry()
@@ -165,22 +162,22 @@ def main(argv=None):
             cfg["graphics"]["gpu"] = args.mode
             config.save(cfg)
             return print(_("GPU selection saved. The change takes effect on the next cold start."))
-        print(_("Profile selection"), cfg["graphics"]["gpu"], sep="  ")
+        print(_("Configured GPU"), cfg["graphics"]["gpu"], sep="  ")
         for card in graphics.devices():
             status = " · " + _("3D initialization failed in libvirt") if graphics.failed(card) else ""
             print(f"{card['id']}  {card['label']}  {card['node']}  {card['driver']}{status}")
         return
     if action == "templates":
         return print(*config.templates(), sep="\n")
-    if action == "profiles":
+    if action == "machines":
         if args.op == "use":
             return config.set_active(args.name)
-        for profile in config.profiles():
-            print("*" if profile == config.active_name() else " ", profile)
+        for machine in config.machine_names():
+            print("*" if machine == config.active_name() else " ", machine)
         return
     if action == "init":
         if config.path(name).exists() or (ws.state_dir(name) / "ssh.conf").exists():
-            raise ValueError(_("This profile already exists. Use config edit."))
+            raise ValueError(_("This machine already exists. Use config edit."))
         cfg = config.from_template(args.template, name)
         if args.agents is not None:
             agents = [] if args.agents == "none" else args.agents.split(",")
@@ -242,7 +239,7 @@ def main(argv=None):
         if not config.path(name).exists():
             config.save(cfg)
         if action == "create" or args.new_only or machines.inspect(name)["state"] == "missing":
-            provision.create(cfg, allow_home_traversal=args.allow_home_traversal)
+            provision.create(cfg)
         if action == "create":
             return
     if action == "agents" and args.op == "list":
@@ -255,7 +252,7 @@ def main(argv=None):
         if action == "bootstrap":
             install.install_ssh(cfg)
             install.launcher()
-            print(_("Ready. Run aibox --profile {name} desktop or aibox --profile {name} ssh.").format(name=name))
+            print(_("Ready. Run aibox --machine {name} desktop or aibox --machine {name} ssh.").format(name=name))
     elif action == "agents":
         manage_agents(cfg, args)
     elif action == "shares":

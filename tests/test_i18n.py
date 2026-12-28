@@ -49,9 +49,9 @@ class Localization(unittest.TestCase):
                 self.assertEqual(result.returncode, status, result.stderr)
                 return (result.stderr if status else result.stdout).strip()
 
-            self.assertEqual(run("fr_CH", "config", "validate"), "Profil valide")
-            self.assertEqual(run("en:fr", "config", "validate"), "Valid profile")
-            self.assertEqual(run("de_CH", "config", "validate"), "Valid profile")
+            self.assertEqual(run("fr_CH", "config", "validate"), "Configuration valide")
+            self.assertEqual(run("en:fr", "config", "validate"), "Valid configuration")
+            self.assertEqual(run("de_CH", "config", "validate"), "Valid configuration")
             self.assertIn("arguments positionnels", run("fr", "--help"))
             self.assertIn("positional arguments", run("en", "--help"))
             self.assertIn("arguments inconnus", run("fr", "--nope", status=2))

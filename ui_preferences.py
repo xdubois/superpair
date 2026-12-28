@@ -79,8 +79,6 @@ def confirm_creation(parent, cfg, action):
         details.append(sharing_summary(cfg))
     details.append(_("Ubuntu, GNOME and development tools will be downloaded. "
                      "Volumes will be stored in {path}.").format(path=workspace.pool_path(name)))
-    details.append(_("If needed, libvirt-qemu will get permission to traverse your home folder "
-                     "and the folders leading to the volumes without listing their contents."))
     details.append(_("Setup will add shortcuts and SSH aliases on the host. Keep this window open."))
     confirm(parent, _("Create VM?"), "\n\n".join(details), _("Create and install"), action)
 
@@ -181,14 +179,14 @@ class Editor(Sheet):
         try:
             if self.owner.status == "unknown":
                 raise ValueError(_("VM status unknown. Try again when connected."))
-            if cfg["name"] != self.owner.profile:
+            if cfg["name"] != self.owner.machine:
                 raise ValueError(_("Create a new machine to use a different name."))
             if self.owner.status != "missing":
                 if cfg["network"] != self.original["network"]:
                     raise ValueError(_("You can’t change an existing VM’s network."))
                 if cfg["resources"]["disk"] < (self.owner.live.get("disk") or 0):
                     raise ValueError(_("You can’t shrink an existing disk."))
-            if config.load(self.owner.profile) != self.original:
+            if config.load(self.owner.machine) != self.original:
                 raise ValueError(_("The file has changed. Reopen settings before continuing."))
             config.save(cfg)
         except (ValueError, OSError, RuntimeError) as error:
@@ -206,11 +204,8 @@ class Editor(Sheet):
 class Locations(Sheet):
     def __init__(self, owner):
         super().__init__(owner, _("File locations"))
-        files = workspace.locations(owner.profile, owner.live)
-        local = files["disk"] == workspace.pool_path(owner.profile) + "/system.qcow2"
-        description = _("Files will be created in these locations.") if owner.status == "missing" else (
-            _("The volumes are in your home folder.") if local else
-            _("This VM still uses system storage. New VMs use your home folder."))
+        files = workspace.locations(owner.machine)
+        description = _("Libvirt manages the disk and cloud-init drive on this computer.")
         volumes = self.group(_("Virtual machine"), description)
         personal = self.group(_("Settings and credentials"),
                               _("The credentials folder contains private keys and the initial password."))
@@ -256,9 +251,9 @@ class Hardware(Editor):
             self.switches[field] = widget
         advanced = self.group()
         row(advanced, _("File locations"), "folder-open-symbolic",
-            lambda: Locations(owner).present(self), workspace.locations(owner.profile, current)["disk"])
+            lambda: Locations(owner).present(self), workspace.locations(owner.machine)["disk"])
         row(advanced, _("Edit YAML"), "document-edit-symbolic", self.edit_yaml,
-            str(config.path(owner.profile)))
+            str(config.path(owner.machine)))
         if owner.status != "missing":
             row(advanced, _("Open virt-manager"), "preferences-system-symbolic", lambda: owner.launch("settings"))
             maintenance = self.group(_("Maintenance"), _("These actions start the VM if it is off."))
@@ -476,15 +471,15 @@ class Snapshots(Sheet):
         self.create = self.action(_("Create snapshot"), self.new, True)
         self.create.set_sensitive(owner.status == "shut off")
         self.items = self.group(_("Available snapshots"))
-        profile = owner.profile
-        background(lambda: machines.snapshot_list(profile), self.populate, self.fail)
+        machine = owner.machine
+        background(lambda: machines.snapshot_list(machine), self.populate, self.fail)
 
     def populate(self, snapshots):
         if not snapshots:
             self.items.add(Adw.ActionRow(title=_("No saved snapshots")))
         for name in snapshots:
             widget = Adw.ActionRow(title=name, use_markup=False)
-            note = machines.snapshot_note(self.owner.profile, name)
+            note = machines.snapshot_note(self.owner.machine, name)
             if note:
                 widget.set_subtitle(note)
             restore = button(_("Restore…"), lambda n=name: self.restore(n), valign=Gtk.Align.CENTER)
@@ -503,9 +498,9 @@ class Snapshots(Sheet):
         def execute():
             self.close()
             self.owner.command(["snapshot", "restore", name, "--yes"], _("Snapshot restored"))
-        note = machines.snapshot_note(self.owner.profile, name)
+        note = machines.snapshot_note(self.owner.machine, name)
         confirm(self, _("Restore this snapshot?"),
-                _("The VM {profile} will return to “{name}”. Later changes will be lost. "
-                  "Shared folders will not be restored.").format(profile=self.owner.profile, name=name)
+                _("The VM {machine} will return to “{name}”. Later changes will be lost. "
+                  "Shared folders will not be restored.").format(machine=self.owner.machine, name=name)
                 + ("\n\n" + note if note else ""),
                 _("Restore"), execute, destructive=True)

@@ -20,9 +20,7 @@ for file in templates/*.yaml guest/*.sh guest/*.py locale/fr/LC_MESSAGES/ai-work
     install -Dm644 "$file" "$app/$file"
 done
 install -d "$stage/usr/bin" "$stage/usr/share/applications"
-for command in aibox ai-box; do
-    ln -s ../lib/ai-workspace/ai "$stage/usr/bin/$command"
-done
+ln -s ../lib/ai-workspace/ai "$stage/usr/bin/aibox"
 
 # Reuse the same application ID and desktop actions as the local installer.
 app_id=$(cd "$app" && /usr/bin/python3 -EsB - <<'PY'

@@ -32,9 +32,9 @@ def pretty(value):
 
 
 class Window(Adw.ApplicationWindow):
-    def __init__(self, app, profile=None):
+    def __init__(self, app, machine=None):
         super().__init__(application=app, title="AI Workspace", default_width=520, default_height=656)
-        self.profile = profile or config.active_name()
+        self.machine = machine or config.active_name()
         self.cfg = None
         self.live = {}
         self.changes = {}
@@ -50,8 +50,8 @@ class Window(Adw.ApplicationWindow):
         self.settings = icon_button("emblem-system-symbolic", _("Machine settings"),
                                     lambda: self.sheet(Hardware))
         header.pack_start(self.settings)
-        self.add_profile = icon_button("list-add-symbolic", _("New machine"), lambda: self.sheet(NewMachine))
-        header.pack_start(self.add_profile)
+        self.add_machine = icon_button("list-add-symbolic", _("New machine"), lambda: self.sheet(NewMachine))
+        header.pack_start(self.add_machine)
         toolbar.add_top_bar(header)
         self.notice = Adw.Banner(use_markup=False)
         self.notice.connect("button-clicked", self.notice_action)
@@ -74,8 +74,8 @@ class Window(Adw.ApplicationWindow):
                        valign=Gtk.Align.CENTER, hexpand=True)
         self.choose = Gtk.MenuButton(css_classes=["flat"], halign=Gtk.Align.START,
                                      tooltip_text=_("Switch machine"))
-        self.choose.set_create_popup_func(self.profile_menu)
-        self.name = label(self.profile, "title-2", ellipsize=Pango.EllipsizeMode.END, max_width_chars=22)
+        self.choose.set_create_popup_func(self.machine_menu)
+        self.name = label(self.machine, "title-2", ellipsize=Pango.EllipsizeMode.END, max_width_chars=22)
         self.choose.set_child(self.name)
         self.choose.set_always_show_arrow(True)
         self.subtitle = label("", "dim-label", "caption", margin_start=10, wrap=True)
@@ -131,17 +131,17 @@ class Window(Adw.ApplicationWindow):
         GLib.source_remove(self.poll)
         return False
 
-    def profile_menu(self, menu):
+    def machine_menu(self, menu):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         scroll = Gtk.ScrolledWindow(child=box, max_content_height=350, propagate_natural_height=True,
                                     hscrollbar_policy=Gtk.PolicyType.NEVER)
         popover = Gtk.Popover(child=scroll)
         try:
-            profiles = config.profiles()
+            names = config.machine_names()
         except (ValueError, OSError) as error:
             return self.error(str(error))
-        for name in sorted(set(profiles) | {self.profile}):
-            item = button(("✓  " if name == self.profile else "") + name,
+        for name in sorted(set(names) | {self.machine}):
+            item = button(("✓  " if name == self.machine else "") + name,
                           lambda n=name: (popover.popdown(), self.select(n)), "flat")
             box.append(item)
         box.append(Gtk.Separator())
@@ -157,7 +157,7 @@ class Window(Adw.ApplicationWindow):
                 config.set_active(name)
         except (ValueError, OSError, RuntimeError) as error:
             return self.error(str(error))
-        self.profile = name
+        self.machine = name
         self.cfg = None
         self.live = {}
         self.problem = ""
@@ -174,7 +174,7 @@ class Window(Adw.ApplicationWindow):
 
     def reveal(self):
         try:
-            secret = (workspace.state_dir(self.profile) / "desktop-password").read_text().strip()
+            secret = (workspace.state_dir(self.machine) / "desktop-password").read_text().strip()
         except OSError as exc:
             return self.error(str(exc))
         dialog = Adw.AlertDialog(heading=_("dev account"), body=_("Initial desktop password"))
@@ -196,7 +196,7 @@ class Window(Adw.ApplicationWindow):
         dialog.present(self)
 
     def cli(self, *args):
-        return [str(workspace.ROOT / "ai"), "--profile", self.profile, *args]
+        return [str(workspace.ROOT / "ai"), "--machine", self.machine, *args]
 
     def launch(self, action):
         command = self.cli(action)
@@ -209,8 +209,8 @@ class Window(Adw.ApplicationWindow):
 
     def open_desktop(self):
         if self.status == "missing":
-            if not config.path(self.profile).exists():
-                self.sheet(NewMachine, self.profile)
+            if not config.path(self.machine).exists():
+                self.sheet(NewMachine, self.machine)
             else:
                 draft = self.cfg
                 confirm_creation(self, draft, lambda: self.create_machine(draft))
@@ -220,13 +220,13 @@ class Window(Adw.ApplicationWindow):
             self.command(["start"], _("VM started"), then=lambda: self.launch("desktop"))
 
     def create_machine(self, draft):
-        self.checked_command(draft, ["bootstrap", "--new-only", "--allow-home-traversal"],
+        self.checked_command(draft, ["bootstrap", "--new-only"],
                              _("VM configured"))
 
     def checked_command(self, draft, args, success):
         """Bind confirmation to the YAML that was shown in the dialog."""
         try:
-            if draft != config.load(self.profile):
+            if draft != config.load(self.machine):
                 return self.error(_("The file has changed. Review the settings before continuing."))
         except (OSError, ValueError) as exc:
             return self.error(str(exc))
@@ -307,7 +307,7 @@ class Window(Adw.ApplicationWindow):
     def reload(self):
         if not self.busy and not self.checking and not self.closed:
             self.checking = True
-            name = self.profile
+            name = self.machine
 
             def read():
                 cfg = config.load(name)
@@ -318,7 +318,7 @@ class Window(Adw.ApplicationWindow):
                 self.checking = False
                 if self.closed or self.busy:
                     return
-                if name != self.profile:
+                if name != self.machine:
                     self.reload()
                     return
                 self.problem = error
@@ -332,9 +332,9 @@ class Window(Adw.ApplicationWindow):
         running = self.status == "running"
         missing = self.status == "missing"
         ready = not self.busy and self.status in ("shut off", "running", "paused")
-        self.name.set_text(self.profile)
+        self.name.set_text(self.machine)
         self.choose.set_sensitive(not self.busy)
-        self.add_profile.set_sensitive(not self.busy)
+        self.add_machine.set_sensitive(not self.busy)
         self.settings.set_sensitive(bool(self.cfg) and not self.busy)
         incompatible = running and self.live.get("accel3d") is False
         self.desktop.set_sensitive((ready and not incompatible) or (missing and not self.busy))
@@ -390,7 +390,7 @@ class Window(Adw.ApplicationWindow):
             device = _("{gpu} · fallback").format(gpu=device)
         self.subtitle.set_text(f"Ubuntu 26.04  ·  GNOME{graphics}\n{ip}" + ("\n" + device if device else ""))
         self.subtitle.set_tooltip_text(gpu.get("node"))
-        aliases = {u: a for a, u in workspace.aliases(self.profile).items()}
+        aliases = {u: a for a, u in workspace.aliases(self.machine).items()}
         self.admin.set_subtitle("ssh " + aliases["ops"])
         self.terminal.set_tooltip_text("ssh " + aliases["dev"])
         desired = self.cfg["resources"]
@@ -408,21 +408,21 @@ class Window(Adw.ApplicationWindow):
             metric.update(capacity, used / total if used is not None else None)
 
 
-def run(initial_profile=None):
-    # Forward --profile to an existing instance, without changing the CLI default.
+def run(initial_machine=None):
+    # Forward --machine to an existing instance, without changing the CLI default.
     app = Adw.Application(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
 
     def command_line(application, command):
-        profile = config.valid_name(command.get_arguments()[1])
-        window = application.get_active_window() or Window(application, profile)
-        if window.profile != profile:
+        machine = config.valid_name(command.get_arguments()[1])
+        window = application.get_active_window() or Window(application, machine)
+        if window.machine != machine:
             if window.busy or window.get_visible_dialog():
                 window.present()
                 window.message(_("Finish the current operation before switching machines."))
                 return 1
-            window.select(profile, persist=False)
+            window.select(machine, persist=False)
         window.present()
         return 0
 
     app.connect("command-line", command_line)
-    return app.run(["aibox", initial_profile or config.active_name()])
+    return app.run(["aibox", initial_machine or config.active_name()])

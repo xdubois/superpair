@@ -37,20 +37,28 @@ class CommandLine(unittest.TestCase):
 
     def test_create_and_select(self):
         self.assertEqual(self.cli("templates"), "ubuntu-dev\n")
-        self.cli("--profile", "alpha", "init", "--template", "ubuntu-dev")
+        self.cli("--machine", "alpha", "init", "--template", "ubuntu-dev")
         self.assertEqual(config.load("alpha")["resources"]["memory"], 20)
         self.assertTrue(all(config.load("alpha")["agents"].values()))
         with self.assertRaises(ValueError):
-            self.cli("--profile", "alpha", "init")
-        self.cli("profiles", "use", "alpha")
+            self.cli("--machine", "alpha", "init")
+        self.cli("machines", "use", "alpha")
         self.assertEqual(self.cli("config", "path").strip(), str(config.path("alpha")))
-        self.assertIn("* alpha", self.cli("profiles", "list"))
-        self.assertEqual(self.cli("--profile", ws.NAME, "config", "path").strip(), str(config.path()))
+        self.assertIn("* alpha", self.cli("machines", "list"))
+        self.assertEqual(self.cli("--machine", ws.NAME, "config", "path").strip(), str(config.path()))
+
+    def test_paths_are_available_before_installation(self):
+        with patch.object(machines, "inspect") as inspect:
+            paths = json.loads(self.cli("--machine", "labo", "paths"))
+            inspect.assert_not_called()
+        self.assertEqual(paths["disk"], "/var/lib/libvirt/images/labo/system.qcow2")
+        self.assertEqual(paths["state"], str(ws.state_dir("labo")))
+        self.assertFalse(ws.state_dir("labo").exists())
 
     def test_customize_ubuntu_dev(self):
         for name, selection, schedule in (("empty", "none", "off"), ("pair", "claude,vibe", "daily")):
             with self.subTest(name=name):
-                self.cli("--profile", name, "init", "--agents", selection, "--updates", schedule)
+                self.cli("--machine", name, "init", "--agents", selection, "--updates", schedule)
                 cfg = config.load(name)
                 self.assertEqual(remote.selected(cfg), selection)
                 self.assertEqual(remote.frequency(cfg), schedule)
@@ -86,13 +94,13 @@ class CommandLine(unittest.TestCase):
                 patch.object(install, "install_ssh") as ssh:
             self.cli("bootstrap")
             self.cli("bootstrap")
-        create.assert_called_once_with(config.load(), allow_home_traversal=False)
+        create.assert_called_once_with(config.load())
         self.assertEqual(setup.call_count, 2)
         self.assertEqual(ssh.call_count, 2)
         self.assertTrue(config.path().exists())
         self.assertEqual(config.load()["resources"]["disk"], 40)
 
-    def test_invalid_edit_retains_profile(self):
+    def test_invalid_edit_retains_settings(self):
         path = config.save(config.load())
         original = path.read_bytes()
 
@@ -115,22 +123,22 @@ class CommandLine(unittest.TestCase):
             start.assert_not_called()
 
     def test_apply_pending_and_retry(self):
-        ws.STATE.mkdir()
-        (ws.STATE / "ssh.conf").touch()
+        ws.state_dir().mkdir(parents=True)
+        (ws.state_dir() / "ssh.conf").touch()
         changes = {"resources.disk": [20, 40], "shared_folders": [[], [{}]]}
         with patch.object(machines, "apply", return_value=changes), patch.object(graphics, "ensure"), \
                 patch.object(machines, "verify_domain"):
             self.cli("config", "apply")
-        self.assertTrue((ws.STATE / "grow").exists())
+        self.assertTrue((ws.state_dir() / "grow").exists())
         with patch.object(ws, "start"), patch.object(ws, "wait_ssh"), patch.object(remote, "deploy"), \
                 patch.object(remote, "run") as run, patch.object(remote, "sync_shares",
                     side_effect=[RuntimeError("mount failed"), None]) as mount:
             with self.assertRaises(RuntimeError):
                 self.cli("start")
-            self.assertFalse((ws.STATE / "grow").exists())
-            self.assertTrue((ws.STATE / "shares").is_file())
+            self.assertFalse((ws.state_dir() / "grow").exists())
+            self.assertTrue((ws.state_dir() / "shares").is_file())
             self.cli("start")
-            self.assertFalse((ws.STATE / "shares").exists())
+            self.assertFalse((ws.state_dir() / "shares").exists())
             run.assert_called_once_with(ws.NAME, "bash", remote.LIB + "/grow.sh", admin=True)
             self.assertEqual(mount.call_count, 2)
 

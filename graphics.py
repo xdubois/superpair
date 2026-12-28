@@ -105,9 +105,13 @@ def candidates(mode, cards=None):
     return sorted(cards, key=lambda c: (failed(c), order.index(c["kind"]), -c["vram"], c["id"]))
 
 
+def render_node(root):
+    gl = root.find("./devices/graphics[@type='egl-headless']/gl")
+    return gl.get("rendernode") if gl is not None else None
+
+
 def current(root, cards=None):
-    gl = root.find("./devices/graphics[@type='spice']/gl")
-    node = gl.get("rendernode") if gl is not None else None
+    node = render_node(root)
     if not node:
         return None
     resolved = str(Path(node).resolve())
@@ -120,7 +124,9 @@ def current(root, cards=None):
 def enabled(xml):
     root = ET.fromstring(xml)
     return (root.find("./devices/video/model[@type='virtio']/acceleration[@accel3d='yes']") is not None
-            and root.find("./devices/graphics[@type='spice']/gl[@enable='yes']") is not None)
+            and root.find("./devices/graphics[@type='spice']/listen[@type='none']") is not None
+            and root.find("./devices/graphics[@type='spice']/gl[@enable='yes']") is None
+            and bool(render_node(root)))
 
 
 def enable(xml, node):
@@ -131,10 +137,16 @@ def enable(xml, node):
     model = root.find("./devices/video/model[@type='virtio']")
     if model is None or spice is None or spice.find("listen[@type='none']") is None:
         raise RuntimeError(_("3D acceleration requires VirtIO with a local SPICE display and no public port."))
-    gl = spice.find("gl")
+    # Render with VirGL in QEMU. Send pixels over local SPICE so the viewer
+    # does not have to import a GPU buffer from a potentially different driver.
+    for gl in spice.findall("gl"):
+        spice.remove(gl)
+    egl = root.find("./devices/graphics[@type='egl-headless']")
+    if egl is None:
+        egl = ET.SubElement(root.find("devices"), "graphics", type="egl-headless")
+    gl = egl.find("gl")
     if gl is None:
-        gl = ET.SubElement(spice, "gl")
-    gl.set("enable", "yes")
+        gl = ET.SubElement(egl, "gl")
     gl.set("rendernode", node)
     accel = model.find("acceleration")
     if accel is None:
@@ -145,7 +157,7 @@ def enable(xml, node):
 
 def ensure(name, node):
     xml = virsh("dumpxml", "--inactive", name)
-    if enabled(xml) and ET.fromstring(xml).find("./devices/graphics/gl").get("rendernode") == node:
+    if enabled(xml) and render_node(ET.fromstring(xml)) == node:
         return
     if virsh("domstate", name) != "shut off":
         raise RuntimeError(_("Shut down the VM to enable 3D acceleration."))

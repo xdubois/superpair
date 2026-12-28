@@ -31,7 +31,7 @@ The GTK app and CLI follow the **host system language**. They support English an
 
 To try another language, close the control panel first and run `LANGUAGE=fr aibox` or `LANGUAGE=en aibox`. For a single CLI command, try `LANGUAGE=fr aibox --help`. The app checks `LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, then `LANG`. It recognizes regional variants such as `fr_CH` and `fr_CA`. With a list like `de:fr:en`, it uses the first supported language. Commands, YAML keys, and JSON fields are identical in both languages. External tools may use their own language settings.
 
-`ai-box` remains available as a compatibility alias. When running from a source checkout, you can substitute `./ai` for `aibox` in the commands below.
+When running from a source checkout, you can substitute `./ai` for `aibox` in the commands below.
 
 ### First installation on Ubuntu 26.04 amd64
 
@@ -40,7 +40,7 @@ Enable hardware virtualization in your UEFI settings. Your account needs access 
 **Install the local Debian package** if you’ve already [built it from source](#testing-and-packaging). Adjust the path as needed.
 
 ```bash
-sudo apt install ./dist/ai-workspace_1.0.0~rc4_amd64.deb
+sudo apt install ./dist/ai-workspace_1.0.0~rc5_amd64.deb
 kvm-ok
 virsh -c qemu:///system list --all
 ls /dev/dri/renderD*
@@ -54,7 +54,7 @@ sudo apt install python3 python3-yaml python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 \
   ptyxis virt-manager libvirt-clients libvirt-daemon-system qemu-system-x86 \
   qemu-system-modules-opengl qemu-system-modules-spice qemu-utils virtiofsd \
   cpu-checker iproute2 cloud-init-base genisoimage ubuntu-keyring ca-certificates \
-  curl gpgv openssl openssh-client desktop-file-utils sensible-utils libxml2-utils acl pciutils
+  curl gpgv openssl openssh-client desktop-file-utils sensible-utils libxml2-utils pciutils
 ./ai install
 ./ai
 ```
@@ -74,21 +74,19 @@ Select **Create VM** on first launch, or **+** to add a machine. [Ubuntu Dev](te
 
 Each machine gets its own YAML configuration, keys, password, disk, /24 network, filter, and MAC address. The disk grows as you use it, up to its configured capacity. Docker images, caches, and snapshots can consume space quickly.
 
-**Upgrading from a previous version** leaves existing machines and their settings in place, including machines created with the former Minimal and Secure templates. Scripts using those template names need to switch to `ubuntu-dev` or omit `--template`. To reproduce Minimal, choose only Codex and set 4 vCPUs and 8 GiB of RAM. For Secure’s previous defaults, deselect all agents and choose daily updates. Both used the same network and sharing policy as Ubuntu Dev.
-
 ### Create a machine from the CLI
 
-The CLI calls a machine’s saved settings a *profile*. Use `--profile` before the command for a one-time selection. The GTK selector and `profiles use` save the active machine.
+Use `--machine` before the command for a one-time selection. The GTK selector and `machines use` save the active machine.
 
 ```bash
 aibox templates
-aibox --profile labo init --agents codex,claude --updates weekly
-aibox --profile labo config edit
-aibox --profile labo bootstrap
-aibox profiles list
-aibox profiles use labo
+aibox --machine labo init --agents codex,claude --updates weekly
+aibox --machine labo config edit
+aibox --machine labo bootstrap
+aibox machines list
+aibox machines use labo
 aibox desktop
-aibox profiles use ai-workspace
+aibox machines use ai-workspace
 ```
 
 `init` only saves the YAML. Omit `--agents` to use the template defaults, pass a comma-separated list of `codex`, `claude`, `vibe`, and `opencode`, or use `--agents none`. The update choices are `off`, `daily`, and `weekly`. Use `bootstrap --new-only` to stop if a VM of the same name already exists.
@@ -102,7 +100,7 @@ aibox profiles use ai-workspace
 | Show the initial desktop password in a local terminal | `aibox password` |
 | Open a development shell without sudo | `aibox ssh` or `ssh ai` if already running |
 | Open an administrative shell with sudo inside the guest | `aibox admin` or `ssh ai-admin` if already running |
-| Connect to another running profile, such as `labo` | `ssh ai-labo`, `ssh ai-labo-admin` |
+| Connect to another running machine, such as `labo` | `ssh ai-labo`, `ssh ai-labo-admin` |
 | Test 3D rendering, the desktop, and installed tools | `aibox check` |
 
 ### Work with repositories and SSH keys
@@ -127,29 +125,24 @@ The panel shows CPU activity between samples, QEMU’s resident memory, and disk
 
 ## Where files live
 
-Open **⚙ Settings → File locations** to view and copy the current profile’s paths. `aibox paths` returns the same information as JSON. Run `aibox --profile labo paths` to inspect another VM without changing the active profile.
+Open **⚙ Settings → File locations** to view and copy the current machine’s paths. `aibox paths` returns the same information as JSON. Run `aibox --machine labo paths` to inspect another VM without changing the active machine.
 
 | Data | Default location on the host |
 |---|---|
-| Per-VM profile | `~/.config/ai-workspace/workspaces/<name>.yaml` |
-| Active profile name, after the first switch | `~/.config/ai-workspace/active` |
-| Disk and internal snapshots for new VMs | `~/AI Workspace/<name>/system.qcow2` |
-| Cloud-init seed image | `~/AI Workspace/<name>/seed.iso` |
-| Keys, initial password, and snapshot notes for the default profile | `~/.local/share/ai-workspace/` |
-| Private data for other profiles | `~/.local/share/ai-workspace/profiles/<name>/` |
+| Machine configuration | `~/.config/ai-workspace/workspaces/<name>.yaml` |
+| Active machine name, after the first switch | `~/.config/ai-workspace/active` |
+| Disk and internal snapshots | `/var/lib/libvirt/images/<name>/system.qcow2` |
+| Cloud-init seed image | `/var/lib/libvirt/images/<name>/seed.iso` |
+| SSH keys, initial password, and snapshot notes | `~/.local/share/ai-workspace/machines/<name>/` |
 | Downloaded Ubuntu image and GPU detection cache | `~/.cache/ai-workspace/` |
 
-`~` is the home directory of the account running AI Workspace. Set `XDG_CONFIG_HOME` and `XDG_CACHE_HOME` to change the configuration and cache directories. The Ubuntu Dev template supplies the initial settings. Upgrading the package leaves existing YAML files in place. VM storage directories are excluded from VirtioFS sharing.
-
-**Existing VMs** created before RC2 keep their volumes in `/var/lib/libvirt/images/<name>/`. AI Workspace checks the path registered in libvirt and leaves existing disks in place. Renaming directories or moving files by hand can break the absolute paths in domain, storage pool, and snapshot definitions.
+`~` is the home directory of the account running AI Workspace. Set `XDG_CONFIG_HOME` and `XDG_CACHE_HOME` to change the configuration and cache directories. The Ubuntu Dev template supplies the initial settings. Upgrading the package leaves existing YAML files in place.
 
 ### How QEMU accesses the disk
 
-System libvirt (`qemu:///system`) manages domains, pools, filters, and networks. Their names must be unique across the workstation. A private home directory can [prevent QEMU from traversing parent directories](https://libvirt.org/drvqemu.html). The creation dialog explains the required access. The interactive CLI asks for confirmation if the home directory lacks the required permission. For an unattended installation, `aibox bootstrap --allow-home-traversal` grants it explicitly.
+System libvirt (`qemu:///system`) manages the VM, its [directory storage pool](https://libvirt.org/storage.html#directory-pool), network, and filter. Machine names must be unique across the workstation. The app prepares the Ubuntu image in a temporary directory and uploads it through libvirt. QEMU can then access the disk without [traversing a private home directory](https://libvirt.org/drvqemu.html). AI Workspace leaves home directory permissions unchanged. Managing the system libvirt instance still requires local authorization.
 
-Where necessary, AI Workspace adds the ACL entry `u:libvirt-qemu:--x` to the home directory, `AI Workspace`, and the VM directory. This persistent entry lets the shared QEMU service account traverse known paths without granting permission to list directory contents. It does not propagate to subdirectories. File permissions and system policies still apply. The filesystem must support POSIX ACLs, and libvirt may change the owner of the volumes. Inspect the permissions with `getfacl "$HOME" "$HOME/AI Workspace"`.
-
-Shut the VM down before backing up its disk. Back up its profile and private access files separately.
+Use `aibox paths` to see the configured locations, even when libvirt is offline. Check free space on the filesystem containing `/var/lib/libvirt/images`. Disks and internal snapshots use that filesystem. A home directory backup covers your configuration and credentials by default only if it includes hidden directories. Back up the VM volumes separately while the machine is off. Moving them by hand can break paths registered in libvirt.
 
 ## Choose a GPU
 
@@ -174,13 +167,13 @@ aibox status
 aibox check
 ```
 
-Profiles without a `graphics` section default to `auto`. The selected GPU renders on the host through VirGL. OpenGL may work directly on the host while failing under libvirt. In automatic modes, AI Workspace remembers graphics initialization failures for the current user until the host reboots. After fixing a driver issue, run `aibox gpu retry` to retry on the next cold start. Pinning a GPU bypasses this cache. AI Workspace leaves global AppArmor rules and NVIDIA device permissions unchanged.
+The `graphics` section is required. The selected GPU renders on the host through VirGL. OpenGL may work directly on the host while failing under libvirt. In automatic modes, AI Workspace remembers graphics initialization failures for the current user until the host reboots. After fixing a driver issue, run `aibox gpu retry` to retry on the next cold start. Pinning a GPU bypasses this cache. AI Workspace leaves global AppArmor rules and NVIDIA device permissions unchanged.
 
 On the test workstation, NVIDIA driver 620.73.04 returned `EGL_NOT_INITIALIZED` for the RTX 5070 Ti under libvirt. The integrated Radeon then started GNOME and passed the hardware rendering test. Disk errors, network errors, and failures after the guest starts do not trigger a second boot.
 
 ## Edit the configuration
 
-The default profile is **`~/.config/ai-workspace/workspaces/ai-workspace.yaml`**. The directory respects `XDG_CONFIG_HOME`. Open the gear menu to edit settings in a form or select **Edit YAML**. The CLI tries `VISUAL`, then `EDITOR`, then `sensible-editor`. Saving validates the fields and replaces the file atomically. Keep secrets out of the YAML. Saving rewrites the formatting and drops comments.
+The default machine’s configuration file is **`~/.config/ai-workspace/workspaces/ai-workspace.yaml`**. The directory respects `XDG_CONFIG_HOME`. Open the gear menu to edit settings in a form or select **Edit YAML**. The CLI tries `VISUAL`, then `EDITOR`, then `sensible-editor`. Saving validates the fields and replaces the file atomically. Keep secrets out of the YAML. Saving rewrites the formatting and drops comments.
 
 YAML describes the desired configuration. **Libvirt stores the actual domain definition as XML.** AI Workspace reads that definition, shows differences, and changes only the fields it manages. Inspect the persistent XML with `virsh -c qemu:///system dumpxml ai-workspace --inactive`. After changing resources in virt-manager, use **Read from VM** to import those values into the form. The IP and MAC addresses are fixed at creation.
 
@@ -200,7 +193,7 @@ Power the machine off before applying changes to vCPUs, RAM, disk size, SPICE se
 
 ### Share a specific folder
 
-Open **Shared folders** and start with read-only access. This profile excerpt shares an existing directory owned by your host account.
+Open **Shared folders** and start with read-only access. This YAML excerpt shares an existing directory owned by your host account.
 
 ```yaml
 shared_folders:
@@ -239,24 +232,24 @@ AI Workspace [copies scripts](remote.py) to `/usr/local/lib/aibox` in the guest.
 
 | Command | Effect |
 |---|---|
-| `aibox agents list --json` | Read installed versions from a running VM and show which agents the profile manages. |
+| `aibox agents list --json` | Read installed versions from a running VM and show which agents the machine manages. |
 | `aibox agents sync` | Install missing agents, refresh shortcuts, and apply the schedule. Deselecting an agent preserves its executable, sessions, and data. |
 | `aibox agents update` | Compare selected agents with npm or PyPI and install versions that differ. |
 | `aibox agents update vibe` | Update only the specified agent for this invocation. |
 | `aibox setup` | Repeat the full installation, upgrade Ubuntu packages, apply settings, and run checks. Close your work session first. |
 | `aibox bootstrap` | Create the VM if needed, run `setup`, and install SSH aliases and shortcuts. Run it again to resume an interrupted installation once the VM has been defined. |
 
-In **Agents and updates**, choose a frequency and select **Sync**. The profile accepts `updates.enabled` and `updates.channel` (`daily` or `weekly`). The scheduled job upgrades APT packages and then updates managed agents. It adds a random delay of up to 30 minutes and catches up on missed runs when the guest next boots. It never powers on a stopped VM. Ubuntu security updates run independently. Automatic reboots are disabled.
+In **Agents and updates**, choose a frequency and select **Sync**. The configuration accepts `updates.enabled` and `updates.channel` (`daily` or `weekly`). The scheduled job upgrades APT packages and then updates managed agents. It adds a random delay of up to 30 minutes and catches up on missed runs when the guest next boots. It never powers on a stopped VM. Ubuntu security updates run independently. Automatic reboots are disabled.
 
 To check the next run and the log, open `aibox admin` and run `systemctl list-timers aibox-update.timer` and `sudo journalctl -u aibox-update.service`. After a kernel update, check for `/var/run/reboot-required` and choose when to reboot. The timer leaves the host application, project dependencies, and the tools pinned by `tools.sh` unchanged. Vendors may provide their own updaters.
 
 ## Isolation and limitations
 
 - **Hardware 3D is required.** [VirtIO-GPU with VirGL](https://www.qemu.org/docs/master/system/devices/virtio/virtio-gpu.html) uses a DRM render node on the host. The [SPICE console](https://libvirt.org/formatdomain.html#graphics-devices) is local and exposes no public port. `aibox check` draws into an EGL/GLES framebuffer, reads the color back, and rejects known software renderers. The desktop has been tested with Radeon and Mesa. Rendering uses host drivers. The VM receives no PCI passthrough, CUDA access, or dedicated VRAM.
-- **Each profile has its own NAT network.** The first profile uses bridge `virbr-ai` at `192.168.241.1` and guest address `192.168.241.2`. The [libvirt filter](workspace.py) allows SSH from this gateway, DNS to it, and outbound public connections over TCP 22/80/443 and UDP 123. It blocks specified private and local address ranges. HTTPS can carry data out of the VM. Public addresses reachable through a VPN may still be accessible. The filter does not restrict destinations by domain name.
+- **Each machine has its own NAT network.** The default machine uses bridge `virbr-ai` at `192.168.241.1` and guest address `192.168.241.2`. The [libvirt filter](workspace.py) allows SSH from this gateway, DNS to it, and outbound public connections over TCP 22/80/443 and UDP 123. It blocks specified private and local address ranges. HTTPS can carry data out of the VM. Public addresses reachable through a VPN may still be accessible. The filter does not restrict destinations by domain name.
 - **Host integration is opt-in.** By default the VM has no host directory mounts, forwarded SSH agent, shared clipboard, SPICE file transfers, or host Docker socket. Processes running as `dev` may read that account’s browser profile and secrets. Use separate identities and limit their permissions on remote services.
-- **Protect the access files.** AI Workspace stores both SSH private keys and the initial plaintext password under `~/.local/share/ai-workspace/`, with `profiles/<name>/` for other machines. The private directory uses mode 0700 and credentials use 0600. Never share it. The `ops` account has passwordless sudo in the guest. SSH records the server key on first connection. Investigate unexpected changes. Installation adds an `Include` to `~/.ssh/config` and saves any previous content in `ssh-config.before`.
-- **Data persists after uninstall.** Use `aibox paths` to locate the disk and cloud-init seed, including for older profiles. Disks and snapshots may contain credentials. Use host disk encryption and keep separate backups. Removing the package leaves VMs and profiles in place.
+- **Protect the access files.** AI Workspace stores both SSH private keys and the initial plaintext password under `~/.local/share/ai-workspace/machines/<name>/`. The private directory uses mode 0700 and credentials use 0600. Never share it. The `ops` account has passwordless sudo in the guest. SSH records the server key on first connection. Investigate unexpected changes. Installation adds an `Include` to `~/.ssh/config` and saves any previous content in `ssh-config.before`.
+- **Data persists after uninstall.** Use `aibox paths` to locate the disk and cloud-init seed. Disks and snapshots may contain credentials. Use host disk encryption and keep separate backups. Removing the package leaves VMs and their settings in place.
 
 ## Snapshots and troubleshooting
 
@@ -277,13 +270,15 @@ aibox config diff
 
 ### SSH stops working after a desktop change
 
-[network.sh](guest/network.sh) preserves the cloud-init static IP with Netplan’s `networkd` renderer. Check the console, address, filter, and SSH service. Upgrading the original prototype leaves Xfce packages installed and switches from LightDM to GDM.
+[network.sh](guest/network.sh) preserves the cloud-init static IP with Netplan’s `networkd` renderer. Check the console, address, filter, and SSH service.
 
 ### Installation stops partway through
 
 `aibox create` prepares the base VM. `aibox setup` installs guest components. `aibox install` sets up local shortcuts. If creation stopped before the domain was defined, inspect any keys, storage pool, filter, and network with the same name before retrying. AI Workspace rejects naming conflicts.
 
 ### Graphics fail to initialize
+
+AI Workspace pairs [EGL headless rendering with SPICE](https://libvirt.org/formatdomain.html#graphical-framebuffers). QEMU renders the VM on the selected GPU with VirGL and sends the resulting image to the local console. This avoids a black screen when the viewer cannot import graphics buffers across GPUs. The extra copy can cost some display performance. Keep SPICE’s own OpenGL option off and VirtIO 3D on. The console uses a local socket without a TCP listener.
 
 Check QEMU’s permissions on `/dev/dri/renderD*`, the OpenGL and SPICE modules, and the output of `aibox check`. A DRM render node alone does not guarantee VirGL driver compatibility.
 
@@ -295,12 +290,12 @@ sudo apt install libgtk-4-bin jq dpkg python3-babel
 /usr/bin/python3 -m unittest discover -s tests -v
 ./tests/ui.sh
 ./scripts/build-deb.sh
-apt-get -s --no-remove install ./dist/ai-workspace_1.0.0~rc4_amd64.deb
+apt-get -s --no-remove install ./dist/ai-workspace_1.0.0~rc5_amd64.deb
 ```
 
 The GTK test runs in both languages on a private Broadway display with a simulated VM. Run `AI_UI_CAPTURE=assets/launcher.png AI_UI_NEW=assets/new-machine.png ./tests/ui.sh` to reproduce the screenshots. [CI](.github/workflows/ci.yml) runs the tests that work without a VM and checks the Debian package. The package includes the application, scripts, Ubuntu Dev template, and launcher. Installing it leaves VM creation to you.
 
-On a KVM test host, `aibox check` uses a real VM. `/usr/bin/python3 tests/live.py` expects the default profile to be running with its original configuration and no shared folders. It checks both SSH identities and tests whether the guest can reach a temporary listener on the host bridge. The tests need no provider accounts and make no inference API calls.
+On a KVM test host, `aibox check` uses a real VM. `/usr/bin/python3 tests/live.py` expects the default machine to be running with its original configuration and no shared folders. It checks both SSH identities and tests whether the guest can reach a temporary listener on the host bridge. The tests need no provider accounts and make no inference API calls.
 
 ### Maintaining the translations
 
@@ -308,7 +303,7 @@ The host application uses Python’s gettext library. English strings live in th
 
 ## Roadmap
 
-| Milestone | Available in 1.0.0~rc4 |
+| Milestone | Available in 1.0.0~rc5 |
 |---|---|
 | 0.2 · Desktop and configuration | Ubuntu GNOME on Wayland, hardware 3D, validated YAML, and live resource readings from libvirt. |
 | 0.3 · Control panel | YAML editor, hardware and SPICE settings, and VirtioFS folders with read-only access by default. |

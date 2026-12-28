@@ -1,4 +1,4 @@
-"""Per-user YAML. Reading allows stale directories so profiles can always be repaired."""
+"""Per-user YAML. Reading allows stale directories so settings can always be repaired."""
 from contextlib import contextmanager
 import fcntl
 import ipaddress
@@ -16,7 +16,6 @@ DEFAULT_NAME = "ai-workspace"
 DEFAULT_TEMPLATE = "ubuntu-dev"
 BASE = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "ai-workspace"
 TEMPLATES = Path(__file__).resolve().parent / "templates"
-GRAPHICS = {"acceleration": True, "gpu": "auto"}
 AGENTS = ("codex", "claude", "vibe", "opencode")
 SYSTEM = {"distribution": "ubuntu", "version": "26.04", "desktop": "gnome",
           "language": "fr_CH", "keyboard": "ch-fr"}
@@ -36,7 +35,7 @@ def path(name=DEFAULT_NAME):
     return BASE / "workspaces" / (valid_name(name) + ".yaml")
 
 
-def profiles():
+def machine_names():
     return [DEFAULT_NAME] + sorted(valid_name(p.stem) for p in path().parent.glob("*.yaml")
                                  if p.stem != DEFAULT_NAME)
 
@@ -64,7 +63,7 @@ def write_private(file, text):
 
 
 def set_active(name):
-    if valid_name(name) not in profiles():
+    if valid_name(name) not in machine_names():
         raise ValueError(_("Machine not found ({name}).").format(name=name))
     write_private(BASE / "active", name + "\n")
 
@@ -115,8 +114,7 @@ def share_source(source, *, check_sources=True):
         raise ValueError(_("The shared folder path must be absolute or start with ~/."))
     directory = Path(source).expanduser()
     home = Path.home()
-    if (directory == home or directory.is_relative_to(home / "AI Workspace")
-            or not directory.is_relative_to(home)
+    if (directory == home or not directory.is_relative_to(home)
             or any(s.startswith(".") for s in directory.relative_to(home).parts)
             or (check_sources and (directory.resolve() != directory or not directory.is_dir()))):
         raise ValueError(
@@ -185,8 +183,6 @@ def parse(text, *, check_sources=True):
         cfg = yaml.load(text, Loader=_Loader)
     except (RecursionError, yaml.YAMLError, TypeError) as error:
         raise ValueError(_("Invalid YAML ({error}).").format(error=error)) from error
-    if isinstance(cfg, dict):
-        cfg.setdefault("graphics", GRAPHICS.copy())  # Profiles created before 1.0 RC2
     return validate(cfg, check_sources=check_sources)
 
 
@@ -206,11 +202,7 @@ def load(name=DEFAULT_NAME):
     if not file.exists():
         if name != DEFAULT_NAME:
             raise ValueError(_("Machine not found ({name}).").format(name=name))
-        cfg = from_template(DEFAULT_TEMPLATE, name)
-        # Keep the original deployment at 20 GiB until the owner requests a resize.
-        if (Path.home() / ".local/share/ai-workspace/ssh.conf").is_file():
-            cfg["resources"]["disk"] = 20
-        return cfg
+        return from_template(DEFAULT_TEMPLATE, name)
     cfg = _read(file)
     if cfg["name"] != name:
         raise ValueError(_("The machine name must match the file name ({name}).").format(name=name))
@@ -218,7 +210,7 @@ def load(name=DEFAULT_NAME):
 
 
 def _networks(exclude):
-    return [load(name)["network"] for name in profiles() if name != exclude]
+    return [load(name)["network"] for name in machine_names() if name != exclude]
 
 
 def from_template(template=DEFAULT_TEMPLATE, name=DEFAULT_NAME):

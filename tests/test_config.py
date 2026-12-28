@@ -1,4 +1,4 @@
-"""Profiles and templates never touch the actual user directory in these tests."""
+"""Machines and templates never touch the actual user directory in these tests."""
 from pathlib import Path
 import tempfile
 import unittest
@@ -7,7 +7,7 @@ from unittest.mock import patch
 import config
 
 
-class Profiles(unittest.TestCase):
+class Machines(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -15,19 +15,19 @@ class Profiles(unittest.TestCase):
         self.enterContext(patch.object(config, "BASE", self.home / ".config/ai-workspace"))
         self.enterContext(patch.dict("os.environ", HOME=temp.name))
 
-    def test_existing_profile_and_fresh_templates(self):
-        self.assertEqual(config.profiles(), ["ai-workspace"])
+    def test_default_machine_and_template(self):
+        self.assertEqual(config.machine_names(), ["ai-workspace"])
         self.assertEqual(config.load()["resources"]["disk"], 40)
         old_ssh = self.home / ".local/share/ai-workspace/ssh.conf"
         old_ssh.parent.mkdir(parents=True)
         old_ssh.touch()
-        self.assertEqual(config.load()["resources"]["disk"], 20)
+        self.assertEqual(config.load()["resources"]["disk"], 40)
         for template in config.templates():
-            profile = config.from_template(template, "my-workspace")
-            self.assertEqual(profile["resources"]["disk"], 40)
-            self.assertEqual(profile["system"]["desktop"], "gnome")
-            self.assertEqual(config.parse(config.dumps(profile)), profile)
-            self.assertFalse(profile["shared_folders"])
+            machine = config.from_template(template, "my-workspace")
+            self.assertEqual(machine["resources"]["disk"], 40)
+            self.assertEqual(machine["system"]["desktop"], "gnome")
+            self.assertEqual(config.parse(config.dumps(machine)), machine)
+            self.assertFalse(machine["shared_folders"])
         self.assertFalse(config.BASE.exists())
         config.save(config.from_template())
         self.assertEqual(config.load()["resources"]["disk"], 40)
@@ -38,9 +38,9 @@ class Profiles(unittest.TestCase):
             destination = config.save(data)
             self.assertEqual(destination.stat().st_mode & 0o777, 0o600)
             self.assertEqual(config.load(name), data)
-        profiles = config.profiles()
-        self.assertEqual(len({config.load(n)["network"]["mac"] for n in profiles}), len(profiles))
-        self.assertEqual(len({config.load(n)["network"]["gateway"] for n in profiles}), len(profiles))
+        machines = config.machine_names()
+        self.assertEqual(len({config.load(n)["network"]["mac"] for n in machines}), len(machines))
+        self.assertEqual(len({config.load(n)["network"]["gateway"] for n in machines}), len(machines))
         self.assertEqual(config.active_name(), "ai-workspace")
         config.set_active("dev")
         self.assertEqual(config.active_name(), "dev")
@@ -113,7 +113,7 @@ class Profiles(unittest.TestCase):
             with self.subTest(entry=entry), self.assertRaises(ValueError):
                 config.validate(dict(config.load(), shared_folders=[first, entry]))
 
-    def test_profile_cannot_redirect_to_another_name(self):
+    def test_machine_cannot_redirect_to_another_name(self):
         cfg = config.from_template(name="alpha")
         path = config.save(cfg)
         path.rename(config.path("beta"))

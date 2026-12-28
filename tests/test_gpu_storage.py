@@ -1,6 +1,5 @@
 """GPU choice and personal storage paths. No actual GPU, daemon or personal data required."""
 from pathlib import Path
-from types import SimpleNamespace
 import os
 import tempfile
 import unittest
@@ -31,13 +30,14 @@ class Graphics(unittest.TestCase):
         self.enterContext(patch.object(graphics, "devices", return_value=[RADEON, RTX]))
         self.enterContext(patch.object(graphics, "_failure", side_effect=lambda c: self.home / c["id"]))
 
-    def test_legacy_yaml_and_validation(self):
+    def test_required_graphics_and_validation(self):
         cfg = config.load()
         self.assertEqual(cfg["graphics"], {"gpu": "auto", "acceleration": True})
         import yaml
         legacy = dict(cfg)
         del legacy["graphics"]
-        self.assertEqual(config.parse(yaml.safe_dump(legacy)), cfg)
+        with self.assertRaises(ValueError):
+            config.parse(yaml.safe_dump(legacy))
         for mode in ("power-save", "auto", RTX["id"]):
             cfg["graphics"]["gpu"] = mode
             self.assertEqual(config.parse(config.dumps(cfg)), cfg)
@@ -94,6 +94,29 @@ class Graphics(unittest.TestCase):
         xml = graphics.enable(ws.domain_xml(cfg), RTX["node"])
         self.assertEqual(graphics.current(ET.fromstring(xml)), RTX)
 
+    def test_rendering_is_independent_of_local_spice(self):
+        xml = graphics.enable(ws.domain_xml(config.load()), RADEON["node"])
+        self.assertTrue(graphics.enabled(xml))
+        root = ET.fromstring(xml)
+        spice = root.find("./devices/graphics[@type='spice']")
+        self.assertEqual(spice.find("listen").get("type"), "none")
+        self.assertIsNone(spice.find("gl"))
+        self.assertEqual(graphics.render_node(root), RADEON["node"])
+        self.assertIsNotNone(root.find("./devices/video/model/acceleration[@accel3d='yes']"))
+        ET.SubElement(spice, "gl", enable="yes", rendernode=RTX["node"])
+        self.assertFalse(graphics.enabled(ET.tostring(root)))
+        fixed = graphics.enable(ET.tostring(root), RTX["node"])
+        self.assertTrue(graphics.enabled(fixed))
+        self.assertEqual(graphics.enable(fixed, RTX["node"]), fixed)
+        self.assertEqual(len(ET.fromstring(fixed).findall("./devices/graphics")), 2)
+        self.assertEqual(graphics.render_node(ET.fromstring(fixed)), RTX["node"])
+
+    def test_no_renderer_without_a_private_console(self):
+        root = ET.fromstring(ws.domain_xml(config.load()))
+        root.find("./devices/graphics/listen").set("type", "address")
+        with self.assertRaises(RuntimeError):
+            graphics.enable(ET.tostring(root), RADEON["node"])
+
 
 class Storage(unittest.TestCase):
     def setUp(self):
@@ -105,60 +128,66 @@ class Storage(unittest.TestCase):
         self.enterContext(patch.object(ws, "STATE", self.home / ".local/share/ai-workspace"))
         self.cfg = config.from_template(name="labo")
 
-    def test_existing_and_new_storage(self):
-        new = ws.locations("labo", {"state": "missing"})
-        xml = ws.domain_xml(self.cfg)
-        root = machines.verify_domain("labo", xml)
-        self.assertEqual(new["disk"], str(self.home / "AI Workspace/labo/system.qcow2"))
-        self.assertEqual(root.find("./devices/disk/source").get("file"), new["disk"])
-        self.assertEqual(new["state"], str(ws.STATE / "profiles/labo"))
-        old = ws.legacy_pool_path("labo")
-        root.find("./devices/disk/source").set("file", old + "/system.qcow2")
-        with self.assertRaises(RuntimeError):
-            machines.verify_domain("labo", root)
-        root.find("./devices/disk[@device='cdrom']/source").set("file", old + "/seed.iso")
-        machines.verify_domain("labo", root)
-        actual = ws.locations("labo", {"state": "running", "disk_path": old + "/system.qcow2"})
-        self.assertEqual(actual["disk"], old + "/system.qcow2")
-        self.assertEqual(actual["seed"], old + "/seed.iso")
+    def test_system_storage_and_private_credentials(self):
+        for name in (config.DEFAULT_NAME, "labo"):
+            paths = ws.locations(name)
+            pool = f"/var/lib/libvirt/images/{name}"
+            self.assertEqual(paths["disk"], pool + "/system.qcow2")
+            self.assertEqual(paths["seed"], pool + "/seed.iso")
+            self.assertEqual(paths["state"], str(ws.STATE / "machines" / name))
+            root = machines.verify_domain(name, ws.domain_xml(config.from_template(name=name)))
+            self.assertEqual(root.find("./devices/disk/source").get("file"), paths["disk"])
+            for source in root.findall("./devices/disk/source"):
+                source.set("file", str(self.home / Path(source.get("file")).name))
+            with self.assertRaises(RuntimeError):
+                machines.verify_domain(name, root)
 
-    def test_reject_foreign_storage_and_sharing(self):
-        pool = Path(ws.pool_path("labo"))
-        pool.parent.mkdir(mode=0o700)
-        pool.symlink_to(self.home)
-        with self.assertRaises(RuntimeError):
-            with patch.object(provision, "run"), patch.object(provision, "virsh", return_value=""):
+    def test_libvirt_upload_checks_destination(self):
+        disk = self.home / "system.qcow2"
+        disk.touch()
+        expected = ws.locations("labo")["disk"]
+        with patch.object(provision, "virsh", side_effect=["", expected, ""]) as run:
+            provision.upload(disk, "qcow2", self.cfg)
+            self.assertEqual(run.call_args_list, [
+                call("vol-create-as", "labo", "system.qcow2", "40GiB", "--allocation", "0", "--format", "qcow2"),
+                call("vol-path", "system.qcow2", "--pool", "labo"),
+                call("vol-upload", "--pool", "labo", "system.qcow2", str(disk))])
+        with patch.object(provision, "virsh", side_effect=["", "/tmp/elsewhere"]) as run:
+            with self.assertRaises(RuntimeError):
+                provision.upload(disk, "qcow2", self.cfg)
+            self.assertFalse(any(c.args[0] == "vol-upload" for c in run.call_args_list))
+
+    def test_existing_private_directory_blocks_creation(self):
+        ws.state_dir("labo").mkdir(parents=True)
+        with patch.object(provision, "virsh", return_value=""), patch.object(provision, "run"):
+            with self.assertRaises(RuntimeError):
                 provision.preflight(self.cfg)
-        with self.assertRaises(ValueError):
-            config.share_source("~/AI Workspace")
-        with self.assertRaises(ValueError):
-            config.share_source("~/AI Workspace/labo")
 
-    def test_prepare_owned_directories(self):
-        with patch.object(provision.pwd, "getpwnam", return_value=SimpleNamespace(pw_uid=64055)), \
-                patch.object(provision, "_allow_traversal") as traverse:
-            pool = provision.prepare_storage("labo")
-            self.assertEqual(traverse.call_args_list, [call(p, 64055, confirmed=False) for p in (self.home, pool.parent, pool)])
-            self.assertEqual(pool.stat().st_mode & 0o777, 0o700)
-            with self.assertRaises(FileExistsError):
-                provision.prepare_storage("labo")
+    def test_fresh_machine_uses_libvirt_for_both_volumes(self):
+        base = self.home / "base.img"
+        base.write_bytes(b"test-image")
 
-    def test_private_home_requires_explicit_traversal(self):
-        with patch.object(provision.subprocess, "check_output", return_value="user::rwx\ngroup::---\nother::---\n"), \
-                patch.object(provision.subprocess, "run") as run, patch("sys.stdin.isatty", return_value=False):
-            with self.assertRaisesRegex(RuntimeError, "allow-home-traversal"):
-                provision._allow_traversal(self.home, 64055)
-            run.assert_not_called()
+        def virsh(command, *args):
+            if command == "vol-path":
+                return f"/var/lib/libvirt/images/labo/{args[0]}"
+            if command == "vol-upload":
+                self.assertEqual(Path(args[-1]).read_bytes(),
+                                 b"test-image" if args[2] == "system.qcow2" else b"seed")
+            return ""
 
-    def test_acl_no_other_users_or_extended_mask(self):
-        acl = "user::rwx\ngroup::---\nother::---\n"
-        with patch.object(provision.subprocess, "check_output", return_value=acl), \
-                patch.object(provision.subprocess, "run") as run:
-            provision._allow_traversal(self.home, 64055, confirmed=True)
-            run.assert_called_once_with(["setfacl", "-n", "-m", "u:64055:--x,m::--x",
-                                         "--", str(self.home)], check=True)
-        existing = acl + "user:1234:rwx\nmask::r--\n"
-        with patch.object(provision.subprocess, "check_output", return_value=existing), \
-                patch.object(provision.subprocess, "run") as run, self.assertRaises(RuntimeError):
-            provision._allow_traversal(self.home, 64055, confirmed=True)
-        run.assert_not_called()
+        def seed(directory, _cfg):
+            (directory / "seed.iso").write_bytes(b"seed")
+
+        with patch.object(provision, "virsh", side_effect=virsh) as api, \
+                patch.object(provision, "run") as run, patch.object(provision, "start") as start, \
+                patch.object(provision, "seed", side_effect=seed), \
+                patch.object(graphics, "candidates", return_value=[RADEON]), \
+                patch.object(provision.subprocess, "check_output", side_effect=[b"[]", str(base)]):
+            provision.create(self.cfg)
+        api.assert_has_calls([call("pool-define-as", "labo", "dir", "--target", "/var/lib/libvirt/images/labo"),
+                              call("pool-build", "labo"), call("pool-start", "labo"), call("pool-autostart", "labo")])
+        self.assertEqual([c.args[3] for c in api.call_args_list if c.args[0] == "vol-upload"],
+                         ["system.qcow2", "seed.iso"])
+        self.assertFalse(any(c.args[0] == "setfacl" for c in run.call_args_list))
+        self.assertEqual(ws.state_dir("labo").stat().st_mode & 0o777, 0o700)
+        start.assert_called_once_with("labo")

@@ -1,4 +1,4 @@
-"""Provision through the two profile-specific SSH identities, without forwarding credentials."""
+"""Provision through the two machine-specific SSH identities, without forwarding credentials."""
 import io
 import json
 import re

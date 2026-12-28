@@ -40,13 +40,13 @@ jobs:
           export HOME="$RUNNER_TEMP/home" XDG_CONFIG_HOME="$RUNNER_TEMP/config"
           ./usr/bin/aibox init
           test "$(./usr/bin/aibox templates)" = ubuntu-dev
-          ./usr/bin/aibox --profile labo init --template ubuntu-dev --agents none --updates daily
-          ./usr/bin/ai-box profiles use labo
+          ./usr/bin/aibox --machine labo init --template ubuntu-dev --agents none --updates daily
+          ./usr/bin/aibox machines use labo
           ./usr/bin/aibox config show | grep -Fx '  codex: false'
           ./usr/bin/aibox config show | grep -Fx '  channel: daily'
-          LANGUAGE=en ./usr/bin/aibox config validate | grep -Fx 'Valid profile'
-          LANGUAGE=fr ./usr/bin/aibox config validate | grep -Fx 'Profil valide'
-          LANGUAGE=es ./usr/bin/aibox config validate | grep -Fx 'Valid profile'
+          LANGUAGE=en ./usr/bin/aibox config validate | grep -Fx 'Valid configuration'
+          LANGUAGE=fr ./usr/bin/aibox config validate | grep -Fx 'Configuration valide'
+          LANGUAGE=es ./usr/bin/aibox config validate | grep -Fx 'Valid configuration'
           test "$(./usr/bin/aibox config path)" = "$XDG_CONFIG_HOME/ai-workspace/workspaces/labo.yaml"
           cd "$GITHUB_WORKSPACE"
           apt-get -s --no-remove install "$deb"

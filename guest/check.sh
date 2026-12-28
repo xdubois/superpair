@@ -2,7 +2,6 @@
 set -euo pipefail
 [[ -f /etc/aibox-guest && -b /dev/vda && "$(id -un)" == dev ]]
 [[ -z "${SSH_AUTH_SOCK:-}" && -d ~/projects ]]
-# This diagnostic is streamed over SSH even for guests with older installed scripts.
 check_message() {
     if [[ ${AIBOX_LANG:-en} == fr ]]; then printf '%s\n' "$2"; else printf '%s\n' "$1"; fi
 }
@@ -20,7 +19,6 @@ systemctl is-active --quiet gdm
 systemctl --user is-active --quiet docker
 docker info --format '{{json .SecurityOptions}}' | grep -q rootless
 test -e /usr/share/wayland-sessions/ubuntu.desktop
-if systemctl is-active --quiet lightdm; then check_message "LightDM is active" "LightDM actif" >&2; exit 1; fi
 test -e /run/systemd/network/10-netplan-uplink.network || {
     check_message 'Static IP missing in networkd. Run aibox setup before rebooting.' 'IP statique absente de networkd. Relancer aibox setup avant le prochain démarrage.' >&2
     exit 1
