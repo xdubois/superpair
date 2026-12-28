@@ -1,5 +1,6 @@
 """Agent history round trips with private homes, no real profiles, accounts or SSH."""
 import contextlib
+import gzip
 import hashlib
 import io
 import json
@@ -46,13 +47,44 @@ class History(unittest.TestCase):
             store.export(self.home, selected, out)
         return self.enterContext(zipfile.ZipFile(self.path))
 
+    def put_vibe(self, compressed=False):
+        body = b'[{"role":"user","content":"test"}]'
+        digest = hashlib.sha256(body).hexdigest()
+        chunk = self.put(f"{VIBE}/chunks/{digest}.json" + (".gz" if compressed else ""),
+                         gzip.compress(body) if compressed else body)
+        self.put(VIBE + "/CURRENT", b'{"generation":"0004"}')
+        self.put(VIBE + "/tool-calls.jsonl")
+        self.put(VIBE + "/journal/0001.jsonl", b"")
+        data = {"recovery_journal_segment": {"path": "journal/0001.jsonl"}}
+        for key in ("checkpoint", "runtime_state", "projection_state"):
+            name = key.replace("_", "-") + ".json"
+            self.put(VIBE + "/generations/0004/" + name)
+            data[key] = {"path": name, "chunks": [digest] if key == "checkpoint" else None}
+        self.put(VIBE + "/generations/0004/manifest.json", json.dumps(data).encode())
+        return chunk
+
+    def test_vibe_gzip_round_trip(self):
+        chunk = self.put_vibe(compressed=True)
+        archive = self.export()
+        self.assertEqual(store.restore(self.vm, ["vibe"], archive, guest=True), {"vibe": [1, 0]})
+        self.assertEqual((self.vm / chunk.relative_to(self.home)).read_bytes(), chunk.read_bytes())
+        self.assertTrue((self.vm / VIBE / "tool-calls.jsonl").is_file())
+
+    def test_incomplete_vibe_history_is_rejected_before_export_or_import(self):
+        self.put_vibe(compressed=True).unlink()
+        self.put(CODEX)
+        with self.assertRaises(RuntimeError):
+            cli.main(["history", "export", str(self.path), "--pc"])
+        self.assertFalse(self.path.exists())
+        with self.assertRaises(ValueError):
+            store.restore(self.vm, config.CLI_AGENTS, self.export(), guest=True)
+        self.assertEqual(list(self.vm.iterdir()), [])
+
     def test_bulk_export_preserves_native_paths_and_counts_once(self):
         for i in range(200):
             self.put(CLAUDE.replace(SID, str(uuid.UUID(int=i+2))), b'{"type":"assistant"}\n')
         self.put(CODEX)
-        self.put(VIBE + "/CURRENT", b"4")
-        self.put(VIBE + "/generations/0004/checkpoint.json")
-        self.put(VIBE + "/chunks/" + "e"*64 + ".json")
+        self.put_vibe()
         digest = hashlib.sha256(b"{}").hexdigest()
         blob = self.put(f".vibe/logs/session/plugins/blobs/{digest[:2]}/{digest}")
         (self.home / "unpacked").hardlink_to(blob)
@@ -67,7 +99,7 @@ class History(unittest.TestCase):
         self.assertEqual(result["claude"], [200, 0])
         self.assertEqual(result["codex"], [1, 0])
         self.assertEqual(result["vibe"], [1, 0])
-        self.assertEqual((self.vm / VIBE / "CURRENT").read_bytes(), b"4")
+        self.assertEqual((self.vm / VIBE / "CURRENT").read_bytes(), archive.read(VIBE + "/CURRENT"))
         self.assertEqual(stat.S_IMODE((self.vm / CODEX).stat().st_mode), 0o600)
         self.assertEqual(stat.S_IMODE((self.vm / CODEX).parent.stat().st_mode), 0o700)
         (self.vm / CODEX).write_text("new turns")
@@ -172,7 +204,7 @@ class History(unittest.TestCase):
                                          "messages": []}).encode())
             else:
                 self.assertEqual(op, "import")
-                self.assertEqual(args, ("--directory", "/mnt/demo/p"))
+                self.assertEqual(args, ("--directory", str(self.vm)))
                 self.assertEqual(json.loads(Path(arg).read_text())["info"]["id"], OC)
                 target.execute("INSERT INTO session_v2 values (?)", (OC,))
                 target.commit()
@@ -181,7 +213,7 @@ class History(unittest.TestCase):
             archive = self.export()
             self.assertNotIn(store.OC_DIR + "/opencode.db", archive.namelist())
             for counts in ([1, 0], [0, 1]):
-                result = store.restore(self.vm, ["opencode"], archive, [("/home/dev", "/mnt/demo")])
+                result = store.restore(self.vm, ["opencode"], archive, [("/home/dev", str(self.vm))], guest=True)
                 self.assertEqual(result["opencode"], counts)
             self.assertEqual(call.call_count, 2)
             self.assertEqual(store.opencode_ids(self.vm), {OC, "ses_unrelated"})
@@ -217,16 +249,35 @@ class History(unittest.TestCase):
             with self.assertRaises((ValueError, OSError)):
                 store.export(self.home, ["codex"], io.BytesIO())
 
+    def test_overwrite_only_matching_guest_files_without_following_links(self):
+        self.put(CODEX, b"new")
+        self.put(CLAUDE, b"new")
+        archive = self.export()
+        session = self.put(CODEX, b"old", self.vm)
+        other = self.put(CLAUDE, b"unchanged", self.vm)
+        self.assertEqual(store.restore(self.vm, ["codex"], archive), {"codex": [0, 1]})
+        self.assertEqual(session.read_bytes(), b"old")
+        self.assertEqual(store.restore(self.vm, ["codex"], archive, guest=True), {"codex": [1, 0]})
+        self.assertEqual(session.read_bytes(), b"new")
+        self.assertEqual(other.read_bytes(), b"unchanged")
+        session.unlink()
+        session.symlink_to(other)
+        with self.assertRaises(OSError):
+            store.restore(self.vm, ["codex"], archive, guest=True)
+        self.assertTrue(session.is_symlink())
+        self.assertEqual(other.read_bytes(), b"unchanged")
+
     def test_require_confirmation_and_running_vm(self):
         with contextlib.redirect_stderr(io.StringIO()):
-            for args in (["history", "import"], ["history", "restore", "test.zip"],
-                         ["history", "restore", "test.zip", "--to-pc"],
-                         ["history", "import", "--yes", "--agent", "chatgpt"]):
+            for args in (["history", "import"], ["history", "export", "test.zip", "--agent", "chatgpt"]):
                 with self.assertRaises(SystemExit):
                     cli.arguments(args)
+        for options in ([], ["--pc"]):
+            with self.assertRaisesRegex(ValueError, "--yes"):
+                cli.main(["history", "import", "test.zip", *options])
         with patch.object(history.machines, "inspect", return_value={"state": "shut off"}), \
                 self.assertRaises(RuntimeError):
-            cli.main(["history", "import", "--yes"])
+            cli.main(["history", "import", "test.zip", "--yes"])
 
     def test_cli_round_trip_scoped_to_dev_and_selected_agents(self):
         self.put(CLAUDE)
@@ -257,31 +308,38 @@ with patch.object(pwd, 'getpwuid') as user, patch.object(Path, 'is_file', return
 
         with patch.object(history, "command", side_effect=command), \
                 patch.object(history.machines, "inspect", return_value={"state": "running", "shared_folders": []}):
-            invoke("import", "--agent", "claude", "--yes")
+            pc_zip = str(self.root / "pc.zip")
+            with patch.object(history.machines, "inspect", side_effect=AssertionError):
+                invoke("export", pc_zip, "--pc")
+            self.assertEqual(stat.S_IMODE(os.stat(pc_zip).st_mode), 0o600)
+            invoke("import", pc_zip, "--agent", "claude", "--yes")
+            self.assertEqual((self.vm / CODEX).read_bytes(), b'{"from":"vm"}')
             self.assertTrue((self.vm / CLAUDE).exists())
             invoke("export", str(self.path))
             self.assertEqual(stat.S_IMODE(self.path.stat().st_mode), 0o600)
             with self.assertRaises(RuntimeError):
                 invoke("export", str(self.path))
             (self.vm / CLAUDE).unlink()
-            (self.vm / CODEX).unlink()
-            invoke("restore", str(self.path), "--yes", "--agent", "codex")
+            (self.vm / CODEX).write_bytes(b"old")
+            invoke("import", str(self.path), "--yes", "--agent", "codex")
             self.assertFalse((self.vm / CLAUDE).exists())
             self.assertEqual((self.vm / CODEX).read_bytes(), b'{"from":"vm"}')
             with patch.object(history.machines, "inspect", side_effect=AssertionError):
+                invoke("import", str(self.path), "--yes", "--pc")
+                self.assertEqual((self.home / CODEX).read_bytes(), b"{}")
                 (self.home / CODEX).unlink()
-                invoke("restore", str(self.path), "--yes", "--to-pc")
+                invoke("import", str(self.path), "--yes", "--pc")
                 self.assertEqual((self.home / CODEX).read_bytes(), b'{"from":"vm"}')
             self.assertFalse(workspace.log_path("lab").exists())
 
     def test_no_archive_on_empty_or_interrupted_export(self):
         with patch.object(history, "command", return_value=["unused"]), \
                 patch.object(history, "receive", side_effect=lambda _, file: store.export(self.vm, ["vibe"], file)):
-            history.save("vm", ["vibe"], self.path)
+            history.save("vm", ["vibe"], self.path, False)
             self.assertFalse(self.path.exists())
         with patch.object(history, "command", return_value=[sys.executable, "-c", "print('broken')"]), \
                 self.assertRaises(zipfile.BadZipFile):
-            history.save("vm", ["codex"], self.path)
+            history.save("vm", ["codex"], self.path, False)
         self.assertFalse(self.path.exists())
 
     def test_opencode_error_is_actionable_without_echoing_private_output(self):
@@ -293,15 +351,13 @@ with patch.object(pwd, 'getpwuid') as user, patch.object(Path, 'is_file', return
         self.assertNotIn("private", str(error.exception))
         self.assertFalse(self.path.exists())
 
-    def test_pc_import_maps_longest_active_share_after_explicit_project(self):
-        shares = [{"source": "/project", "target": "/mnt/dev"},
-                  {"source": "/project/demo", "target": "/mnt/demo"}]
+    def test_import_uses_active_shares_for_pc_paths(self):
+        self.put(CODEX)
+        self.export()
+        shares = [{"source": "/project", "target": "/mnt/dev"}]
         with patch.object(history.machines, "inspect", return_value={"state": "running", "shared_folders": shares}), \
                 patch.object(history, "send", return_value={"codex": [1, 0]}) as send:
-            history.transfer("lab", cli.arguments(["history", "import", "--yes", "--agent", "codex",
-                                                    "--map", "/project/demo/special", "/mnt/custom"]))
+            history.transfer("lab", cli.arguments(["history", "import", str(self.path), "--yes", "--agent", "codex"]))
         paths = send.call_args.args[-1]
-        self.assertEqual(store.mapped("/project/demo/special/x", paths), "/mnt/custom/x")
-        self.assertEqual(store.mapped("/project/demo/x", paths), "/mnt/demo/x")
         self.assertEqual(store.mapped("/project/x", paths), "/mnt/dev/x")
         self.assertEqual(store.mapped("/project-alt", paths), "/project-alt")

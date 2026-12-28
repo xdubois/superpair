@@ -369,6 +369,7 @@ class Window(Adw.ApplicationWindow):
         if not self.busy and not self.checking and not self.closed:
             self.checking = True
             name = self.machine
+            original = self.cfg
 
             def read():
                 cfg = config.load(name)
@@ -379,7 +380,8 @@ class Window(Adw.ApplicationWindow):
                 self.checking = False
                 if self.closed or self.busy:
                     return
-                if name != self.machine:
+                # A settings dialog may have saved a new selection during this read.
+                if name != self.machine or self.cfg is not original:
                     self.reload()
                     return
                 self.problem = error

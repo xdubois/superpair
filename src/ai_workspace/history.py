@@ -16,21 +16,16 @@ from .i18n import _
 def commands(actions):
     ops = actions.add_parser("history", help=_("transfer local agent conversations")).add_subparsers(
         dest="op", required=True)
-    for op, text in (("export", _("save VM conversations to a new private ZIP file")),
-                     ("restore", _("restore conversations from a trusted ZIP file")),
-                     ("import", _("copy conversations from this PC to the VM"))):
+    for op, text in (("export", _("export conversations to a new ZIP file")),
+                     ("import", _("import conversations from a trusted ZIP file"))):
         parser = ops.add_parser(op, help=text, allow_abbrev=False)
-        if op != "import":
-            parser.add_argument("file", type=Path, metavar=_("FILE"))
+        parser.add_argument("file", type=Path, metavar=_("FILE"))
+        parser.add_argument("--pc", action="store_true", help=_("use this PC instead of the VM"))
         parser.add_argument("--agent", choices=config.CLI_AGENTS, action="append",
                             help=_("select an agent, repeat to select more (default: all)"))
-        if op == "restore":
-            parser.add_argument("--to-pc", action="store_true", help=_("restore to this PC instead of the VM"))
-        if op != "export":
-            parser.add_argument("--yes", required=True, action="store_true",
-                                help=_("confirm the transfer of sensitive history from a trusted source"))
-            parser.add_argument("--map", nargs=2, metavar=(_("OLD"), _("NEW")),
-                                help=_("map an absolute project path to its new location"))
+        if op == "import":
+            parser.add_argument("--yes", action="store_true",
+                                help=_("confirm import. Matching conversation files in the VM may be overwritten."))
 
 
 def command(name, op, selected, mappings=()):
@@ -65,11 +60,14 @@ def receive(argv, output):
             raise
 
 
-def save(name, selected, path):
+def save(name, selected, path, local):
     if path.exists() or path.is_symlink():
         raise FileExistsError
     with tempfile.NamedTemporaryFile(dir=path.parent) as output:
-        receive(command(name, "export", selected), output)
+        if local:
+            store.export(Path.home(), selected, output)
+        else:
+            receive(command(name, "export", selected), output)
         output.seek(0)
         with zipfile.ZipFile(output) as archive:
             _, groups = store.inspect(archive)
@@ -85,7 +83,7 @@ def save(name, selected, path):
 def send(name, selected, file, mappings):
     file.seek(0)
     with tempfile.TemporaryFile() as output:
-        process = subprocess.run(command(name, "restore", selected, mappings), stdin=file, stdout=output,
+        process = subprocess.run(command(name, "import", selected, mappings), stdin=file, stdout=output,
                                  stderr=subprocess.DEVNULL, timeout=3600)
         check_status(process.returncode)
         store.require(output.tell() <= 1024)
@@ -120,37 +118,30 @@ def restore(name, selected, path, mappings, local):
 
 def transfer(name, args):
     selected = list(dict.fromkeys(args.agent or config.CLI_AGENTS))
-    local = getattr(args, "to_pc", False)
-    mapping = getattr(args, "map", None)
-    if mapping and not all(store.valid_directory(p) for p in mapping):
-        raise ValueError(_("Choose two absolute project paths."))
-    paths = [mapping] if mapping else []
-    if not local:
+    if args.op == "import" and not args.yes:
+        if args.pc:
+            raise ValueError(_("Use --yes to import a trusted archive on this PC. Existing sessions are kept."))
+        raise ValueError(_("Use --yes to confirm. Importing can overwrite conversation files in the VM."))
+    paths = []
+    if not args.pc:
         current = machines.inspect(name)
         if current["state"] != "running":
             raise RuntimeError(_("Start the VM before transferring conversations."))
         if args.op == "import":
-            shares = current["shared_folders"]
-            paths.extend((s["source"], s["target"]) for s in sorted(
-                shares, key=lambda s: -len(s["source"])))
+            paths = [(s["source"], s["target"]) for s in current["shared_folders"]]
     try:
         if args.op == "export":
-            return save(name, selected, args.file)
-        if args.op == "restore":
-            return restore(name, selected, args.file, paths, local)
-        with tempfile.TemporaryFile() as file:
-            store.export(Path.home(), selected, file)
-            return send(name, selected, file, paths)
+            return save(name, selected, args.file, args.pc)
+        return restore(name, selected, args.file, paths, args.pc)
     except store.OpenCodeError:
-        raise RuntimeError(_("Check that OpenCode v2 is installed on both machines or deselect OpenCode "
-                             "and retry. Existing sessions are kept.")) from None
+        raise RuntimeError(_("Check that OpenCode v2 is installed or deselect OpenCode and retry.")) from None
     except Exception as exc:
         if args.op == "export" and isinstance(exc, FileExistsError):
             raise RuntimeError(_("A file already exists. Choose a new file name.")) from None
         # Parser errors, CLI output and the contents of the remote command can
         # contain private history. Never forward them to the UI or logs.
-        raise RuntimeError(_("History transfer failed. Close the agents and check the archive, "
-                             "disk space, SSH access and agent versions. You can retry safely.")) from None
+        raise RuntimeError(_("Transfer failed. Close the agents and check the ZIP, disk space and SSH access. "
+                             "Some files may already have been copied.")) from None
 
 
 def cli(name, args):
@@ -163,7 +154,7 @@ def cli(name, args):
         if args.op == "export":
             print(_("{agent} · exported {count}").format(agent=agent, count=count))
         else:
-            print(_("{agent} · added {count} · already present {skipped}").format(
+            print(_("{agent} · imported {count} · skipped {skipped}").format(
                 agent=agent, count=count, skipped=skipped))
     if result.get("gemini", [0])[0]:
         print(_("Antigravity is experimental. Restored chats may not appear in its picker."))

@@ -119,33 +119,28 @@ Run `./vendor/bin/sail up -d` and open <http://127.0.0.1:8080> in the VM's brows
 
 ## Move your conversations
 
-Close the agents, keep the VM running and open **Agent history** in AI Workspace. Choose an action and the agents to include. Export creates one private ZIP on this PC. Restore a trusted ZIP into another VM or back onto this PC, even if the original VM is gone. **Import from this PC** copies local sessions directly into the selected VM.
+Close the agents first. In **Agent history**, choose the VM or **This PC**, select the agents and click **Export…** to save a ZIP on this PC. Choose the destination environment and click **Import…** to open that ZIP. Start the VM only if you are transferring its conversations.
 
-Each agent keeps its own session format. Existing session IDs are skipped, including when the copies have diverged. Transfers leave the originals in place. Install the corresponding agents and sign in separately. Keep your project files backed up separately too.
-
-**Keep the ZIP private.** It is unencrypted. Conversations may contain secrets, code and tool output. Vibe sessions also carry plugin data. Only import from machines and archives you trust. A VM receiving your history can read it.
+**Only use ZIP files you trust.** They are unencrypted and can contain secrets, code, tool output and Vibe plugins. Importing into a VM can overwrite matching conversation files. On this PC, existing conversations are kept. Project files, accounts and settings stay separate.
 
 <details>
-<summary>Commands and supported formats</summary>
+<summary>CLI and supported agents</summary>
 
 ```bash
-aibox --machine work history export ~/work-history.zip
-aibox --machine new-work history restore ~/work-history.zip --yes
-aibox --machine new-work history import --agent codex --agent claude --yes
-aibox history restore ~/work-history.zip --to-pc --yes
+aibox --machine work history export ~/work.zip
+aibox --machine new-work history import ~/work.zip --yes
+aibox history export ~/pc.zip --pc --agent codex --agent claude
+aibox history import ~/work.zip --pc --yes
 ```
 
-Omit `--agent` for all five CLI agents. Restore and import support `--map OLD NEW` for an absolute project directory or prefix. Home paths are adjusted automatically for Codex, Claude Code and OpenCode. Direct imports also recognize active VirtioFS shares. An explicit path mapping takes priority. Message text stays unchanged.
+Use `--pc` for this computer and repeat `--agent` to select specific agents. The default is all five CLI agents. Import uses each agent’s standard local history directory.
 
-| Agent | Native history in the default user profile |
-| --- | --- |
-| Codex | Active and archived rollout files, including compressed JSONL. If a session is missing from the picker, use `codex resume ID` with the original provider configured. |
-| Claude Code | Project transcripts, subagent conversations and saved text tool results in `~/.claude/projects`. |
-| Mistral Vibe | Session journals and saved plugin manifests and blobs in `~/.vibe/logs/session`. Plugin availability and project paths can affect resumption. |
-| OpenCode | Local v2 sessions via the installed `opencode session export` and `import` commands. The shared database stays in place. |
-| Antigravity (`gemini`) | Experimental per-conversation database snapshots, legacy `.pb` files and available transcripts. The shared picker index is left intact. Verify recovery before retiring a VM. |
+- **Codex and Claude Code** use their native transcripts. Home paths and active VM shares are matched automatically.
+- **Mistral Vibe** uses its session files, including compressed chunks and saved plugin data.
+- **OpenCode** requires its v2 CLI. A missing project directory falls back to the destination user’s home.
+- **Antigravity CLI** (`gemini`) uses per-conversation database snapshots or legacy files. This is experimental. Check that the conversations appear before retiring the source VM.
 
-Only local CLI stores are covered. Cloud-only chats, app settings, authentication stores and custom storage locations are outside this transfer. A failed transfer may have added some sessions. Check the result and retry with the affected agent selected.
+The VM keeps existing OpenCode and Antigravity conversations and sessions already stored at a different path. An interrupted import may have copied some files. The original ZIP stays intact.
 
 </details>
 

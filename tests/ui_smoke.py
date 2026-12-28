@@ -251,7 +251,16 @@ def check():
             agent.agents["claude"].set_active(False)
             agent.agents["chatgpt"].set_active(False)
             agent.agents["antigravity-app"].set_active(False)
+            # Finish a periodic read started before saving the selection.
+            if window.checking:
+                spin()
+            with patch.object(launcher, "background") as dispatch:
+                window.reload()
+                read, finish, _failed = dispatch.call_args.args
+                stale = read()
             agent.submit()
+            finish(stale)
+            assert not window.cfg["agents"]["claude"]
             command.assert_called_with(["agents", "sync"], "Sélection et calendrier synchronisés" if fr else "Selection and schedule synced")
             spin()
             assert not config.load()["agents"]["claude"]
@@ -265,45 +274,60 @@ def check():
             history = window.get_visible_dialog()
             assert isinstance(history, History)
             assert history.get_title() == ("Historique des agents" if fr else "Agent history")
-            assert history.operation.get_subtitle() == history.operations[0]
+            assert history.environment.get_selected() == 0
             assert set(history.agents) == set(config.CLI_AGENTS)
-            assert not history.paths.get_visible()
+            assert history.export_button.get_label() == _("Export…")
+            assert history.import_button.get_label() == _("Import…")
             for key, switch in history.agents.items():
-                switch.set_active(key == "claude")
-            with patch.object(history, "execute") as transfer:
-                history.review(0, "/tmp/export.zip")
+                switch.set_active(False)
+            history.export_button.emit("clicked")
+            assert history.error.get_visible()
+            history.agents["claude"].set_active(True)
+            with patch.object(history, "execute") as transfer, patch.object(Gtk, "FileDialog") as picker:
+                chooser = picker.return_value
+                chooser.save_finish.return_value.get_path.return_value = "/tmp/export.zip"
+                chooser.open_finish.return_value.get_path.return_value = "/tmp/export.zip"
+                history.export_button.emit("clicked")
+                chooser.save.call_args.args[-1](chooser, None)
                 transfer.assert_called_once_with(["history", "export", "/tmp/export.zip", "--agent", "claude"])
                 transfer.reset_mock()
-                history.operation.set_selected(2)
-                assert history.operation.get_subtitle() == history.operations[2]
-                history.submit.emit("clicked")
-                dialog = window.get_visible_dialog()
-                assert dialog.get_default_response() == "no"
-                dialog.emit("response", "no")
-                transfer.assert_not_called()
-                dialog.force_close()
-                spin()
-                history.operation.set_selected(1)
-                history.old.set_text("/home/dev")
-                history.new.set_text("/mnt/dev")
-                history.review(1, "/tmp/export.zip")
-                dialog = window.get_visible_dialog()
-                dialog.emit("response", "yes")
-                transfer.assert_called_once_with(["history", "restore", "/tmp/export.zip",
-                                                  "--agent", "claude", "--map", "/home/dev", "/mnt/dev", "--yes"])
+                for answer in ("no", "yes"):
+                    history.import_button.emit("clicked")
+                    chooser.open.call_args.args[-1](chooser, None)
+                    dialog = window.get_visible_dialog()
+                    assert dialog.get_default_response() == "no"
+                    assert dialog.get_response_appearance("yes") == Adw.ResponseAppearance.DESTRUCTIVE
+                    assert ("écraser" if fr else "overwrite") in dialog.get_body()
+                    assert window.machine in dialog.get_body()
+                    dialog.emit("response", answer)
+                    if answer == "no":
+                        transfer.assert_not_called()
+                    else:
+                        transfer.assert_called_once_with(["history", "import", "/tmp/export.zip",
+                                                          "--agent", "claude", "--yes"])
+                    dialog.force_close()
+                    spin()
+                live["state"] = "shut off"
+                window.paint()
+                assert not history.buttons.get_sensitive()
+                history.environment.set_selected(1)
+                assert history.buttons.get_sensitive()
                 transfer.reset_mock()
-                dialog.force_close()
-                spin()
-                history.old.set_text("")
-                history.new.set_text("")
-                history.operation.set_selected(3)
-                history.review(3, "/tmp/export.zip")
+                history.export_button.emit("clicked")
+                chooser.save.call_args.args[-1](chooser, None)
+                transfer.assert_called_once_with(["history", "export", "/tmp/export.zip", "--pc", "--agent", "claude"])
+                transfer.reset_mock()
+                history.import_button.emit("clicked")
+                chooser.open.call_args.args[-1](chooser, None)
                 dialog = window.get_visible_dialog()
+                assert _("Existing conversations on this PC are kept.") in dialog.get_body()
                 dialog.emit("response", "yes")
-                transfer.assert_called_once_with(["history", "restore", "/tmp/export.zip",
-                                                  "--agent", "claude", "--to-pc", "--yes"])
+                transfer.assert_called_once_with(["history", "import", "/tmp/export.zip", "--pc",
+                                                  "--agent", "claude", "--yes"])
                 dialog.force_close()
                 spin()
+                live["state"] = "running"
+                window.paint()
             history.force_close()
             spin()
             snap = open_sheet(Snapshots)

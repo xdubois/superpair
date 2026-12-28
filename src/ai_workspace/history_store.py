@@ -42,7 +42,8 @@ RULES = (
     ("vibe", rf"\.vibe/logs/session/unified/({UUID}|child-[a-f0-9-]+)/CURRENT", True),
     ("vibe", rf"\.vibe/logs/session/unified/({UUID}|child-[a-f0-9-]+)/"
              r"(?:(?:meta|listing-summary|client-event-id-ceiling|context-breakdown)\.json|"
-             r"(?:chunks|history-index|tool-results)/[\w.-]+\.json|journal/\d+\.jsonl|"
+             rf"chunks/{HEX}\.json(?:\.gz)?|tool-calls\.jsonl|"
+             r"(?:history-index|tool-results)/[\w.-]+\.json|journal/\d+\.jsonl|"
              r"generations/\d+/(?:checkpoint|runtime-state|projection-state|manifest)\.json)", False),
     ("vibe", r"\.vibe/logs/session/(session_\d{8}_\d{6}_[0-9a-f]+)/messages\.jsonl", True),
     ("vibe", r"\.vibe/logs/session/(session_\d{8}_\d{6}_[0-9a-f]+)/"
@@ -229,12 +230,33 @@ def export(home, selected, output):
                 require(total <= MAX_TOTAL)
 
 
+def check_vibe(archive, current, members):
+    """A valid ZIP can still lack a chunk needed to reopen a Vibe session."""
+    root = current.removesuffix("CURRENT")
+    require(archive.getinfo(current).file_size <= MAX_LINE)
+    generation = json.loads(archive.read(current))["generation"]
+    require(re.fullmatch(r"\d+", generation))
+    folder = root + "generations/" + generation + "/"
+    manifest = archive.getinfo(folder + "manifest.json")
+    require(manifest.file_size <= MAX_LINE)
+    data = json.loads(archive.read(manifest))
+    archive.getinfo(root + data["recovery_journal_segment"]["path"])
+    for part in ("checkpoint", "runtime_state", "projection_state"):
+        record = data[part]
+        archive.getinfo(folder + record["path"])
+        for digest in record.get("chunks") or ():
+            require(re.fullmatch(HEX, digest))
+            name = root + "chunks/" + digest + ".json"
+            require(name in members or name + ".gz" in members)
+
+
 def inspect(archive):
     """Check the whole directory before publishing even a single file."""
     infos = archive.infolist()
     require(0 < len(infos) <= MAX_FILES)
     require(sum(info.file_size for info in infos) <= MAX_TOTAL + 4096)
-    require(len({i.filename for i in infos}) == len(infos))
+    members = {i.filename for i in infos}
+    require(len(members) == len(infos))
     groups = defaultdict(list)
     for info in infos:
         require(info.filename == info.orig_filename and info.file_size <= MAX_FILE)
@@ -257,6 +279,10 @@ def inspect(archive):
             require(valid_directory(data["info"]["location"]["directory"]))
         if agent == "claude":
             require(len({n.split("/")[2] for n in names}) == 1)
+        if agent == "vibe":
+            for name in names:
+                if name.endswith("/CURRENT"):
+                    check_vibe(archive, name, members)
         if sid == "plugins":
             require(any(n.endswith("/CURRENT") for n in archive.namelist()))
             for name in names:
@@ -330,8 +356,8 @@ def copy_session(src, dst, name, mappings):
         dst.write(line)
 
 
-def publish(home, name, stream, mappings):
-    """Publish a complete private file without replacing a concurrent writer."""
+def publish(home, name, stream, mappings, *, overwrite=False):
+    """Write privately and publish a complete file in the same directory."""
     with parent(home, name, create=True) as fd:
         temp = ".aibox-" + os.urandom(12).hex()
         flags = os.O_CREAT | os.O_EXCL | os.O_RDWR | os.O_NOFOLLOW
@@ -342,6 +368,12 @@ def publish(home, name, stream, mappings):
                 try:
                     os.link(temp, Path(name).name, src_dir_fd=fd, dst_dir_fd=fd)
                 except FileExistsError:
+                    if overwrite:
+                        # Only the guest worker can replace regular session files.
+                        with source(home, name):
+                            os.replace(temp, Path(name).name, src_dir_fd=fd, dst_dir_fd=fd)
+                        temp = None
+                        return
                     # An interrupted restore may already have written a sidecar.
                     # Only reuse it if its contents are identical.
                     require(not identify(name)[2])
@@ -350,28 +382,29 @@ def publish(home, name, stream, mappings):
                         require(hashlib.file_digest(file, "sha256").digest() ==
                                 hashlib.file_digest(other, "sha256").digest())
             finally:
-                os.unlink(temp, dir_fd=fd)
+                if temp is not None:
+                    os.unlink(temp, dir_fd=fd)
 
 
-def restore(home, selected, archive, mappings=()):
+def restore(home, selected, archive, mappings=(), *, guest=False):
     old_home, groups = inspect(archive)
     paths = list(mappings)
     if old_home != str(home):
         paths.append((old_home, str(home)))
-    existing = {key for key, names in index(home, selected).items()
-                if any(identify(n)[2] for n in names)}
+    existing = {key: n for key, names in index(home, selected).items() for n in names if identify(n)[2]}
     if "opencode" in selected and any(a == "opencode" for a, _ in groups):
-        existing.update(("opencode", sid) for sid in opencode_ids(home))
+        existing.update({("opencode", sid): None for sid in opencode_ids(home)})
     results = {a: [0, 0] for a in selected}
     for key, names in sorted(groups.items(), key=lambda item: item[0][1] != "plugins"):
         agent, sid = key
         if agent not in selected:
             continue
-        if key in existing:
+        overwrite = guest and agent in ("codex", "claude", "vibe") and sid != "plugins"
+        if key in existing and not overwrite:
             results[agent][1] += 1
             continue
-        if sid == "plugins" and not any(k not in existing and n.endswith("/CURRENT")
-                                        for k, files in groups.items() for n in files):
+        if sid == "plugins" and not any((guest or k not in existing) and n.endswith("/CURRENT")
+                                       for k, files in groups.items() for n in files):
             continue
         if agent == "opencode":
             with tempfile.TemporaryDirectory() as tmp:
@@ -380,18 +413,24 @@ def restore(home, selected, archive, mappings=()):
                 file.write_bytes(data)
                 directory = mapped(json.loads(data)["info"]["location"]["directory"], paths)
                 require(valid_directory(directory))
+                # OpenCode requires a real directory even before the project is cloned.
+                if not Path(directory).is_dir():
+                    directory = str(home)
                 opencode(home, tmp, "import", str(file), "--directory", directory)
                 require(sid in opencode_ids(home))
         else:
+            targets = names
             if agent == "claude":
                 folder = claude_folder(archive, names, paths)
-            for name in sorted(names, key=lambda n: identify(n)[2]):
-                target = name
-                if agent == "claude":
-                    target = "/".join([".claude/projects", folder, *name.split("/")[3:]])
+                targets = ["/".join([".claude/projects", folder, *n.split("/")[3:]]) for n in names]
+            # Keep an ID already present in another project or archive location.
+            if key in existing and existing[key] not in targets:
+                results[agent][1] += 1
+                continue
+            for name, target in sorted(zip(names, targets), key=lambda pair: identify(pair[0])[2]):
                 require(identify(target) == identify(name))
                 with archive.open(name) as file:
-                    publish(home, target, file, paths)
+                    publish(home, target, file, paths, overwrite=overwrite)
         if sid != "plugins":
             results[agent][0] += 1
     return results
@@ -407,12 +446,12 @@ def worker():
     if op == "export":
         export(Path.home(), selected, sys.stdout.buffer)
         return
-    require(op == "restore")
+    require(op == "import")
     with tempfile.TemporaryFile() as file:
         shutil.copyfileobj(sys.stdin.buffer, file, 256 * 1024)
         file.seek(0)
         with zipfile.ZipFile(file) as archive:
-            result = restore(Path.home(), selected, archive, json.loads(mapping))
+            result = restore(Path.home(), selected, archive, json.loads(mapping), guest=True)
     print(json.dumps(result))
 
 
