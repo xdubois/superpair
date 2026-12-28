@@ -37,6 +37,13 @@ ubuntu:
     - python3-venv
     - python3-apt
     - python3-pip
+    - php-cli
+    - composer
+    - php-curl
+    - php-mbstring
+    - php-xml
+    - php-zip
+    - php-sqlite3
     - nodejs
     - npm
     - rustup

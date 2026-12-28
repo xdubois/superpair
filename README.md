@@ -63,7 +63,7 @@ You can change settings, add agents and share folders from the app. To save a re
 | Category | Inside the VM |
 | --- | --- |
 | Desktop | Ubuntu 26.04 LTS, GNOME, Firefox, VS Code |
-| Development | Git, GitHub CLI (`gh`), GitLab CLI (`glab`), SSH, Python, uv, Rust, Cargo, Node.js, npm, pnpm, fnm |
+| Development | Git, GitHub CLI (`gh`), GitLab CLI (`glab`), SSH, Python, uv, PHP CLI, Composer, Rust, Cargo, Node.js, npm, pnpm, fnm |
 | Containers and testing | Rootless Docker, Compose, Playwright with its own Chromium |
 | Command-line agents | Codex CLI (`codex`), Claude Code (`claude`), Mistral Vibe (`vibe`), OpenCode (`opencode`), Google Antigravity CLI (select `gemini`, run `agy`) |
 | Desktop apps | ChatGPT Desktop (`chatgpt`, includes Codex), Claude Desktop (`claude-desktop`), [Antigravity App](https://antigravity.google/download/?os=linux) (`antigravity-app`) |
@@ -84,6 +84,36 @@ After editing the `agents` section of an existing VM's YAML file, run `aibox --m
 In the VM or over SSH, run `fnm install --lts --use` to switch to Node.js LTS or `fnm use system` to return to Ubuntu's version. In a project with a `.nvmrc` or `.node-version`, run `fnm use` to select an installed version.
 
 See the [package list and sources](guest/packages.yml). Run `aibox agents list` while the VM is running to see installed versions and which tools receive managed updates.
+
+<details>
+<summary>Run Laravel Sail with rootless Docker</summary>
+
+Setup installs PHP CLI and Composer. If either is missing, run `aibox --machine NAME setup` on the host.
+
+In the VM, run `composer install` in a project that already uses [Laravel Sail](https://laravel.com/docs/sail). Sail uses the VM's Docker daemon directly. The first image build needs several gigabytes of free space.
+
+Use a port above 1023 and let Sail's CLI write files as `dev`. Set these values in the project's local `.env` file.
+
+```dotenv
+APP_PORT=8080
+APP_URL=http://127.0.0.1:8080
+APP_USER=root
+```
+
+For the PHP server, merge this into the project's local `compose.override.yaml` alongside `compose.yaml`.
+
+```yaml
+services:
+  laravel.test:
+    environment:
+      SUPERVISOR_PHP_USER: root
+```
+
+Keep these settings local to this VM. With [rootless Docker](https://docs.docker.com/engine/security/rootless/uid-gid-mapping/), container UID 0 maps to `dev` in the VM. This lets PHP write to `storage`, `bootstrap/cache` and SQLite files without changing their permissions.
+
+Run `./vendor/bin/sail up -d` and open <http://127.0.0.1:8080> in the VM's browser.
+
+</details>
 
 **Tested with** Ubuntu 26.04.1, QEMU 10.2.1, libvirt 12.0.0 and GNOME 50.1.
 
