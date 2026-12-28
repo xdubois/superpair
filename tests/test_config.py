@@ -48,6 +48,19 @@ class Machines(unittest.TestCase):
             config.set_active("missing")
         self.assertEqual(config.active_name(), "dev")
 
+    def test_desktop_apps_default_on_only_for_new_machines(self):
+        cfg = config.from_template()
+        self.assertTrue(all(cfg["agents"][app] for app in config.DESKTOP_APPS))
+        original = config.dumps(cfg).replace("  chatgpt: true\n", "").replace("  claude-desktop: true\n", "")
+        config.write_private(config.path(), original)
+        cfg = config.load()
+        self.assertTrue(cfg["agents"]["codex"] and cfg["agents"]["claude"])
+        self.assertFalse(any(cfg["agents"][app] for app in config.DESKTOP_APPS))
+        self.assertEqual(config.path().read_text(), original)
+        cfg["agents"].update(chatgpt=True, codex=False)
+        config.save(cfg)
+        self.assertEqual(config.load(), cfg)
+
     def test_existing_machine_is_independent_of_its_original_template(self):
         cfg = config.from_template(name="existing")
         cfg["agents"] = dict.fromkeys(config.AGENTS, False)
@@ -83,6 +96,7 @@ class Machines(unittest.TestCase):
                 config.parse(bad)
         for group, key, value in (("resources", "cpu", True), ("resources", "disk", 2),
                                   ("resources", "memory", -1), ("agents", "claude", "false"),
+                                  ("agents", "chatgpt", 1), ("agents", "claude-desktop", "true"),
                                   ("security", "clipboard", 1), ("updates", "channel", "minutely"),
                                   ("network", "ip", "::1"), ("network", "ip", "192.168.1.2"),
                                   ("network", "mac", "00:00:00:00:00:00"), ("system", "desktop", "xfce")):

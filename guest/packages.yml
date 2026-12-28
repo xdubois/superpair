@@ -108,6 +108,23 @@ repositories:
     fingerprint: BC528686B50D79E339D3721CEB3E94ADBE1229CF
     packages: [code]
 
+# Desktop apps have independent switches. OpenAI ships Codex in ChatGPT.
+desktop_repositories:
+  chatgpt:
+    url: https://persistent.oaistatic.com/codex-app-prod/linux/deb
+    suite: stable
+    component: main
+    key: https://persistent.oaistatic.com/codex-app-prod/linux/repository-signing-key.gpg
+    fingerprint: 3BFA0E4AE8B8CC16A2D9BA684A3B4A566C4660E4
+    packages: [chatgpt]
+  claude-desktop:
+    url: https://downloads.claude.ai/claude-desktop/apt/stable
+    suite: stable
+    component: main
+    key: https://downloads.claude.ai/claude-desktop/key.asc
+    fingerprint: 31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE
+    packages: [claude-desktop]
+
 # gitlab.com/gitlab-org/cli. Resolve the latest stable release by project ID.
 glab:
   project: https://gitlab.com/api/v4/projects/34675721

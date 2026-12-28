@@ -10,6 +10,7 @@ from .i18n import _
 CATALOG = ROOT / "guest/packages.yml"
 APT_HOSTS = {"docker": "download.docker.com", "mozilla": "packages.mozilla.org",
              "vscode": "packages.microsoft.com"}
+DESKTOP_HOSTS = {"chatgpt": "persistent.oaistatic.com", "claude-desktop": "downloads.claude.ai"}
 NPM = r"(?:@[a-z0-9][a-z0-9.-]*/)?[a-z0-9][a-z0-9._-]*"
 FINGERPRINT = r"[A-F0-9]{40}"
 
@@ -43,7 +44,8 @@ def load():
 
 
 def validate(data):
-    fields(data, ("ubuntu", "repositories", "glab", "rust", "fnm", "registries", "tools", "agents"),
+    fields(data, ("ubuntu", "repositories", "desktop_repositories", "glab", "rust", "fnm",
+                  "registries", "tools", "agents"),
            "packages.yml")
     seen = set()
 
@@ -59,14 +61,18 @@ def validate(data):
     for group, values in data["ubuntu"].items():
         packages(values, "ubuntu." + group)
     fields(data["repositories"], APT_HOSTS, "repositories")
-    for name, repo in data["repositories"].items():
+    fields(data["desktop_repositories"], config.DESKTOP_APPS, "desktop_repositories")
+    hosts = APT_HOSTS | DESKTOP_HOSTS
+    for name, repo in (data["repositories"] | data["desktop_repositories"]).items():
         fields(repo, ("key", "fingerprint", "url", "suite", "component", "packages"), name)
         for key in ("key", "url"):
-            url(repo[key], APT_HOSTS[name], name + "." + key)
+            url(repo[key], hosts[name], name + "." + key)
         match(repo["fingerprint"], FINGERPRINT, name + ".fingerprint")
         for key in ("suite", "component"):
             match(repo[key], r"[a-z][a-z0-9.-]*", name + "." + key)
         packages(repo["packages"], name + ".packages")
+        if name in config.DESKTOP_APPS:
+            require(repo["packages"] == [name], name + ".packages")
 
     glab = data["glab"]
     fields(glab, ("project", "archive", "checksums"), "glab")
@@ -104,7 +110,7 @@ def validate(data):
         match(tool["version"], r"[0-9]+\.[0-9]+\.[0-9]+", name + ".version")
     require(data["tools"]["playwright"]["browser"] == "chromium", "playwright.browser")
 
-    fields(data["agents"], config.AGENTS, "agents")
+    fields(data["agents"], config.CLI_AGENTS, "agents")
     for name, agent in data["agents"].items():
         fields(agent, ("source", "package"), name)
         source = agent["source"]

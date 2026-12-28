@@ -48,7 +48,7 @@ aibox
 
 <img src="assets/launcher.png" alt="AI Workspace with a running Ubuntu VM" width="280" align="right">
 
-1. Select **Create VM**, name the machine and choose your agents. Review **Resources** and **Sharing with the host**, then select **Create VM** and confirm **Create and install**. Setup downloads several gigabytes.
+1. Select **Create VM**, name the machine and choose your command-line agents and desktop apps. Review **Resources** and **Sharing with the host**, then select **Create VM** and confirm **Create and install**. Setup downloads several gigabytes.
 2. Select **Open desktop** and sign in as **AI Workspace** (`dev`). Find the initial password under **Desktop password**.
 3. Clone a repository into `~/projects` inside the VM. Open it in VS Code or a terminal and sign in to your chosen agents.
 
@@ -65,11 +65,25 @@ You can change settings, add agents and share folders from the app. To save a re
 | Desktop | Ubuntu 26.04 LTS, GNOME, Firefox, VS Code |
 | Development | Git, GitHub CLI (`gh`), GitLab CLI (`glab`), SSH, Python, uv, Rust, Cargo, Node.js, npm, pnpm, fnm |
 | Containers and testing | Rootless Docker, Compose, Playwright with its own Chromium |
-| Optional agents | Codex, Claude Code, Mistral Vibe, OpenCode, Google Antigravity CLI (`agy`) |
+| Command-line agents | Codex CLI (`codex`), Claude Code (`claude`), Mistral Vibe (`vibe`), OpenCode (`opencode`), Google Antigravity CLI (select `gemini`, run `agy`) |
+| Desktop apps | ChatGPT Desktop (`chatgpt`, includes Codex), Claude Desktop (`claude-desktop`) |
+
+New VMs start with all seven options selected. You can select each tool independently. To use Codex on the desktop, open **ChatGPT** in GNOME and select **Codex** in the sidebar. Open **Claude** for Claude Desktop. Sign in inside the VM.
+
+Existing VMs keep their CLI selections. To add either desktop app, open **Agents, apps and updates**, select it and click **Apply changes**. Each app uses its publisher’s signed APT repository. Deselecting an app and applying the change stops managed updates and keeps the installed app and its data.
+
+In the CLI, `--agents` takes the complete selection. Use `--agents none` to skip both groups. For example, create settings for a VM with only the two desktop apps, or with Codex CLI and Claude Desktop.
+
+```bash
+aibox --machine desktop-only init --agents chatgpt,claude-desktop
+aibox --machine mixed init --agents codex,claude-desktop
+```
+
+After editing the `agents` section of an existing VM's YAML file, run `aibox --machine NAME agents sync`. To update one selected app, run `aibox --machine NAME agents update chatgpt` or `aibox --machine NAME agents update claude-desktop`.
 
 In the VM or over SSH, run `fnm install --lts --use` to switch to Node.js LTS or `fnm use system` to return to Ubuntu's version. In a project with a `.nvmrc` or `.node-version`, run `fnm use` to select an installed version.
 
-See the [package list and sources](guest/packages.yml). Run `aibox agents list` while the VM is running to see your installed agent versions.
+See the [package list and sources](guest/packages.yml). Run `aibox agents list` while the VM is running to see installed versions and which tools receive managed updates.
 
 **Tested with** Ubuntu 26.04.1, QEMU 10.2.1, libvirt 12.0.0 and GNOME 50.1.
 

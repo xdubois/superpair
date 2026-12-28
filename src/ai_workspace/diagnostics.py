@@ -25,6 +25,10 @@ df -Pk / | awk 'NR==2 {print "disk=" $4}'
 for agent in codex claude vibe opencode agy; do
     if test -x "$HOME/.local/bin/$agent"; then echo "$agent"; fi
 done
+if test -x /usr/bin/chatgpt && test -s /usr/share/applications/chatgpt.desktop; then echo chatgpt; fi
+if test -x /usr/bin/claude-desktop && test -s /usr/share/applications/com.anthropic.Claude.desktop; then
+    echo claude-desktop
+fi
 """
 JOURNAL = ("journalctl", "--no-pager", "-b", "-o", "short-iso", "--quiet",
            "-u", "cloud-final", "-u", "cloud-init", "-u", "gdm", "-u", "gdm3",
@@ -65,7 +69,7 @@ def _guest(name, cfg, add):
     if cfg:
         missing = [key for key, enabled in cfg["agents"].items()
                    if enabled and ("agy" if key == "gemini" else key) not in flags]
-        add("agents", _("Selected agents"), "warning" if missing else "ok",
+        add("agents", _("Selected agents and apps"), "warning" if missing else "ok",
             _("Missing: {agents}. Run aibox agents sync.").format(agents=", ".join(missing)) if missing else "")
 
 

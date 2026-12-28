@@ -34,6 +34,14 @@ for name in "${!AGENTS[@]}"; do
     [[ "${AGENTS[$name]}" == latest || "$actual" == "${AGENTS[$name]}" ]]
     echo "$name $actual"
 done
+for app in "${@:3}"; do
+    if ! declare -F desktop_version >/dev/null || ! version=$(desktop_version "$app"); then
+        check_message "Check $app and its launcher. Run aibox agents sync." \
+            "Vérifiez $app et son lanceur. Exécutez aibox agents sync." >&2
+        exit 1
+    fi
+    echo "$app $version"
+done
 for cmd in git gh glab python3 uv rustc cargo fnm node npm pnpm tmux docker firefox code playwright; do
     printf '%-14s' "$cmd"
     if [[ $cmd == tmux ]]; then tmux -V; else timeout 30 "$cmd" --version | sed -n '1p'; fi

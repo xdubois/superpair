@@ -40,15 +40,30 @@ agent_version() {
     fi
 }
 
+desktop_version() {
+    local package="$1" launcher version
+    case "$package" in
+        chatgpt) launcher=chatgpt.desktop ;;
+        claude-desktop) launcher=com.anthropic.Claude.desktop ;;
+        *) return 1 ;;
+    esac
+    [[ -x "/usr/bin/$package" && -s "/usr/share/applications/$launcher" ]] || return 1
+    version=$(dpkg-query -W -f='${db:Status-Status} ${Version}' "$package" 2>/dev/null) || return 1
+    [[ "$version" =~ ^installed\ ([0-9][a-zA-Z0-9.+:~-]*)$ ]] || return 1
+    printf '%s\n' "${BASH_REMATCH[1]}"
+}
+
 if [[ "${BASH_SOURCE[0]:-$0}" == "$0" ]]; then
     set -euo pipefail
     [[ -f /etc/aibox-guest && -b /dev/vda && "$(id -un)" == dev ]] || exit 64
     export PATH="/usr/bin:/bin:$HOME/.local/bin"
     sep=
     printf '{'
-    for agent in "${agent_names[@]}"; do
+    for agent in "${agent_names[@]}" chatgpt claude-desktop; do
         printf '%s"%s":' "$sep" "$agent"
-        if version=$(agent_version "$agent"); then
+        probe=agent_version
+        if [[ "$agent" == chatgpt || "$agent" == claude-desktop ]]; then probe=desktop_version; fi
+        if version=$("$probe" "$agent"); then
             printf '"%s"' "$version"
         else
             printf 'null'

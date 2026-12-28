@@ -9,8 +9,10 @@ from .i18n import _
 from .ui_common import Adw, GLib, Gtk, Sheet, background, button, confirm, icon_button, label, row
 from gi.repository import GObject
 
-AGENT_LABELS = {"codex": "Codex", "claude": "Claude Code", "vibe": "Mistral Vibe", "opencode": "OpenCode",
-                "gemini": "Antigravity (Gemini)"}
+AGENT_LABELS = {"codex": "Codex CLI", "claude": "Claude Code", "vibe": "Mistral Vibe",
+                "opencode": "OpenCode", "gemini": "Antigravity (Gemini)",
+                "chatgpt": "ChatGPT Desktop (Codex)", "claude-desktop": "Claude Desktop"}
+AGENT_GROUPS = ((_("Command-line agents"), config.CLI_AGENTS), (_("Desktop apps"), config.DESKTOP_APPS))
 RESOURCE_LABELS = {"cpu": _("Virtual CPUs"), "memory": _("Memory (GiB)"), "disk": _("Disk (GiB)")}
 PERIODS = ("off", "daily", "weekly")
 
@@ -101,25 +103,31 @@ class NewMachine(Sheet):
     def __init__(self, owner, name=""):
         super().__init__(owner, _("New machine"))
         cfg = config.from_template()
-        group = self.group("Ubuntu Dev · 26.04 LTS")
+        self.header.set_title_widget(Adw.WindowTitle(title=self.get_title(), subtitle="Ubuntu Dev · 26.04 LTS"))
+        self.body.set_spacing(8)
+        self.body.set_margin_bottom(6)
+        group = self.group()
         self.name = Adw.EntryRow(title=_("Machine name"), text=name)
         group.add(self.name)
 
-        group = self.group(_("AI agents"))
-        self.toggle = button("", self.toggle_all, "flat")
-        group.set_header_suffix(self.toggle)
-        grid = Gtk.Grid(column_homogeneous=True, column_spacing=8, row_spacing=2,
-                        margin_start=10, margin_end=10, margin_top=6, margin_bottom=6)
         self.agents = {}
-        for i, (key, title) in enumerate(AGENT_LABELS.items()):
-            field = Gtk.CheckButton(label=title, active=cfg["agents"][key], height_request=34)
-            self.agents[key] = field
-            field.connect("toggled", self.update_toggle)
-            grid.attach(field, i % 2, i // 2, 1, 1)
-        card = Gtk.Box(css_classes=["card"], orientation=Gtk.Orientation.VERTICAL)
-        card.append(grid)
-        group.add(card)
-        self.update_toggle()
+        self.toggles = {}
+        for heading, keys in AGENT_GROUPS:
+            group = self.group(heading)
+            toggle = button("", lambda names=keys: self.toggle_all(names), "flat")
+            self.toggles[keys] = toggle
+            group.set_header_suffix(toggle)
+            grid = Gtk.Grid(column_homogeneous=True, column_spacing=8,
+                            margin_start=10, margin_end=10, margin_top=4, margin_bottom=4)
+            for i, key in enumerate(keys):
+                field = Gtk.CheckButton(label=AGENT_LABELS[key], active=cfg["agents"][key], height_request=30)
+                self.agents[key] = field
+                field.connect("toggled", self.update_toggle, keys)
+                grid.attach(field, i % 2, i // 2, 1, 1)
+            card = Gtk.Box(css_classes=["card"], orientation=Gtk.Orientation.VERTICAL)
+            card.append(grid)
+            group.add(card)
+            self.update_toggle(None, keys)
 
         group = self.group()
         self.period = update_field(cfg["updates"], _("Automatic updates"))
@@ -142,7 +150,7 @@ class NewMachine(Sheet):
                                      subtitle=_("Let dev and its agents use sudo without a password."),
                                      active=cfg["security"]["dev_sudo"])
         group.add(self.dev_sudo)
-        self.set_content_height(636)
+        self.set_content_height(654)
         self.action(_("Save settings"), self.save)
         self.action(_("Create VM…"), self.review, True)
 
@@ -150,18 +158,18 @@ class NewMachine(Sheet):
         self.hardware.set_subtitle(_("{cpu} vCPU · {memory} GiB RAM · {disk} GiB disk")
                                    .format(**values(self.resources)))
 
-    def update_toggle(self, *_args):
-        active = all(field.get_active() for field in self.agents.values())
-        self.toggle.set_label(_("Deselect all") if active else _("Select all"))
+    def update_toggle(self, _field, keys):
+        active = all(self.agents[key].get_active() for key in keys)
+        self.toggles[keys].set_label(_("Deselect all") if active else _("Select all"))
 
     def update_sharing(self, *_args):
         enabled = [field.get_title() for field in self.switches.values() if field.get_active()]
         self.sharing.set_subtitle(" · ".join(enabled) or _("Disabled"))
 
-    def toggle_all(self):
-        active = not all(field.get_active() for field in self.agents.values())
-        for field in self.agents.values():
-            field.set_active(active)
+    def toggle_all(self, keys):
+        active = not all(self.agents[key].get_active() for key in keys)
+        for key in keys:
+            self.agents[key].set_active(active)
 
     def draft(self):
         name = config.valid_name(self.name.get_text().strip())
@@ -334,7 +342,7 @@ class YamlEditor(Editor):
         except (ValueError, RuntimeError, OSError) as error:
             return self.fail(error)
         changed = any(cfg[k] != self.original[k] for k in ("agents", "updates"))
-        self.save(cfg, _("Sync agents under “Agents and updates”.") if changed else _("YAML saved"))
+        self.save(cfg, _("Apply the selection under “Agents, apps and updates”.") if changed else _("YAML saved"))
 
 
 class Shares(Editor):
@@ -421,20 +429,27 @@ class Shares(Editor):
 
 class Agents(Editor):
     def __init__(self, owner):
-        super().__init__(owner, _("Agents and updates"))
-        self.set_content_height(560)
+        super().__init__(owner, _("Agents, apps and updates"))
+        self.set_content_height(650)
+        self.header.set_title_widget(Adw.WindowTitle(
+            title=self.get_title(), subtitle=_("Turning off an agent or app stops updates and keeps its data.")))
+        self.body.set_spacing(5)
+        self.body.set_margin_top(0)
+        self.body.set_margin_bottom(3)
         self.agents = {}
-        group = self.group(description=_("Turning off an agent stops updates and keeps its data."))
-        for key, title in AGENT_LABELS.items():
-            widget = Adw.SwitchRow(title=title, active=self.original["agents"][key], use_markup=False)
-            if owner.status != "missing":
-                update = icon_button("view-refresh-symbolic", _("Update {agent}").format(agent=title),
-                                     lambda name=key: self.update(name))
-                update.add_css_class("flat")
-                widget.bind_property("active", update, "sensitive", GObject.BindingFlags.SYNC_CREATE)
-                widget.add_prefix(update)
-            self.agents[key] = widget
-            group.add(widget)
+        for heading, keys in AGENT_GROUPS:
+            group = self.group(heading)
+            for key in keys:
+                title = AGENT_LABELS[key]
+                widget = Adw.SwitchRow(title=title, active=self.original["agents"][key], use_markup=False)
+                if owner.status != "missing":
+                    update = icon_button("view-refresh-symbolic", _("Update {agent}").format(agent=title),
+                                         lambda name=key: self.update(name))
+                    update.add_css_class("flat")
+                    widget.bind_property("active", update, "sensitive", GObject.BindingFlags.SYNC_CREATE)
+                    widget.add_prefix(update)
+                self.agents[key] = widget
+                group.add(widget)
         if owner.status == "running":
             argv = owner.cli("agents", "list", "--json")
 
@@ -446,7 +461,7 @@ class Agents(Editor):
 
         group = self.group()
         self.period = update_field(self.original["updates"], _("Automatic updates"))
-        self.period.set_subtitle(_("Ubuntu and selected agents"))
+        self.period.set_subtitle(_("Ubuntu and selected tools"))
         group.add(self.period)
         if owner.status == "missing":
             self.action(_("Save"), self.submit, True)
@@ -459,7 +474,7 @@ class Agents(Editor):
     def versions(self, versions):
         for entry in versions:
             if entry["name"] in self.agents:
-                self.agents[entry["name"]].set_subtitle(str(entry.get("version") or _("Not installed")))
+                self.agents[entry["name"]].set_subtitle(entry.get("version") or _("Not installed"))
 
     def read_form(self):
         cfg = deepcopy(self.original)
@@ -470,13 +485,13 @@ class Agents(Editor):
         if self.read_form() != self.original:
             return self.fail(_("Apply changes before updating."))
         targets = [agent] if agent else []
-        heading = _("Update {agent}?").format(agent=AGENT_LABELS[agent]) if agent else _("Update agents?")
+        heading = _("Update {agent}?").format(agent=AGENT_LABELS[agent]) if agent else _("Update agents and apps?")
 
         def execute():
             self.close()
             self.owner.command(["agents", "update", *targets], _("Update complete"))
         confirm(self, heading, _("Install the latest version?") if agent else
-                _("Install the latest versions of all selected agents?"), _("Update"), execute)
+                _("Install the latest versions of all selected agents and apps?"), _("Update"), execute)
 
     def submit(self):
         if self.owner.status == "missing":

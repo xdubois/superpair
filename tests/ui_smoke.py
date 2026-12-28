@@ -53,7 +53,9 @@ def check():
             patch.object(launcher.subprocess, "Popen") as spawn:
         config.save(config.load())
         execute.return_value.returncode = 0
-        execute.return_value.stdout = json.dumps([{"name": "codex", "version": "1.2.3"}])
+        execute.return_value.stdout = json.dumps([{"name": "codex", "version": "1.2.3"},
+                                                  {"name": "chatgpt", "version": "26.1218.1"},
+                                                  {"name": "claude-desktop", "version": None}])
         # A standalone dialog gets its own first frame on headless Broadway.
         capture_key = "AI_UI_NEW_FR" if fr else "AI_UI_NEW"
         if os.environ.get(capture_key):
@@ -225,6 +227,8 @@ def check():
             spin()
             agent = open_sheet(Agents)
             assert agent.agents["codex"].get_subtitle() == "1.2.3"
+            assert agent.agents["chatgpt"].get_subtitle() == "26.1218.1"
+            assert agent.agents["claude-desktop"].get_subtitle() == _("Not installed")
             assert "gemini" in agent.agents
             agent.update("codex")
             dialog = window.get_visible_dialog()
@@ -234,11 +238,23 @@ def check():
             agent.force_close()
             spin()
             agent = open_sheet(Agents)
+            agent.update("chatgpt")
+            dialog = window.get_visible_dialog()
+            dialog.emit("response", "yes")
+            assert command.call_args.args[0] == ["agents", "update", "chatgpt"]
+            dialog.force_close()
+            agent.force_close()
+            spin()
+            agent = open_sheet(Agents)
             agent.agents["claude"].set_active(False)
+            agent.agents["chatgpt"].set_active(False)
             agent.submit()
             command.assert_called_with(["agents", "sync"], "Sélection et calendrier synchronisés" if fr else "Selection and schedule synced")
             spin()
             assert not config.load()["agents"]["claude"]
+            assert config.load()["agents"]["claude-desktop"]
+            assert config.load()["agents"]["codex"]
+            assert not config.load()["agents"]["chatgpt"]
 
             snap = open_sheet(Snapshots)
             assert not snap.create.get_sensitive()
@@ -353,12 +369,20 @@ def check():
             create.switches["clipboard"].set_active(False)
             assert create.get_title() == ("Nouvelle machine" if fr else "New machine")
             assert all(field.get_active() for field in create.agents.values())
+            assert create.agents["codex"].get_label() == "Codex CLI"
+            assert "ChatGPT" in create.agents["chatgpt"].get_label()
+            assert create.agents["claude-desktop"].get_label() == "Claude Desktop"
             create.name.set_text("test-gnome")
-            create.toggle.emit("clicked")
+            create.toggles[config.CLI_AGENTS].emit("clicked")
+            assert all(create.agents[key].get_active() for key in config.DESKTOP_APPS)
+            create.toggles[config.DESKTOP_APPS].emit("clicked")
             assert not any(field.get_active() for field in create.agents.values())
-            create.toggle.emit("clicked")
+            create.toggles[config.CLI_AGENTS].emit("clicked")
+            assert not any(create.agents[key].get_active() for key in config.DESKTOP_APPS)
+            create.toggles[config.DESKTOP_APPS].emit("clicked")
             assert all(field.get_active() for field in create.agents.values())
             create.agents["claude"].set_active(False)
+            create.agents["chatgpt"].set_active(False)
             create.agents["opencode"].set_active(False)
             create.hardware.set_expanded(True)
             create.resources["cpu"].set_value(4)
@@ -375,7 +399,8 @@ def check():
             assert window.machine == "test-gnome"
             saved = config.load("test-gnome")
             assert saved["security"] == {"clipboard": False, "file_transfer": True, "dev_sudo": True}
-            assert saved["agents"] == dict(codex=True, claude=False, vibe=True, opencode=False, gemini=True)
+            assert {key for key, active in saved["agents"].items() if active} == {
+                "codex", "claude-desktop", "vibe", "gemini"}
             assert saved["resources"]["cpu"] == 4
             assert saved["graphics"]["gpu"] == "power-save"
             assert saved["updates"] == dict(enabled=True, channel="daily")
@@ -387,6 +412,7 @@ def check():
             dialog = window.get_visible_dialog()
             assert ("40 Gio" if fr else "40 GiB") in dialog.get_body()
             assert "Mistral Vibe" in dialog.get_body() and "Claude Code" not in dialog.get_body()
+            assert "Claude Desktop" in dialog.get_body() and "ChatGPT" not in dialog.get_body()
             assert "Antigravity" in dialog.get_body() and "dev" in dialog.get_body()
             assert dialog.get_response_appearance("yes") == Adw.ResponseAppearance.DESTRUCTIVE
             dialog.emit("response", "yes")
@@ -406,7 +432,8 @@ def check():
             assert saved == config.load("test-gnome")
             create.name.set_text("empty")
             create.period.set_selected(0)
-            create.toggle.emit("clicked")
+            for toggle in create.toggles.values():
+                toggle.emit("clicked")
             create.review()
             spin()
             dialog = window.get_visible_dialog()

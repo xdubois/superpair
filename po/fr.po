@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: AI Workspace 1.0\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-28 22:18+0100\n"
+"POT-Creation-Date: 2026-12-28 23:45+0100\n"
 "PO-Revision-Date: 2026-12-28 19:13+0000\n"
 "Last-Translator: AI Workspace contributors\n"
 "Language: fr\n"
@@ -67,10 +67,6 @@ msgstr "Une console SPICE locale sans port réseau est requise."
 msgid "AI Workspace · Isolated local Ubuntu desktop"
 msgstr "AI Workspace · Bureau Ubuntu local isolé"
 
-#: src/ai_workspace/ui_preferences.py
-msgid "AI agents"
-msgstr "Agents IA"
-
 #: src/ai_workspace/launcher.py
 msgid "About AI Workspace"
 msgstr "À propos d’AI Workspace"
@@ -110,10 +106,6 @@ msgstr "L’accès administrateur se définit à la création de la VM. Rétabli
 msgid "Advanced"
 msgstr "Avancé"
 
-#: src/ai_workspace/launcher.py src/ai_workspace/ui_preferences.py
-msgid "Agents and updates"
-msgstr "Agents et mises à jour"
-
 #: src/ai_workspace/ui_preferences.py
 msgid "Agents can read shared files. Write access also lets them change or delete files on this computer."
 msgstr ""
@@ -123,6 +115,10 @@ msgstr ""
 #: src/ai_workspace/ui_preferences.py
 msgid "Agents can read text you copy on this computer."
 msgstr "Les agents peuvent lire le texte copié sur ce poste."
+
+#: src/ai_workspace/launcher.py src/ai_workspace/ui_preferences.py
+msgid "Agents, apps and updates"
+msgstr "Agents, applications et mises à jour"
 
 #: src/ai_workspace/cli.py
 msgid "Aibox will retry the GPUs on the next cold start."
@@ -159,6 +155,10 @@ msgstr "Éteignez la VM et appliquez les réglages graphiques."
 #: src/ai_workspace/launcher.py
 msgid "Apply settings?"
 msgstr "Appliquer la configuration ?"
+
+#: src/ai_workspace/ui_preferences.py
+msgid "Apply the selection under “Agents, apps and updates”."
+msgstr "Appliquez la sélection dans « Agents, applications et mises à jour »."
 
 #: src/ai_workspace/launcher.py
 msgid "Applying settings…"
@@ -266,6 +266,10 @@ msgstr "Support cloud-init"
 #: src/ai_workspace/launcher.py
 msgid "Command failed"
 msgstr "Commande impossible"
+
+#: src/ai_workspace/ui_preferences.py
+msgid "Command-line agents"
+msgstr "Agents en ligne de commande"
 
 #: src/ai_workspace/cli.py
 msgid "Configured GPU"
@@ -377,6 +381,10 @@ msgstr "Tout désélectionner"
 #: src/ai_workspace/remote.py
 msgid "Desktop"
 msgstr "Bureau"
+
+#: src/ai_workspace/ui_preferences.py
+msgid "Desktop apps"
+msgstr "Applications de bureau"
 
 #: src/ai_workspace/launcher.py
 msgid "Desktop password"
@@ -552,16 +560,16 @@ msgid "Install the latest version?"
 msgstr "Installer la dernière version ?"
 
 #: src/ai_workspace/ui_preferences.py
-msgid "Install the latest versions of all selected agents?"
-msgstr "Mettre à jour tous les agents sélectionnés ?"
+msgid "Install the latest versions of all selected agents and apps?"
+msgstr "Installer les dernières versions des agents et applications sélectionnés ?"
 
 #: src/ai_workspace/launcher.py
 msgid "Installing Ubuntu and tools. Keep this window open."
 msgstr "Installation d’Ubuntu et des outils en cours. Garde la fenêtre ouverte."
 
 #: src/ai_workspace/remote.py
-msgid "Installing agents"
-msgstr "Installation des agents"
+msgid "Installing agents and apps"
+msgstr "Installation des agents et applications"
 
 #: src/ai_workspace/config.py
 #, python-brace-format
@@ -947,12 +955,14 @@ msgstr ""
 " le champ actif."
 
 #: src/ai_workspace/remote.py
-msgid "Select this agent in the machine settings before updating it."
-msgstr "Sélectionne cet agent dans les réglages de la machine avant de le mettre à jour."
+msgid "Select this agent or app in the machine settings before updating it."
+msgstr ""
+"Sélectionnez cet agent ou cette application dans les paramètres de la machine avant la mise à "
+"jour."
 
 #: src/ai_workspace/diagnostics.py
-msgid "Selected agents"
-msgstr "Agents sélectionnés"
+msgid "Selected agents and apps"
+msgstr "Agents et applications sélectionnés"
 
 #: src/ai_workspace/ui_preferences.py
 msgid "Selection and schedule synced"
@@ -1148,13 +1158,9 @@ msgstr "Le sous-réseau {network} chevauche la route {dst}."
 msgid "Switch machine"
 msgstr "Changer de machine"
 
-#: src/ai_workspace/ui_preferences.py
-msgid "Sync agents under “Agents and updates”."
-msgstr "Synchronise les agents depuis « Agents et mises à jour »."
-
 #: src/ai_workspace/launcher.py
-msgid "Syncing agents and schedule…"
-msgstr "Synchronisation des agents et du calendrier…"
+msgid "Syncing selection and schedule…"
+msgstr "Synchronisation de la sélection et du calendrier…"
 
 #: src/ai_workspace/remote.py
 msgid "System"
@@ -1300,8 +1306,8 @@ msgstr ""
 "actuel et les autres instantanés seront conservés."
 
 #: src/ai_workspace/ui_preferences.py
-msgid "Turning off an agent stops updates and keeps its data."
-msgstr "Désactiver un agent arrête ses mises à jour et conserve ses données."
+msgid "Turning off an agent or app stops updates and keeps its data."
+msgstr "La désactivation arrête les mises à jour et conserve les données."
 
 #: src/ai_workspace/launcher.py
 msgid "Type in VM…"
@@ -1317,8 +1323,8 @@ msgid "Type the password in {machine}?"
 msgstr "Saisir le mot de passe dans {machine} ?"
 
 #: src/ai_workspace/ui_preferences.py
-msgid "Ubuntu and selected agents"
-msgstr "Ubuntu et agents sélectionnés"
+msgid "Ubuntu and selected tools"
+msgstr "Ubuntu et outils sélectionnés"
 
 #: src/ai_workspace/ui_diagnostics.py
 msgid "Ubuntu boot log"
@@ -1376,8 +1382,8 @@ msgid "Update"
 msgstr "Mettre à jour"
 
 #: src/ai_workspace/ui_preferences.py
-msgid "Update agents?"
-msgstr "Mettre à jour les agents ?"
+msgid "Update agents and apps?"
+msgstr "Mettre à jour les agents et applications ?"
 
 #: src/ai_workspace/ui_preferences.py
 msgid "Update all"
@@ -1398,8 +1404,8 @@ msgid "Update {agent}?"
 msgstr "Mettre à jour {agent} ?"
 
 #: src/ai_workspace/launcher.py
-msgid "Updating agents…"
-msgstr "Mise à jour des agents…"
+msgid "Updating agents and apps…"
+msgstr "Mise à jour des agents et applications…"
 
 #: src/ai_workspace/config.py
 msgid "Use /mnt/<name> with a name of up to 32 letters, digits, underscores or hyphens."
@@ -1535,10 +1541,6 @@ msgstr "accepter la perte des modifications ultérieures"
 msgid "add a local note to a restore point"
 msgstr "annoter localement un point de restauration"
 
-#: src/ai_workspace/cli.py
-msgid "agents to install, e.g. codex,claude or none"
-msgstr "agents à installer, par exemple codex,claude ou none"
-
 #: argparse
 #, python-format
 msgid "ambiguous option: %(option)s could match %(matches)s"
@@ -1607,10 +1609,6 @@ msgid "ignored explicit argument %r"
 msgstr "argument explicite %r ignoré"
 
 #: src/ai_workspace/cli.py
-msgid "install missing agents and apply the update schedule"
-msgstr "installer les agents absents et appliquer le calendrier"
-
-#: src/ai_workspace/cli.py
 msgid "install shortcuts and SSH aliases for initialized VMs"
 msgstr "installer les raccourcis et les alias SSH des VM initialisées"
 
@@ -1650,8 +1648,8 @@ msgid "manage YAML settings and virtual hardware"
 msgstr "gérer le YAML et le matériel virtuel"
 
 #: src/ai_workspace/cli.py
-msgid "manage agents"
-msgstr "gérer les agents"
+msgid "manage agents and desktop apps"
+msgstr "gérer les agents et les applications de bureau"
 
 #: src/ai_workspace/cli.py
 msgid "manage offline snapshots"
@@ -1736,6 +1734,11 @@ msgid "save settings for a new machine"
 msgstr "enregistrer les réglages d’une nouvelle machine"
 
 #: src/ai_workspace/cli.py
+#, python-brace-format
+msgid "select CLI agents and desktop apps from {agents}, or none (default: all)"
+msgstr "choisir les agents et applications parmi {agents}, ou none (tous par défaut)"
+
+#: src/ai_workspace/cli.py
 msgid "show current VM resources and status"
 msgstr "afficher les ressources et l’état réels"
 
@@ -1776,6 +1779,10 @@ msgid "sync active mounts again"
 msgstr "resynchroniser les montages actifs"
 
 #: src/ai_workspace/cli.py
+msgid "sync selected tools and the update schedule"
+msgstr "synchroniser les outils sélectionnés et le calendrier des mises à jour"
+
+#: src/ai_workspace/cli.py
 msgid "test 3D acceleration, the desktop, tools and browsers"
 msgstr "tester la 3D, le bureau, les outils et les navigateurs"
 
@@ -1803,8 +1810,8 @@ msgid "unrecognized arguments: %s"
 msgstr "arguments inconnus : %s"
 
 #: src/ai_workspace/cli.py
-msgid "update selected agents"
-msgstr "mettre à jour les agents sélectionnés"
+msgid "update selected agents and apps"
+msgstr "mettre à jour les agents et applications sélectionnés"
 
 #: argparse
 msgid "usage: "
@@ -1874,6 +1881,12 @@ msgstr "{used} / {total} Gio"
 #~ "agents IA. Choisis les outils, les fichiers et "
 #~ "les ressources accessibles à chaque machine virtuelle."
 
+#~ msgid "AI agents"
+#~ msgstr "Agents IA"
+
+#~ msgid "Agents and updates"
+#~ msgstr "Agents et mises à jour"
+
 #~ msgid ""
 #~ "Agents can read shared folders. The VM can "
 #~ "modify or delete files in writable folders. Apply"
@@ -1892,6 +1905,9 @@ msgstr "{used} / {total} Gio"
 
 #~ msgid "Available snapshots"
 #~ msgstr "Instantanés disponibles"
+
+#~ msgid "CLI {cli} · Desktop {app}"
+#~ msgstr "CLI {cli} · Application {app}"
 
 #~ msgid "Choose a non-hidden folder in your home directory."
 #~ msgstr "Choisis un dossier personnel non masqué."
@@ -1916,6 +1932,12 @@ msgstr "{used} / {total} Gio"
 
 #~ msgid "In use · {gpu}."
 #~ msgstr "En cours · {gpu}."
+
+#~ msgid "Install the latest versions of all selected agents?"
+#~ msgstr "Mettre à jour tous les agents sélectionnés ?"
+
+#~ msgid "Installing agents"
+#~ msgstr "Installation des agents"
 
 #~ msgid "Libvirt manages the disk and cloud-init drive on this computer."
 #~ msgstr "Libvirt gère le disque et le lecteur cloud-init sur cet ordinateur."
@@ -1949,6 +1971,12 @@ msgstr "{used} / {total} Gio"
 #~ "La saisie se fera dans le champ actif de "
 #~ "la VM. Tu devras ensuite appuyer sur Entrée."
 
+#~ msgid "Select this agent in the machine settings before updating it."
+#~ msgstr "Sélectionne cet agent dans les réglages de la machine avant de le mettre à jour."
+
+#~ msgid "Selected agents"
+#~ msgstr "Agents sélectionnés"
+
 #~ msgid "Setup will add shortcuts and SSH aliases on the host. Keep this window open."
 #~ msgstr "L’installation ajoutera les raccourcis et les alias SSH sur le poste. Garde la fenêtre ouverte."
 
@@ -1964,8 +1992,14 @@ msgstr "{used} / {total} Gio"
 #~ msgid "Sync"
 #~ msgstr "Synchroniser"
 
+#~ msgid "Sync agents under “Agents and updates”."
+#~ msgstr "Synchronise les agents depuis « Agents et mises à jour »."
+
 #~ msgid "Sync changes before updating."
 #~ msgstr "Synchronise les changements avant de lancer la mise à jour."
+
+#~ msgid "Syncing agents and schedule…"
+#~ msgstr "Synchronisation des agents et du calendrier…"
 
 #~ msgid "The VM and host can read each other’s copied text."
 #~ msgstr "Le texte copié est accessible à la fois sur la machine et sur l’hôte."
@@ -1979,20 +2013,56 @@ msgstr "{used} / {total} Gio"
 #~ msgid "These actions start the VM if it is off."
 #~ msgstr "Ces opérations démarrent la machine si elle est éteinte."
 
+#~ msgid "Turning off an agent stops updates and keeps its data."
+#~ msgstr "Désactiver un agent arrête ses mises à jour et conserve ses données."
+
 #~ msgid "Turning off an agent stops updates and preserves its data."
 #~ msgstr "Désactiver un agent arrête ses mises à jour et conserve les données."
 
 #~ msgid "Ubuntu 26.04 LTS · GNOME · 3D · Private network"
 #~ msgstr "Ubuntu 26.04 LTS · GNOME · 3D · Réseau privé"
 
+#~ msgid "Ubuntu and selected agents"
+#~ msgstr "Ubuntu et agents sélectionnés"
+
+#~ msgid "Ubuntu and selected agents and apps"
+#~ msgstr "Ubuntu, agents et applications sélectionnés"
+
 #~ msgid "Ubuntu, GNOME and development tools will be downloaded. Volumes will be stored in {path}."
 #~ msgstr "Ubuntu, GNOME et les outils de développement seront téléchargés. Les volumes iront dans {path}."
+
+#~ msgid "Update agents?"
+#~ msgstr "Mettre à jour les agents ?"
+
+#~ msgid "Updating agents…"
+#~ msgstr "Mise à jour des agents…"
 
 #~ msgid "VirtioFS share"
 #~ msgstr "Partage VirtioFS"
 
 #~ msgid "You can add agents later under “Agents and updates”."
 #~ msgstr "Tu pourras ajouter des agents dans « Agents et mises à jour »."
+
+#~ msgid "agents to install, e.g. codex,claude or none"
+#~ msgstr "agents à installer, par exemple codex,claude ou none"
+
+#~ msgid "agents to install, e.g. codex,claude or none. Codex and Claude include desktop apps."
+#~ msgstr ""
+#~ "agents à installer, par exemple codex,claude ou "
+#~ "none. Codex et Claude incluent les applications "
+#~ "graphiques."
+
+#~ msgid "install missing agents and apply the update schedule"
+#~ msgstr "installer les agents absents et appliquer le calendrier"
+
+#~ msgid "install missing agents and apps and apply the update schedule"
+#~ msgstr "installer les agents et applications manquants et appliquer le calendrier des mises à jour"
+
+#~ msgid "manage agents"
+#~ msgstr "gérer les agents"
+
+#~ msgid "update selected agents"
+#~ msgstr "mettre à jour les agents sélectionnés"
 
 #~ msgid "{cpu} vCPU · {memory} GiB RAM · {disk} GiB disk · GPU {gpu}"
 #~ msgstr "{cpu} vCPU · {memory} Gio RAM · {disk} Gio disque · GPU {gpu}"

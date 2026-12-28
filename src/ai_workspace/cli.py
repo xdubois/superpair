@@ -57,17 +57,20 @@ def arguments(argv):
     init.add_argument("--template", choices=config.templates(), default=config.DEFAULT_TEMPLATE)
     init.add_argument("--dev-sudo", action="store_true",
                       help=_("give dev and its agents passwordless sudo in the new VM"))
-    init.add_argument("--agents", metavar=_("LIST"), help=_("agents to install, e.g. codex,claude or none"))
+    init.add_argument("--agents", metavar=_("LIST"),
+                      help=_("select CLI agents and desktop apps from {agents}, or none (default: all)")
+                      .format(agents=", ".join(config.AGENTS)))
     init.add_argument("--updates", choices=("off", "daily", "weekly"), help=_("automatic update frequency"))
     selection = actions.add_parser("machines", help=_("list and select machines")).add_subparsers(dest="op", required=True)
     selection.add_parser("list")
     selection.add_parser("use").add_argument("name", metavar=_("NAME"))
     conf = actions.add_parser("config", help=_("manage YAML settings and virtual hardware"))
     conf.add_argument("op", choices=("path", "show", "edit", "validate", "diff", "apply"))
-    agents = actions.add_parser("agents", help=_("manage agents")).add_subparsers(dest="op", required=True)
+    agents = actions.add_parser("agents", help=_("manage agents and desktop apps")).add_subparsers(
+        dest="op", required=True)
     agents.add_parser("list").add_argument("--json", action="store_true")
-    agents.add_parser("sync", help=_("install missing agents and apply the update schedule"))
-    agents.add_parser("update", help=_("update selected agents")).add_argument(
+    agents.add_parser("sync", help=_("sync selected tools and the update schedule"))
+    agents.add_parser("update", help=_("update selected agents and apps")).add_argument(
         "agent", nargs="?", choices=config.AGENTS)
     actions.add_parser("shares", help=_("sync active mounts again")).add_argument("op", choices=("sync",))
     snapshots = actions.add_parser("snapshot", help=_("manage offline snapshots")).add_subparsers(

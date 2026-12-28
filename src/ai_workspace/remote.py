@@ -13,8 +13,16 @@ from . import workspace as ws
 LIB = "/usr/local/lib/aibox"
 
 
-def selected(cfg):
-    return ",".join(agent for agent in config.AGENTS if cfg["agents"][agent]) or "none"
+def selected(cfg, target=None):
+    """Only the CLI selection belongs in the guest's scheduled CLI allowlist."""
+    enabled = {key for key, active in cfg["agents"].items() if active}
+    if target is not None:
+        if target not in enabled:
+            raise ValueError(_("Select this agent or app in the machine settings before updating it."))
+        enabled = {target}
+    cli = ",".join(key for key in config.CLI_AGENTS if key in enabled) or "none"
+    apps = [key for key in config.DESKTOP_APPS if key in enabled]
+    return cli, apps
 
 
 def frequency(cfg):
@@ -69,25 +77,24 @@ chmod 0644 {LIB}/*.sh {LIB}/*.py {LIB}/packages.json
 
 
 def agents(cfg, mode, agent=None):
-    name = cfg["name"]
-    if agent is not None and (agent not in config.AGENTS or not cfg["agents"][agent]):
-        raise ValueError(_("Select this agent in the machine settings before updating it."))
-    deploy(name)
-    run(name, "bash", LIB + "/post-install.sh", agent or selected(cfg), frequency(cfg), mode, admin=True)
+    cli, apps = selected(cfg, agent)
+    deploy(cfg["name"])
+    run(cfg["name"], "bash", LIB + "/post-install.sh", cli, frequency(cfg), mode, *apps, admin=True)
 
 
 def inventory(cfg):
     # Inventory must work before the next sync deploys scripts to the guest.
     script = (ws.ROOT / "guest/agent-list.sh").read_text()
     raw = subprocess.check_output(command(cfg["name"], "bash", "/dev/stdin"), input=script,
-                                  timeout=25 * len(config.AGENTS) + 10, text=True)
+                                  timeout=25 * len(config.CLI_AGENTS) + 10, text=True)
     info = json.loads(raw)
     if not isinstance(info, dict) or set(info) != set(config.AGENTS):
         raise RuntimeError(_("Unexpected agent inventory response."))
     result = []
     for key in config.AGENTS:
         version = info[key]
-        if version is not None and not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", str(version)):
+        pattern = r"[0-9][a-zA-Z0-9.+:~-]{0,79}" if key in config.DESKTOP_APPS else r"[0-9]+\.[0-9]+\.[0-9]+"
+        if version is not None and (not isinstance(version, str) or not re.fullmatch(pattern, version)):
             raise RuntimeError(_("Unknown version."))
         result.append(dict(name=key, installed=bool(version), version=version, enabled=cfg["agents"][key]))
     return result
@@ -125,7 +132,8 @@ def start(name, *, connect=False, pending=True):
 def check(cfg):
     name = cfg["name"]
     access = "sudo" if cfg["security"]["dev_sudo"] else "standard"
-    for script, args in [("check-3d", []), ("check", [selected(cfg), access])]:
+    cli, apps = selected(cfg)
+    for script, args in [("check-3d", []), ("check", [cli, access, *apps])]:
         activity.stage(_("3D acceleration") if script == "check-3d" else _("Guest checks"))
         data = (ws.ROOT / "guest" / (script + ".sh")).read_bytes()
         run(name, "bash", "-se", "--", *args, data=data)
@@ -149,6 +157,7 @@ def setup(cfg):
         print(f"→ {title}", flush=True)
         run(name, "bash", f"{LIB}/{step}.sh", admin=step not in ("tools", "path"))
     sync_shares(name)
-    activity.stage(_("Installing agents"))
-    run(name, "bash", LIB + "/post-install.sh", selected(cfg), frequency(cfg), "install", admin=True)
+    activity.stage(_("Installing agents and apps"))
+    cli, apps = selected(cfg)
+    run(name, "bash", LIB + "/post-install.sh", cli, frequency(cfg), "install", *apps, admin=True)
     check(cfg)

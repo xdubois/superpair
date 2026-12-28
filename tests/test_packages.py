@@ -32,6 +32,10 @@ class CatalogTests(unittest.TestCase):
             ("repositories.docker.key", "https://example.org/key"),
             ("repositories.mozilla.fingerprint", "12345678"),
             ("repositories.vscode.suite", "stable\ntrusted=yes"),
+            ("desktop_repositories.chatgpt.key", "https://example.org/key.gpg"),
+            ("desktop_repositories.claude-desktop.url", "https://downloads.claude.ai.example.org/apt"),
+            ("desktop_repositories.chatgpt.packages", ["unrelated"]),
+            ("desktop_repositories.claude-desktop.packages", ["claude-desktop", "extra"]),
             ("glab.project", "https://gitlab.com/api/v4/projects/42"),
             ("rust.dist_server", "https://example.org"),
             ("rust.channel", "nightly"),
@@ -88,6 +92,101 @@ class CatalogTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "firefox"):
                 sources.install_apt(data, "apps")
             run.assert_not_called()
+
+
+class DesktopAppTests(unittest.TestCase):
+    def setUp(self):
+        self.repos = packages.load()["desktop_repositories"]
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for folder in ("sources.list.d", "keyrings", "preferences.d"):
+            (self.root / folder).mkdir()
+        self.key = self.enterContext(patch.object(sources, "verified_key", return_value=b"verified"))
+        self.present = self.enterContext(patch.object(sources, "desktop_files_present", return_value=True))
+        self.run = self.enterContext(patch("subprocess.run"))
+        self.run.return_value = SimpleNamespace(returncode=0, stdout="installed")
+        self.cache = {repo["packages"][0]: SimpleNamespace(candidate=SimpleNamespace(origins=[
+            SimpleNamespace(trusted=True, site=sources.urlsplit(repo["url"]).hostname)]))
+                      for repo in self.repos.values()}
+        self.enterContext(patch.dict("sys.modules", apt=SimpleNamespace(Cache=lambda: self.cache)))
+
+    def sync(self, *selected, update=False):
+        sources.desktop_apps(self.repos, selected, update=update, apt_dir=self.root)
+
+    def test_first_install_fetches_both_selected_apps_together(self):
+        self.run.return_value = SimpleNamespace(returncode=1, stdout="")
+        self.sync("chatgpt", "claude-desktop")
+        command = self.run.call_args.args[0]
+        self.assertEqual(command[-3:], ["install", "chatgpt", "claude-desktop"])
+        self.assertIn("--no-remove", command)
+        self.assertNotIn("--reinstall", command)
+        self.present.assert_not_called()
+
+    def test_selection_scopes_packages_keys_pins_and_updates(self):
+        with self.assertRaisesRegex(ValueError, "Unknown desktop app"):
+            self.sync("codex")
+        self.sync()
+        self.key.assert_not_called()
+        self.run.assert_not_called()
+        chatgpt = self.root / "sources.list.d/chatgpt.sources"
+        claude = self.root / "sources.list.d/claude-desktop.list"
+        self.sync("chatgpt")
+        self.key.assert_called_once_with(self.repos["chatgpt"])
+        self.assertEqual(self.run.call_args.args[0][-2:], ["install", "chatgpt"])
+        self.assertIn(f"Signed-By: {self.root}/keyrings/ai-workspace-chatgpt.gpg", chatgpt.read_text())
+        self.assertFalse(claude.exists())
+        pin = (self.root / "preferences.d/ai-workspace-chatgpt").read_text()
+        self.assertIn("Package: chatgpt\nPin: origin persistent.oaistatic.com\nPin-Priority: 990", pin)
+        self.assertIn("Package: *\nPin: origin persistent.oaistatic.com\nPin-Priority: -1", pin)
+
+        self.key.reset_mock()
+        self.run.reset_mock()
+        self.sync("chatgpt")
+        self.key.assert_not_called()
+        self.assertEqual(self.run.call_args.args[0][0], "dpkg-query")
+        self.sync("chatgpt", "claude-desktop")
+        self.assertIn(f"signed-by={self.root}/keyrings/ai-workspace-claude-desktop.asc", claude.read_text())
+        self.assertEqual(self.run.call_args.args[0][-2:], ["install", "claude-desktop"])
+        self.sync("chatgpt", update=True)
+        self.assertEqual(self.run.call_args.args[0][-2:], ["install", "chatgpt"])
+        self.assertTrue(claude.exists())
+        self.sync("claude-desktop")
+        self.assertFalse(chatgpt.exists())
+        self.assertTrue(claude.exists())
+        self.run.reset_mock()
+        self.sync()
+        self.run.assert_not_called()
+        self.assertFalse(any(path.is_file() for path in self.root.rglob("*")))
+
+    def test_never_replace_or_delete_a_custom_source(self):
+        path = self.root / "sources.list.d/chatgpt.sources"
+        path.write_text("# managed elsewhere\n")
+        with self.assertRaisesRegex(ValueError, "overwrite"):
+            self.sync("chatgpt")
+        self.sync()
+        self.assertEqual(path.read_text(), "# managed elsewhere\n")
+        self.run.assert_not_called()
+
+    def test_sync_repairs_a_missing_launcher_without_reinstalling_the_other_app(self):
+        self.sync("chatgpt", "claude-desktop")
+        self.present.side_effect = lambda package: package == "chatgpt"
+        self.sync("chatgpt", "claude-desktop")
+        command = self.run.call_args.args[0]
+        self.assertIn("--reinstall", command)
+        self.assertEqual(command[-2:], ["install", "claude-desktop"])
+
+    def test_invalid_key_changes_nothing_and_untrusted_candidates_never_install(self):
+        self.key.side_effect = [b"verified", ValueError("unexpected key")]
+        with self.assertRaisesRegex(ValueError, "unexpected key"):
+            self.sync("chatgpt", "claude-desktop")
+        self.assertFalse(any(path.is_file() for path in self.root.rglob("*")))
+        self.assertTrue(all(call.args[0][0] == "dpkg-query" for call in self.run.call_args_list))
+        self.run.reset_mock()
+        self.key.side_effect = None
+        self.cache["chatgpt"].candidate.origins[0].trusted = False
+        with self.assertRaisesRegex(ValueError, "chatgpt"):
+            self.sync("chatgpt")
+        self.assertEqual(self.run.call_count, 2)
+        self.assertEqual(self.run.call_args.args[0][-1], "update")
 
 
 class ToolchainTests(unittest.TestCase):

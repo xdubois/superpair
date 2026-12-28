@@ -79,7 +79,8 @@ class CommandLine(unittest.TestCase):
             with self.subTest(flag=flag), patch.object(remote, "run") as run:
                 remote.check(cfg)
                 self.assertEqual(run.call_args.args,
-                                 (ws.NAME, "bash", "-se", "--", remote.selected(cfg), access))
+                                 (ws.NAME, "bash", "-se", "--", ",".join(config.CLI_AGENTS),
+                                  access, "chatgpt", "claude-desktop"))
                 self.assertFalse(run.call_args.kwargs.get("admin"))
 
     def test_customize_ubuntu_dev(self):
@@ -87,7 +88,7 @@ class CommandLine(unittest.TestCase):
             with self.subTest(name=name):
                 self.cli("--machine", name, "init", "--agents", selection, "--updates", schedule)
                 cfg = config.load(name)
-                self.assertEqual(remote.selected(cfg), selection)
+                self.assertEqual(remote.selected(cfg), (selection, []))
                 self.assertEqual(remote.frequency(cfg), schedule)
                 self.assertEqual(cfg["graphics"]["gpu"], "auto")
                 self.assertEqual(cfg["resources"], dict(cpu=8, memory=20, disk=40))
@@ -96,6 +97,37 @@ class CommandLine(unittest.TestCase):
                     run.assert_called_once_with(name, "bash", remote.LIB + "/post-install.sh",
                                                 selection, schedule, "install", admin=True)
         self.assertTrue(all(config.load()["agents"].values()))
+
+    def test_cli_and_desktop_selections_are_independent(self):
+        for name, selection, cli, apps in [
+            ("cli", "codex,claude", "codex,claude", []),
+            ("desktop", "chatgpt,claude-desktop", "none", ["chatgpt", "claude-desktop"]),
+            ("mixed", "claude-desktop,codex", "codex", ["claude-desktop"]),
+        ]:
+            with self.subTest(name=name), patch.object(remote, "deploy"), patch.object(remote, "sync_shares"), \
+                    patch.object(remote, "run") as run:
+                self.cli("--machine", name, "init", "--agents", selection)
+                cfg = config.load(name)
+                self.assertEqual(remote.selected(cfg), (cli, apps))
+                with contextlib.redirect_stdout(io.StringIO()):
+                    remote.setup(cfg)
+                run.assert_any_call(name, "bash", remote.LIB + "/post-install.sh", cli, "weekly",
+                                    "install", *apps, admin=True)
+                self.assertEqual(run.call_args.args, (name, "bash", "-se", "--", cli, "standard", *apps))
+
+    def test_targeted_updates_never_update_the_other_client(self):
+        cfg = config.from_template()
+        with patch.object(remote, "deploy"), patch.object(remote, "run") as run:
+            remote.agents(cfg, "update", "claude-desktop")
+            run.assert_called_once_with(ws.NAME, "bash", remote.LIB + "/post-install.sh",
+                                        "none", "weekly", "update", "claude-desktop", admin=True)
+            run.reset_mock()
+            remote.agents(cfg, "update", "codex")
+            run.assert_called_once_with(ws.NAME, "bash", remote.LIB + "/post-install.sh",
+                                        "codex", "weekly", "update", admin=True)
+            cfg["agents"]["chatgpt"] = False
+            with self.assertRaises(ValueError):
+                remote.agents(cfg, "update", "chatgpt")
 
     def test_reject_bad_agent_selection_without_saving(self):
         for selection in ("", "none,claude", "opencode,", "codex,codex", "unknown"):
@@ -141,10 +173,17 @@ class CommandLine(unittest.TestCase):
     def test_inventory_is_read_only(self):
         info = {k: None for k in config.AGENTS}
         info["codex"] = "1.2.3"
+        info.update({"chatgpt": "26.1218.102019", "claude-desktop": None})
         with patch.object(remote, "start") as start, patch.object(machines, "inspect",
                 side_effect=[{"state": "running"}, {"state": "shut off"}]), \
                 patch("subprocess.check_output", return_value=json.dumps(info)):
-            self.assertEqual(json.loads(self.cli("agents", "list", "--json"))[0]["version"], "1.2.3")
+            rows = json.loads(self.cli("agents", "list", "--json"))
+            self.assertEqual(rows[0]["version"], "1.2.3")
+            self.assertEqual([row["name"] for row in rows], list(config.AGENTS))
+            self.assertEqual(rows[-2]["version"], "26.1218.102019")
+            self.assertTrue(rows[-2]["installed"])
+            self.assertIsNone(rows[-1]["version"])
+            self.assertFalse(rows[-1]["installed"])
             with self.assertRaises(RuntimeError):
                 self.cli("agents", "list", "--json")
             start.assert_not_called()

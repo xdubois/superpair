@@ -47,7 +47,7 @@ class GuestScripts(unittest.TestCase):
         for value in ["", "vibe,vibe", "codex,", ",claude", "none,vibe", "npm:pkg",
                       "codex=1.0", "codex=1.0.0;id", "vibe\nother", "opencode=../dev",
                       "codex=$(id)", "vibe --index x", "other", "codex,,opencode",
-                      "gemini=../agy", "agy", "gemini,gemini"]:
+                      "gemini=../agy", "agy", "gemini,gemini", "chatgpt", "claude-desktop"]:
             with self.subTest(value=value):
                 self.assertEqual(self.parse(value).returncode, 64)
 
@@ -121,11 +121,18 @@ esac""",
             source = (GUEST / "agent-list.sh").read_text()
             source = "\n".join(line for line in source.splitlines() if "/etc/aibox-guest" not in line)
             script = Path(tmp) / "agent-list.sh"
-            script.write_text(source)
+            script.write_text("dpkg-query() { echo 'installed 26.1.2-1'; }\n" +
+                              source.replace("/usr/bin/$package", "$HOME/bin/$package")
+                              .replace("/usr/share/applications/$launcher", "$HOME/apps/$launcher"))
+            (Path(tmp) / "bin").mkdir()
+            (Path(tmp) / "apps").mkdir()
+            for package in ("chatgpt", "claude-desktop"):
+                (Path(tmp) / "bin" / package).symlink_to("/usr/bin/false")
+            (Path(tmp) / "apps/chatgpt.desktop").write_text("[Desktop Entry]\n")
             result = subprocess.check_output(["bash", script], env={"HOME": tmp}, text=True)
             self.assertEqual(json.loads(result),
                              {"codex": "2.12.5", "claude": None, "vibe": None,
-                              "opencode": None, "gemini": "1.6.4"})
+                              "opencode": None, "gemini": "1.6.4", "chatgpt": "26.1.2-1", "claude-desktop": None})
 
     @unittest.skipUnless(shutil.which("jq"), "Install jq to simulate Google's release manifest")
     @unittest.skipIf(os.geteuid() == 0, "Agent hooks intentionally refuse root")
@@ -209,6 +216,9 @@ curl() {
                                         env=env, capture_output=True, text=True)
                 self.assertEqual(0, result.returncode, result.stderr)
                 self.assertEqual(shortcut.exists(), csv != "none")
+                if shortcut.exists():
+                    self.assertIn("Name=Codex CLI\n", shortcut.read_text())
+                    self.assertIn("Terminal=true\n", shortcut.read_text())
                 self.assertTrue(binary.exists())
 
 

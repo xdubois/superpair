@@ -17,7 +17,9 @@ DEFAULT_NAME = "ai-workspace"
 DEFAULT_TEMPLATE = "ubuntu-dev"
 BASE = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "ai-workspace"
 TEMPLATES = ROOT / "templates"
-AGENTS = ("codex", "claude", "vibe", "opencode", "gemini")
+CLI_AGENTS = ("codex", "claude", "vibe", "opencode", "gemini")
+DESKTOP_APPS = ("chatgpt", "claude-desktop")
+AGENTS = CLI_AGENTS + DESKTOP_APPS
 SYSTEM = {"distribution": "ubuntu", "version": "26.04", "desktop": "gnome",
           "language": "fr_CH", "keyboard": "ch-fr"}
 LIMITS = {"cpu": (1, 256), "memory": (4, 1024), "disk": (20, 16384)}
@@ -173,7 +175,8 @@ def validate(cfg, *, check_sources=True):
     _flags(cfg["security"], ("clipboard", "file_transfer", "dev_sudo"), "security")
     # A missing opt-in for a new provider must never install it on an existing VM.
     if isinstance(cfg["agents"], dict):
-        cfg["agents"].setdefault("gemini", False)
+        for key in ("gemini", *DESKTOP_APPS):
+            cfg["agents"].setdefault(key, False)
     _flags(cfg["agents"], AGENTS, "agents")
     _fields(cfg["updates"], ("enabled", "channel"), "updates")
     update = cfg["updates"]

@@ -35,8 +35,8 @@ as_dev() {
 }
 
 status=0
+export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l
 if [[ "$mode" == scheduled ]]; then
-    export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l
     apt() { apt-get -o Acquire::Retries=3 -o DPkg::Lock::Timeout=300 -o APT::Update::Error-Mode=any "$@"; }
     apt update
     apt -y --no-remove --with-new-pkgs --no-install-recommends \
@@ -45,9 +45,17 @@ if [[ "$mode" == scheduled ]]; then
     as_dev /usr/bin/python3 -I "$lib/sources.py" update-glab || status=$?
     as_dev /usr/bin/python3 -I "$lib/sources.py" update-rust || status=$?
     mode=update
+else
+    # Scheduled APT upgrades already cover the desktop apps. Only explicit
+    # selections can enable a new publisher or install a missing application.
+    if [[ "$mode" == install || $# -gt 3 ]]; then
+        /usr/bin/python3 -I "$lib/sources.py" "$mode-desktop-apps" "${@:4}"
+    fi
 fi
 
-as_dev /usr/bin/bash "$lib/agents.sh" "$csv" "$mode"
+if [[ "$mode" == install || "$csv" != none ]]; then
+    as_dev /usr/bin/bash "$lib/agents.sh" "$csv" "$mode"
+fi
 if [[ "$mode" == update ]]; then exit "$status"; fi
 
 # Applying a new selection is distinct from a manual, one-off agent upgrade.

@@ -26,6 +26,8 @@ agents:
   vibe: true
   opencode: true
   gemini: true
+  chatgpt: true
+  claude-desktop: true
 updates:
   enabled: true
   channel: weekly

@@ -116,7 +116,7 @@ class Window(Adw.ApplicationWindow):
         body.append(actions)
 
         manage = Adw.PreferencesGroup()
-        self.agents = row(manage, _("Agents and updates"), "applications-engineering-symbolic",
+        self.agents = row(manage, _("Agents, apps and updates"), "applications-engineering-symbolic",
                           lambda: self.sheet(Agents))
         self.shares = row(manage, _("Shared folders"), "folder-symbolic", lambda: self.sheet(Shares))
         self.snapshots = row(manage, _("Snapshots"), "camera-photo-symbolic", lambda: self.sheet(Snapshots))
@@ -337,8 +337,8 @@ class Window(Adw.ApplicationWindow):
         self.progress = {
             "bootstrap": _("Installing Ubuntu and tools. Keep this window open."),
             "check": _("Checking 3D, desktop and tools…"),
-            "agents": _("Updating agents…") if args[1:2] == ["update"]
-                      else _("Syncing agents and schedule…"),
+            "agents": _("Updating agents and apps…") if args[1:2] == ["update"]
+                      else _("Syncing selection and schedule…"),
             "config": _("Applying settings…"),
             "snapshot": {"restore": _("Restoring snapshot…"), "delete": _("Deleting snapshot…")}
                         .get(operation, _("Creating snapshot…")),
