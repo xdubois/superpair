@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Install the desktop app on the host. VM setup stays in AI Workspace.
+# Install the desktop app on the host. VM setup stays in SuperPair.
 set -euo pipefail
 
 # Public OpenPGP key for the private RC9 preview. Rotate before the next tag.
 # gpg --export FINGERPRINT | base64 -w0
 release_key=mDMEazLfUBYJKwYBBAHaRw8BAQdAtwUp7CiAyxByu3zcirEqsBoPWLnQmClP4eHjLgw/ELy0OkFJIFdvcmtzcGFjZSBSQzkgcHJpdmF0ZSBwcmV2aWV3IChzaW5nbGUgcmVsZWFzZSB0ZXN0IGtleSmIkAQTFgoAOBYhBIXuWymhJtGnfAyjoyQ+W6quu0xVBQJrMt9QAhsDBQsJCAcCBhUKCQgLAgQWAgMBAh4BAheAAAoJECQ+W6quu0xVAzEA/3oAiRP1aFppFz/+Qk4G0EkvV8Cf0ufaf/HnCRw3gHofAP9Qx1LDlYH865mMznQvZQgxXPvvseMCFcvGoE71WvXRCQ==
 releases=https://github.com/xdubois/ai-workspace/releases
-asset=ai-workspace-amd64.deb
+asset=superpair-amd64.deb
 
 fail() {
-    echo "AI Workspace: $*" >&2
+    echo "SuperPair: $*" >&2
     exit 1
 }
 
@@ -52,24 +52,33 @@ build_package() {
         sudo apt-get --no-remove install python3-yaml desktop-file-utils
     fi
     "$root/scripts/build-deb.sh" "$tmp"
-    local packages=("$tmp"/ai-workspace_*_amd64.deb)
+    local packages=("$tmp"/superpair_*_amd64.deb)
     [[ ${#packages[@]} == 1 && -f ${packages[0]} ]] || fail "Expected exactly one package."
     mv -- "${packages[0]}" "$tmp/$asset"
 }
 
 source_shortcuts() {
-    local link=$HOME/.local/bin/aibox entry=$HOME/.local/share/applications/ch.local.AIWorkspace.desktop
-    local target backup
-    if [[ ! -e $link && ! -L $link && ! -e $entry && ! -L $entry ]]; then
-        return
-    fi
-    target=$(readlink -f -- "$link" || true)
-    if [[ ! -L $link || $target != */ai || ! -f ${target%/ai}/src/ai_workspace/install.py ||
+    local entry=$HOME/.local/share/applications/$1.desktop
+    shift
+    local link name target='' backup
+    local files=("$entry")
+    for name in "$@"; do
+        link=$HOME/.local/bin/$name
+        if [[ ! -e $link && ! -L $link ]]; then continue; fi
+        if [[ -z $target ]]; then target=$(readlink -f -- "$link" || true); fi
+        if [[ ! -L $link || -z $target || $(readlink -f -- "$link" || true) != "$target" ]]; then
+            echo "Unrecognized shortcut $link left in place." >&2
+            return
+        fi
+        files+=("$link")
+    done
+    if [[ -z $target && ! -e $entry && ! -L $entry ]]; then return; fi
+    if [[ $target != */ai || ! -f ${target%/ai}/src/ai_workspace/install.py ||
           ! -f $entry || -L $entry ]] || ! grep -Fxq "Exec=\"$target\" gui" "$entry"; then
-        echo "Local aibox or desktop shortcuts may take precedence. Unrecognized files left in place." >&2
+        echo "Local shortcuts may take precedence. Unrecognized files left in place." >&2
     elif [[ $migrate == yes ]]; then
         backup=$(mktemp -d "$HOME/.local/share/ai-workspace-shortcuts.XXXXXXXX")
-        mv -- "$link" "$entry" "$backup/"
+        mv -- "${files[@]}" "$backup/"
         echo "Previous shortcuts saved in $backup. Open a new terminal to refresh the command path."
     else
         echo "Source shortcuts still point to $target. Repeat with --migrate to back them up." >&2
@@ -111,13 +120,13 @@ main() {
         signed_package
     fi
     deb=$tmp/$asset
-    [[ $(dpkg-deb -f "$deb" Package) == ai-workspace && $(dpkg-deb -f "$deb" Architecture) == amd64 ]] ||
+    [[ $(dpkg-deb -f "$deb" Package) == superpair && $(dpkg-deb -f "$deb" Architecture) == amd64 ]] ||
         fail "Unexpected package or architecture."
     version=$(dpkg-deb -f "$deb" Version)
-    echo "AI Workspace $version (amd64)"
+    echo "SuperPair $version (amd64)"
     if [[ $mode == verify ]]; then return; fi
 
-    installed=$(dpkg-query -W -f='${db:Status-Status} ${Version}' ai-workspace 2>/dev/null || true)
+    installed=$(dpkg-query -W -f='${db:Status-Status} ${Version}' superpair 2>/dev/null || true)
     if [[ $installed == installed\ * ]]; then
         echo "Installed version: ${installed#installed }"
         dpkg --compare-versions "$version" ge "${installed#installed }" || fail "Refusing a downgrade."
@@ -126,11 +135,12 @@ main() {
     chmod 644 "$deb"
     chmod 711 "$tmp"
     sudo apt-get --no-remove install "$deb"
-    source_shortcuts
-    if ! /usr/bin/aibox doctor; then
+    source_shortcuts ch.local.AIWorkspace aibox
+    source_shortcuts dev.superpair.SuperPair spair superpair
+    if ! /usr/bin/spair doctor; then
         echo "Installed. Review the diagnostics above before creating a VM." >&2
     fi
-    echo "Start AI Workspace from the app menu or run /usr/bin/aibox."
+    echo "Start SuperPair from the app menu or run /usr/bin/spair."
 }
 
 main "$@"

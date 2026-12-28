@@ -14,11 +14,11 @@ mkdir "$out"
 ./scripts/build-deb.sh "$out"
 install -m 755 install.sh "$out/install.sh"
 cd "$out"
-deb="ai-workspace_${tag#v}_amd64.deb"
-built="ai-workspace_${version}_amd64.deb"
+deb="superpair_${tag#v}_amd64.deb"
+built="superpair_${version}_amd64.deb"
 if [[ $built != "$deb" ]]; then mv "$built" "$deb"; fi
-cp "$deb" ai-workspace-amd64.deb
-sha256sum "$deb" ai-workspace-amd64.deb install.sh > SHA256SUMS
+cp "$deb" superpair-amd64.deb
+sha256sum "$deb" superpair-amd64.deb install.sh > SHA256SUMS
 printf '%s\n' "${SIGNING_PASSPHRASE:-}" |
     gpg --batch --pinentry-mode loopback --passphrase-fd 0 --armor --detach-sign SHA256SUMS
 # Fail before uploading if the signer does not match the installer.

@@ -9,9 +9,9 @@ mkdir -m 700 "$GNUPGHOME" "$HOME" "$testdir/bin"
 cp -r LICENSE README.md ai assets guest locale packaging scripts src templates install.sh "$testdir/"
 cd "$testdir"
 gpg --batch --pinentry-mode loopback --passphrase '' \
-    --quick-generate-key 'AI Workspace fixture' ed25519 sign 0
+    --quick-generate-key 'SuperPair fixture' ed25519 sign 0
 key=$(gpg --export | base64 -w0)
-sed -i "s|^release_key=.*|release_key=$key|; s|/usr/bin/aibox doctor|test-aibox doctor|" install.sh
+sed -i "s|^release_key=.*|release_key=$key|; s|/usr/bin/spair doctor|test-spair doctor|" install.sh
 tag="v$(awk '/^Version: / {sub(/~/, "-"); print $2}' packaging/control)"
 if ./scripts/prepare-release.sh v0.0.0-invalid; then exit 1; fi
 ./scripts/prepare-release.sh "$tag"
@@ -23,7 +23,7 @@ cat > bin/sudo <<'STUB'
 echo apt >> "$HOME/actions"
 exit "${APT_RESULT:-0}"
 STUB
-cat > bin/test-aibox <<'STUB'
+cat > bin/test-spair <<'STUB'
 #!/bin/bash
 [[ $1 == doctor ]] || exit 1
 echo doctor >> "$HOME/actions"
@@ -47,9 +47,9 @@ chmod +x bin/*
 export PATH="$testdir/bin:/usr/bin:/bin"
 "$installer" --verify
 test ! -e "$HOME/actions"
-printf 'corrupt\n' >> "$ASSETS/ai-workspace-amd64.deb"
+printf 'corrupt\n' >> "$ASSETS/superpair-amd64.deb"
 if "$installer" --local; then exit 1; fi
-cp "$ASSETS"/ai-workspace_*_amd64.deb "$ASSETS/ai-workspace-amd64.deb"
+cp "$ASSETS"/superpair_*_amd64.deb "$ASSETS/superpair-amd64.deb"
 cp "$ASSETS/SHA256SUMS" original
 printf 'forged\n' >> "$ASSETS/SHA256SUMS"
 if "$installer" --local; then exit 1; fi
@@ -77,4 +77,13 @@ test -f "$HOME"/.local/share/ai-workspace-shortcuts.*/ch.local.AIWorkspace.deskt
 echo unrelated > "$link"
 "$installer" --local --migrate
 grep -Fxq unrelated "$link"
+entry=$HOME/.local/share/applications/dev.superpair.SuperPair.desktop
+printf 'Exec="%s/ai" gui\n' "$testdir" > "$entry"
+for name in spair superpair; do ln -s "$testdir/ai" "$HOME/.local/bin/$name"; done
+"$installer" --local
+test -L "$HOME/.local/bin/spair" && test -L "$HOME/.local/bin/superpair" || exit 1
+"$installer" --local --migrate
+test ! -L "$HOME/.local/bin/spair" && test ! -L "$HOME/.local/bin/superpair" || exit 1
+test -L "$HOME"/.local/share/ai-workspace-shortcuts.*/superpair
+test -L "$HOME"/.local/share/ai-workspace-shortcuts.*/spair
 echo "Installer checks passed."

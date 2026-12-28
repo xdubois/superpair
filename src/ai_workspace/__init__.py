@@ -1,4 +1,4 @@
-"""AI Workspace host application."""
+"""SuperPair host application."""
 from pathlib import Path
 
 # The checkout and the Debian package share the same resource layout.

@@ -6,14 +6,15 @@ umask 022
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 stage="$tmp/package"
-app="$stage/usr/lib/ai-workspace"
+app="$stage/usr/lib/superpair"
 
 install -Dm644 packaging/control "$stage/DEBIAN/control"
 install -Dm644 packaging/control "$app/packaging/control"
-install -Dm644 README.md "$stage/usr/share/doc/ai-workspace/README.md"
-install -Dm644 LICENSE "$stage/usr/share/doc/ai-workspace/copyright"
-ln -s copyright "$stage/usr/share/doc/ai-workspace/LICENSE"
-install -Dm644 assets/launcher.png "$stage/usr/share/doc/ai-workspace/assets/launcher.png"
+install -Dm644 README.md "$stage/usr/share/doc/superpair/README.md"
+install -Dm644 LICENSE "$stage/usr/share/doc/superpair/copyright"
+ln -s copyright "$stage/usr/share/doc/superpair/LICENSE"
+install -Dm644 assets/launcher.png "$stage/usr/share/doc/superpair/assets/launcher.png"
+install -Dm644 assets/new-machine.png "$stage/usr/share/doc/superpair/assets/new-machine.png"
 install -Dm755 ai "$app/ai"
 install -Dm755 scripts/image.sh "$app/scripts/image.sh"
 # Keep this list explicit so local scripts, keys and build products stay out.
@@ -25,9 +26,10 @@ for file in templates/*.yaml guest/packages.yml guest/*.sh guest/*.py locale/fr/
     [[ -f "$file" && ! -L "$file" ]] || { echo "Unexpected file: $file" >&2; exit 1; }
     install -Dm644 "$file" "$app/$file"
 done
-install -d "$stage/usr/bin" "$stage/usr/share/applications" "$stage/usr/share/doc/ai-workspace/guest"
-ln -sr "$app/guest/packages.yml" "$stage/usr/share/doc/ai-workspace/guest/packages.yml"
-ln -s ../lib/ai-workspace/ai "$stage/usr/bin/aibox"
+install -d "$stage/usr/bin" "$stage/usr/share/applications" "$stage/usr/share/doc/superpair/guest"
+ln -sr "$app/guest/packages.yml" "$stage/usr/share/doc/superpair/guest/packages.yml"
+ln -s ../lib/superpair/ai "$stage/usr/bin/spair"
+ln -s spair "$stage/usr/bin/superpair"
 
 # Reuse the same application ID and desktop actions as the local installer.
 app_id=$(cd "$app" && /usr/bin/python3 -EsB - <<'PY'
@@ -35,7 +37,7 @@ from pathlib import Path
 import sys
 sys.path.insert(0, str(Path.cwd() / "src"))
 from ai_workspace import install
-install.ROOT = Path("/usr/lib/ai-workspace")
+install.ROOT = Path("/usr/lib/superpair")
 entry = Path("../../share/applications") / (install.APP_ID + ".desktop")
 entry.write_text(install.desktop_entry(), encoding="utf8")
 print(install.APP_ID)

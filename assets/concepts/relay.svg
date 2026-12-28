@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <title>SuperPair — Relay</title>
+  <defs>
+    <linearGradient id="hot" x2=".65" y2="1">
+      <stop stop-color="#ff955a"/><stop offset=".55" stop-color="#ff5b3c"/><stop offset="1" stop-color="#f43358"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="10" width="112" height="112" rx="29" fill="#b21945"/>
+  <rect x="8" y="6" width="112" height="111" rx="29" fill="url(#hot)"/>
+  <g transform="translate(10) skewX(-9)">
+    <path fill="#341844" d="M94 31H53a22 22 0 0 0 0 44h15L55 58h-2a5 5 0 0 1 0-10h30Z"/>
+    <path fill="#341844" d="M34 100h41a22 22 0 0 0 0-44H60l13 17h2a5 5 0 0 1 0 10H45Z"/>
+    <path fill="#fff4d3" d="M94 26H53a22 22 0 0 0 0 44h15L55 53h-2a5 5 0 0 1 0-10h30Z"/>
+    <path fill="#ffef6a" d="M34 95h41a22 22 0 0 0 0-44H60l13 17h2a5 5 0 0 1 0 10H45Z"/>
+  </g>
+</svg>

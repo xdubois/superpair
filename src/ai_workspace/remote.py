@@ -39,8 +39,17 @@ def command(name, *args, admin=False):
     return ws.ssh(alias, shlex.join(cmd), name=name)
 
 
+def user_command(name, argv, *, cwd=None, tty=False):
+    """SSH sends a single string to the guest's Bash. Quote each argument once."""
+    command = shlex.join(["exec", "--", *argv])
+    if cwd is not None:
+        command = shlex.join(["cd", "--", cwd]) + " && " + command
+    alias = next(host for host, user in ws.aliases(name).items() if user == "dev")
+    return ws.ssh(alias, command, name=name, tty=tty)
+
+
 def run(name, *args, admin=False, data=None):
-    subprocess.run(command(name, *args, admin=admin), input=data, check=True)
+    subprocess.run(command(name, *args, admin=admin), input=data if data is not None else b"", check=True)
 
 
 def bundle():

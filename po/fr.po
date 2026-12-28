@@ -1,11 +1,11 @@
-# French translations for AI Workspace.
+# French translations for SuperPair.
 msgid ""
 msgstr ""
-"Project-Id-Version: AI Workspace 1.0\n"
+"Project-Id-Version: SuperPair 1.0\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-28 23:45+0100\n"
+"POT-Creation-Date: 2026-12-29 00:48+0100\n"
 "PO-Revision-Date: 2026-12-28 19:13+0000\n"
-"Last-Translator: AI Workspace contributors\n"
+"Last-Translator: SuperPair contributors\n"
 "Language: fr\n"
 "Language-Team: French\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
@@ -63,13 +63,9 @@ msgstr "Échec 3D avec {gpu}. Essai avec {next_gpu}."
 msgid "A local SPICE console without a network port is required."
 msgstr "Une console SPICE locale sans port réseau est requise."
 
-#: src/ai_workspace/cli.py
-msgid "AI Workspace · Isolated local Ubuntu desktop"
-msgstr "AI Workspace · Bureau Ubuntu local isolé"
-
 #: src/ai_workspace/launcher.py
-msgid "About AI Workspace"
-msgstr "À propos d’AI Workspace"
+msgid "About SuperPair"
+msgstr "À propos de SuperPair"
 
 #: src/ai_workspace/ui_preferences.py
 msgid "Active machine"
@@ -119,10 +115,6 @@ msgstr "Les agents peuvent lire le texte copié sur ce poste."
 #: src/ai_workspace/launcher.py src/ai_workspace/ui_preferences.py
 msgid "Agents, apps and updates"
 msgstr "Agents, applications et mises à jour"
-
-#: src/ai_workspace/cli.py
-msgid "Aibox will retry the GPUs on the next cold start."
-msgstr "Nouvel essai au prochain démarrage à froid."
 
 #: src/ai_workspace/launcher.py
 msgid "An Ubuntu desktop for coding with AI agents."
@@ -183,6 +175,10 @@ msgstr "Activité moyenne des processeurs virtuels"
 #: src/ai_workspace/ui_preferences.py
 msgid "Browse"
 msgstr "Parcourir"
+
+#: src/ai_workspace/cli.py
+msgid "COMMAND"
+msgstr "COMMANDE"
 
 #: src/ai_workspace/launcher.py
 msgid "CPU"
@@ -284,8 +280,8 @@ msgid "Confirm deletion with --yes."
 msgstr "Confirmer la suppression avec --yes."
 
 #: src/ai_workspace/install.py
-msgid "Connect with aibox ssh for the first time before installing the shortcuts."
-msgstr "Établir la première connexion avec aibox ssh avant l’installation."
+msgid "Connect with spair shell for the first time before installing the shortcuts."
+msgstr "Établissez une première connexion avec spair shell avant d’installer les raccourcis."
 
 #: src/ai_workspace/launcher.py
 msgid "Connecting…"
@@ -351,6 +347,10 @@ msgstr "Création de l’instantané…"
 #: src/ai_workspace/machines.py
 msgid "Custom CPU topology detected. Adjust the vCPUs in virt-manager."
 msgstr "Topologie CPU personnalisée. Modifier les vCPU dans virt-manager."
+
+#: src/ai_workspace/cli.py
+msgid "DIR"
+msgstr "DOSSIER"
 
 #: src/ai_workspace/ui_preferences.py
 msgid "Daily"
@@ -438,6 +438,12 @@ msgstr "Documentation"
 msgid "Downloaded images and GPU cache"
 msgstr "Images téléchargées et cache GPU"
 
+#: src/ai_workspace/cli.py
+msgid "Downloads several GB. Clipboard and file transfers are on by default."
+msgstr ""
+"Télécharge plusieurs Go. Le partage du presse-papiers et le transfert de fichiers sont activés "
+"par défaut."
+
 #: src/ai_workspace/ui_preferences.py
 msgid "Drag files into the VM."
 msgstr "Glisser des fichiers dans la VM."
@@ -492,8 +498,8 @@ msgid "File transfer"
 msgstr "Transfert de fichiers"
 
 #: src/ai_workspace/diagnostics.py
-msgid "Finish setup with aibox setup."
-msgstr "Terminez l’installation avec aibox setup."
+msgid "Finish setup with spair setup."
+msgstr "Terminez l’installation avec spair setup."
 
 #: src/ai_workspace/launcher.py
 msgid "Finish the current operation before switching machines."
@@ -506,6 +512,10 @@ msgstr "Chemin du dossier"
 #: src/ai_workspace/cli.py
 msgid "GPU selection saved. The change takes effect on the next cold start."
 msgstr "GPU enregistré. Le changement prendra effet au prochain démarrage à froid."
+
+#: src/ai_workspace/cli.py
+msgid "Give the machine name once, with new or with -m."
+msgstr "Indiquez le nom de la machine une seule fois, avec new ou avec -m."
 
 #: src/ai_workspace/diagnostics.py src/ai_workspace/ui_preferences.py
 msgid "Graphics card"
@@ -562,6 +572,12 @@ msgstr "Installer la dernière version ?"
 #: src/ai_workspace/ui_preferences.py
 msgid "Install the latest versions of all selected agents and apps?"
 msgstr "Installer les dernières versions des agents et applications sélectionnés ?"
+
+#: src/ai_workspace/cli.py
+msgid "Installing Ubuntu and tools. Clipboard and file transfers are enabled."
+msgstr ""
+"Installation d’Ubuntu et des outils. Le partage du presse-papiers et le transfert de fichiers "
+"sont activés."
 
 #: src/ai_workspace/launcher.py
 msgid "Installing Ubuntu and tools. Keep this window open."
@@ -666,8 +682,8 @@ msgid "Missing GPU · {mode}"
 msgstr "GPU absent · {mode}"
 
 #: src/ai_workspace/diagnostics.py
-msgid "Missing SSH files. Check aibox paths."
-msgstr "Fichiers SSH manquants. Vérifiez les chemins avec aibox paths."
+msgid "Missing SSH files. Check spair paths."
+msgstr "Fichiers SSH manquants. Vérifiez les chemins avec spair paths."
 
 #: src/ai_workspace/install.py
 msgid "Missing key. Create the VM before installing the shortcuts."
@@ -675,8 +691,8 @@ msgstr "Clé manquante. Créer la VM avant l’installation."
 
 #: src/ai_workspace/diagnostics.py
 #, python-brace-format
-msgid "Missing: {agents}. Run aibox agents sync."
-msgstr "Agents manquants : {agents}. Lancez aibox agents sync."
+msgid "Missing: {agents}. Run spair agents sync."
+msgstr "Agents absents : {agents}. Lancez spair agents sync."
 
 #: src/ai_workspace/cli.py
 msgid "NAME"
@@ -702,6 +718,10 @@ msgstr "Aucun GPU compatible avec libvirt. {error}"
 #: src/ai_workspace/graphics.py
 msgid "No PCI DRM GPU detected in /dev/dri. 3D acceleration is required."
 msgstr "Aucun GPU DRM PCI détecté dans /dev/dri. La 3D est obligatoire."
+
+#: src/ai_workspace/cli.py
+msgid "No desktop available. Run spair new to set up your first VM."
+msgstr "Aucun bureau disponible. Lancez spair new pour créer votre première VM."
 
 #: src/ai_workspace/diagnostics.py src/ai_workspace/ui_diagnostics.py
 msgid "No events yet."
@@ -767,6 +787,10 @@ msgstr "La saisie automatique est réservée au mot de passe initial généré."
 msgid "Open desktop"
 msgstr "Ouvrir le bureau"
 
+#: src/ai_workspace/launcher.py
+msgid "Open terminal"
+msgstr "Ouvrir un terminal"
+
 #: src/ai_workspace/ui_preferences.py
 msgid "Open virt-manager"
 msgstr "Ouvrir virt-manager"
@@ -829,8 +853,8 @@ msgstr "Lecture seule"
 
 #: src/ai_workspace/cli.py
 #, python-brace-format
-msgid "Ready. Run aibox --machine {name} desktop or aibox --machine {name} ssh."
-msgstr "Prêt. Lancer aibox --machine {name} desktop ou aibox --machine {name} ssh."
+msgid "Ready. Run spair -m {name} for a terminal or spair -m {name} desktop."
+msgstr "VM prête. Lancez spair -m {name} pour le terminal ou spair -m {name} desktop pour le bureau."
 
 #: src/ai_workspace/ui_diagnostics.py
 msgid "Refresh"
@@ -876,6 +900,10 @@ msgstr "Restauration de l’instantané…"
 msgid "Resume session"
 msgstr "Reprendre la session"
 
+#: src/ai_workspace/cli.py
+msgid "Run a program as dev. Try spair run -C projects/demo codex"
+msgstr "Exécutez un programme en tant que dev. Essayez spair run -C projects/demo codex"
+
 #: src/ai_workspace/ui_preferences.py
 msgid "Run again"
 msgstr "Relancer"
@@ -891,6 +919,14 @@ msgstr "Relancer l’installation"
 #: src/ai_workspace/ui_preferences.py
 msgid "Run setup again?"
 msgstr "Relancer l’installation ?"
+
+#: src/ai_workspace/cli.py
+msgid ""
+"Run spair to open a shell. On first use, spair opens the setup window. Try spair run codex or "
+"spair desktop."
+msgstr ""
+"Lancez spair pour ouvrir un terminal. Au premier lancement, spair ouvre la fenêtre de "
+"configuration. Essayez spair run codex ou spair desktop."
 
 #: src/ai_workspace/diagnostics.py src/ai_workspace/launcher.py
 msgid "Running"
@@ -909,12 +945,8 @@ msgid "SSH files"
 msgstr "Fichiers SSH"
 
 #: src/ai_workspace/workspace.py
-msgid "SSH is unavailable. Open the console with aibox desktop."
-msgstr "SSH indisponible. Consulter la console avec aibox desktop."
-
-#: src/ai_workspace/launcher.py
-msgid "SSH terminal"
-msgstr "Terminal SSH"
+msgid "SSH is unavailable. Open the console with spair desktop."
+msgstr "SSH est indisponible. Ouvrez la console avec spair desktop."
 
 #: src/ai_workspace/ui_preferences.py
 msgid "Save"
@@ -1121,6 +1153,10 @@ msgstr "Dossier source"
 msgid "Space allocated to the QCOW2 disk on the host"
 msgstr "Allocation du disque QCOW2 sur l’hôte"
 
+#: src/ai_workspace/cli.py
+msgid "Specify a command to run inside the VM."
+msgstr "Indiquez la commande à exécuter dans la VM."
+
 #: src/ai_workspace/launcher.py
 msgid "Start VM"
 msgstr "Démarrer la VM"
@@ -1153,6 +1189,14 @@ msgstr "Stockage"
 #, python-brace-format
 msgid "Subnet {network} overlaps route {dst}."
 msgstr "Le sous-réseau {network} chevauche la route {dst}."
+
+#: src/ai_workspace/cli.py
+msgid "SuperPair will retry the GPUs on the next cold start."
+msgstr "SuperPair réessaiera les GPU au prochain démarrage à froid."
+
+#: src/ai_workspace/cli.py
+msgid "SuperPair · A dedicated Ubuntu VM for you and your coding agents."
+msgstr "SuperPair · Une VM Ubuntu dédiée à vos projets et à vos agents de code."
 
 #: src/ai_workspace/launcher.py
 msgid "Switch machine"
@@ -1352,8 +1396,8 @@ msgid "Unexpected settings for {alias}. Check ssh -G {alias}."
 msgstr "Configuration inattendue pour {alias}. Vérifier ssh -G {alias}."
 
 #: src/ai_workspace/config.py
-msgid "Unknown GPU. Use auto, power-save or an ID from aibox gpu list."
-msgstr "GPU inconnu. Utiliser auto, power-save ou un identifiant de aibox gpu list."
+msgid "Unknown GPU. Use auto, power-save or an ID from spair gpu list."
+msgstr "GPU inconnu. Utilisez auto, power-save ou un identifiant fourni par spair gpu list."
 
 #: src/ai_workspace/config.py
 #, python-brace-format
@@ -1436,10 +1480,10 @@ msgstr "VM introuvable. Vérifiez libvirt avant de réutiliser ses fichiers."
 msgid "VM started"
 msgstr "Machine démarrée"
 
-#: src/ai_workspace/provision.py
+#: src/ai_workspace/cli.py
 #, python-brace-format
-msgid "VM started. Run aibox --machine {name} setup to install the software."
-msgstr "VM démarrée. Installation des logiciels avec aibox --machine {name} setup."
+msgid "VM started. Run spair -m {name} setup to install the software."
+msgstr "VM démarrée. Installez les logiciels avec spair -m {name} setup."
 
 #: src/ai_workspace/ui_preferences.py
 msgid "VM status unknown. Try again when connected."
@@ -1568,6 +1612,10 @@ msgid "confirm snapshot deletion"
 msgstr "confirmer la suppression de l’instantané"
 
 #: src/ai_workspace/cli.py
+msgid "create a VM, install tools and select it"
+msgstr "créer une VM, installer ses outils et la sélectionner"
+
+#: src/ai_workspace/cli.py
 msgid "create and start the VM without installing tools"
 msgstr "créer et démarrer uniquement la VM"
 
@@ -1640,6 +1688,10 @@ msgid "list available templates"
 msgstr "lister les modèles disponibles"
 
 #: src/ai_workspace/cli.py
+msgid "list configured machines"
+msgstr "afficher les machines configurées"
+
+#: src/ai_workspace/cli.py
 msgid "machine to use for this command"
 msgstr "machine à utiliser pour cette commande"
 
@@ -1681,16 +1733,16 @@ msgid "open a terminal as ops with sudo access"
 msgstr "ouvrir un terminal ops avec accès sudo"
 
 #: src/ai_workspace/cli.py
-msgid "open the app (default)"
-msgstr "ouvrir l’application (par défaut)"
+msgid "open the SuperPair app"
+msgstr "ouvrir l’application SuperPair"
+
+#: src/ai_workspace/cli.py
+msgid "open the Ubuntu desktop"
+msgstr "ouvrir le bureau Ubuntu"
 
 #: src/ai_workspace/cli.py
 msgid "open the libvirt settings in virt-manager"
 msgstr "ouvrir la configuration libvirt dans virt-manager"
-
-#: src/ai_workspace/cli.py
-msgid "open the local graphical console"
-msgstr "ouvrir la console graphique locale"
 
 #: argparse
 msgid "optional arguments"
@@ -1730,6 +1782,10 @@ msgid "retry GPUs on the next VM start"
 msgstr "réessayer les GPU au prochain démarrage"
 
 #: src/ai_workspace/cli.py
+msgid "run a command or agent in the VM"
+msgstr "lancer une commande ou un agent dans la VM"
+
+#: src/ai_workspace/cli.py
 msgid "save settings for a new machine"
 msgstr "enregistrer les réglages d’une nouvelle machine"
 
@@ -1739,12 +1795,20 @@ msgid "select CLI agents and desktop apps from {agents}, or none (default: all)"
 msgstr "choisir les agents et applications parmi {agents}, ou none (tous par défaut)"
 
 #: src/ai_workspace/cli.py
+msgid "select the active machine"
+msgstr "sélectionner la machine active"
+
+#: src/ai_workspace/cli.py
 msgid "show current VM resources and status"
 msgstr "afficher les ressources et l’état réels"
 
 #: src/ai_workspace/cli.py
 msgid "show recent activity or boot logs"
 msgstr "afficher l’activité récente ou les journaux de démarrage"
+
+#: src/ai_workspace/cli.py
+msgid "show setup, hardware and maintenance commands too"
+msgstr "afficher aussi les commandes de configuration, de matériel et de maintenance"
 
 #: src/ai_workspace/cli.py
 msgid "show the application version"
@@ -1825,6 +1889,10 @@ msgstr "voir ou choisir le GPU 3D"
 #, python-brace-format
 msgid "virsh {command} failed"
 msgstr "Échec virsh {command}"
+
+#: src/ai_workspace/cli.py
+msgid "working directory inside the VM"
+msgstr "dossier de travail dans la VM"
 
 #: src/ai_workspace/ui_preferences.py
 #, python-brace-format
@@ -1960,6 +2028,9 @@ msgstr "{used} / {total} Gio"
 #~ msgid "On the host"
 #~ msgstr "Sur le poste"
 
+#~ msgid "SSH terminal"
+#~ msgstr "Terminal SSH"
+
 #~ msgid ""
 #~ "Select dev on the Ubuntu sign-in screen and"
 #~ " click the empty password field. The VM will "
@@ -2060,6 +2131,12 @@ msgstr "{used} / {total} Gio"
 
 #~ msgid "manage agents"
 #~ msgstr "gérer les agents"
+
+#~ msgid "open the app (default)"
+#~ msgstr "ouvrir l’application (par défaut)"
+
+#~ msgid "open the local graphical console"
+#~ msgstr "ouvrir la console graphique locale"
 
 #~ msgid "update selected agents"
 #~ msgstr "mettre à jour les agents sélectionnés"

@@ -85,19 +85,20 @@ def start(name=NAME):
         raise RuntimeError(_("Cannot start the VM in its current state ({status}).").format(status=status))
 
 
-def ssh(role, *args, name=NAME):
-    return ["ssh", "-F", str(state_dir(name) / "ssh.conf"), role, *args]
+def ssh(role, *args, name=NAME, tty=None):
+    options = [] if tty is None else ["-t" if tty else "-T"]
+    return ["ssh", "-F", str(state_dir(name) / "ssh.conf"), *options, role, *args]
 
 
 def wait_ssh(name=NAME, timeout=160):
     command = ssh(next(iter(aliases(name))), "true", name=name)
     end = time.monotonic() + timeout
     while time.monotonic() < end:
-        if not subprocess.run(command, stderr=subprocess.DEVNULL,
+        if not subprocess.run(command, stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                               stdout=subprocess.DEVNULL).returncode:
             return
         time.sleep(2)
-    raise RuntimeError(_("SSH is unavailable. Open the console with aibox desktop."))
+    raise RuntimeError(_("SSH is unavailable. Open the console with spair desktop."))
 
 
 def ssh_config(cfg=None):
@@ -168,7 +169,7 @@ def domain_xml(cfg=None):
     pool = pool_path(name)
     return f"""<domain type="kvm">
   <name>{name}</name>
-  <title>AI Workspace · {name}</title>
+  <title>SuperPair · {name}</title>
   <metadata><aibox:access xmlns:aibox="{ACCESS_NS}" dev_sudo="{dev_sudo}"/></metadata>
   <memory unit="GiB">{resources["memory"]}</memory>
   <vcpu>{resources["cpu"]}</vcpu>

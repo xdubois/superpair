@@ -14,6 +14,9 @@ from .i18n import _
 
 
 DEFAULT_NAME = "ai-workspace"
+# Keep the original default domain, SSH aliases and network identity stable.
+# Offer a short, editable name to first-time users of the guided setup.
+FIRST_MACHINE = "studio"
 DEFAULT_TEMPLATE = "ubuntu-dev"
 BASE = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "ai-workspace"
 TEMPLATES = ROOT / "templates"
@@ -41,6 +44,10 @@ def path(name=DEFAULT_NAME):
 def machine_names():
     return [DEFAULT_NAME] + sorted(valid_name(p.stem) for p in path().parent.glob("*.yaml")
                                  if p.stem != DEFAULT_NAME)
+
+
+def configured_names():
+    return [name for name in machine_names() if path(name).is_file()]
 
 
 def templates():
@@ -167,7 +174,7 @@ def validate(cfg, *, check_sources=True):
         raise ValueError(_("3D acceleration is required. Set graphics.acceleration to true."))
     if not isinstance(gpu["gpu"], str) or not re.fullmatch(
             r"auto|power-save|pci-[0-9a-f]{4}:[0-9a-f]{2}:[01][0-9a-f]\.[0-7]", gpu["gpu"]):
-        raise ValueError(_("Unknown GPU. Use auto, power-save or an ID from aibox gpu list."))
+        raise ValueError(_("Unknown GPU. Use auto, power-save or an ID from spair gpu list."))
     _network(cfg["network"])
     # Omitted privileges never grant administrator access.
     if isinstance(cfg["security"], dict):

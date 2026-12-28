@@ -31,7 +31,7 @@ ARGPARSE = (
 
 
 def extract():
-    messages = Catalog(project="AI Workspace", charset="utf-8")
+    messages = Catalog(project="SuperPair", charset="utf-8")
     for source in sorted((ROOT / "src/ai_workspace").rglob("*.py")):
         tree = ast.parse(source.read_text(encoding="utf-8"), filename=str(source))
         for node in ast.walk(tree):

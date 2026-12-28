@@ -28,7 +28,7 @@ def cloud_data(keys, password_hash, cfg=None):
         if user == "ops":
             entry.update(lock_passwd=True, sudo="ALL=(ALL) NOPASSWD:ALL")
         else:
-            entry.update(lock_passwd=False, passwd=password_hash, gecos="AI Workspace")
+            entry.update(lock_passwd=False, passwd=password_hash, gecos="SuperPair")
             if user == "dev" and cfg["security"]["dev_sudo"] is True:
                 entry["sudo"] = "ALL=(ALL) NOPASSWD:ALL"
         users.append(entry)
@@ -142,4 +142,3 @@ def create(cfg):
         virsh("nwfilter-define", str(directory / "nwfilter.xml"))
         virsh("define", str(directory / "domain.xml"), "--validate")
         start(name)
-        print(_("VM started. Run aibox --machine {name} setup to install the software.").format(name=name))

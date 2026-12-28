@@ -23,7 +23,7 @@ systemctl --user is-active --quiet docker
 docker info --format '{{json .SecurityOptions}}' | grep -q rootless
 test -e /usr/share/wayland-sessions/ubuntu.desktop
 test -e /run/systemd/network/10-netplan-uplink.network || {
-    check_message 'Static IP missing in networkd. Run aibox setup before rebooting.' 'IP statique absente de networkd. Relancer aibox setup avant le prochain démarrage.' >&2
+    check_message 'Static IP missing in networkd. Run spair setup before rebooting.' 'IP statique absente de networkd. Relancer spair setup avant le prochain démarrage.' >&2
     exit 1
 }
 check_message 'GNOME, GDM, static IP and rootless Docker OK' 'GNOME, GDM, IP statique et Docker rootless OK'
@@ -36,16 +36,16 @@ for name in "${!AGENTS[@]}"; do
 done
 for app in "${@:3}"; do
     if ! declare -F desktop_version >/dev/null || ! version=$(desktop_version "$app"); then
-        check_message "Check $app and its launcher. Run aibox agents sync." \
-            "Vérifiez $app et son lanceur. Exécutez aibox agents sync." >&2
+        check_message "Check $app and its launcher. Run spair agents sync." \
+            "Vérifiez $app et son lanceur. Exécutez spair agents sync." >&2
         exit 1
     fi
     echo "$app $version"
 done
 for cmd in git gh glab python3 uv php composer rustc cargo fnm node npm pnpm tmux docker firefox code playwright; do
     if ! command -v "$cmd" >/dev/null; then
-        check_message "$cmd is missing. Run aibox setup on the host." \
-            "$cmd est introuvable. Exécutez aibox setup sur l’hôte." >&2
+        check_message "$cmd is missing. Run spair setup on the host." \
+            "$cmd est introuvable. Exécutez spair setup sur l’hôte." >&2
         exit 1
     fi
     printf '%-14s' "$cmd"

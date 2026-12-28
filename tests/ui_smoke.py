@@ -33,7 +33,7 @@ def render(window, paint, key="AI_UI_CAPTURE"):
 def check():
     fr = LANGUAGE == "fr"
     print("UI language", LANGUAGE)
-    app = Adw.Application(application_id="ch.local.AIWorkspace.Test",
+    app = Adw.Application(application_id="dev.superpair.SuperPair.Test",
                           flags=Gio.ApplicationFlags.NON_UNIQUE)
     app.register()
     Gtk.Settings.get_default().set_property('gtk-enable-animations', False)
@@ -59,9 +59,7 @@ def check():
         # A standalone dialog gets its own first frame on headless Broadway.
         capture_key = "AI_UI_NEW_FR" if fr else "AI_UI_NEW"
         if os.environ.get(capture_key):
-            preview = NewMachine(None, "labo")
-            preview.agents["claude"].set_active(False)
-            preview.agents["opencode"].set_active(False)
+            preview = NewMachine(None, "studio")
             preview.present(None)
             root_window = preview.get_root()
             preview_paint = Gtk.WidgetPaintable.new(root_window)
@@ -70,11 +68,23 @@ def check():
             preview.force_close()
             spin()
 
+        if os.environ.get("AI_UI_CAPTURE"):
+            config.save(config.from_template(name=config.FIRST_MACHINE))
+            panel = launcher.Window(app, config.FIRST_MACHINE)
+            panel.cfg = config.load(config.FIRST_MACHINE)
+            panel.live = live
+            panel.paint()
+            panel_paint = Gtk.WidgetPaintable.new(panel)
+            panel.present()
+            spin(650)
+            render(panel, panel_paint)
+            panel.close()
+            spin()
+
         window = launcher.Window(app)
         window.cfg = config.load()
         window.live = live
         window.paint()
-        paint = Gtk.WidgetPaintable.new(window)
         window.present()
         spin(650)
         print("GTK", window.get_width(), window.get_height())
@@ -83,11 +93,10 @@ def check():
         assert window.memory.value.get_text() == ("5,9 / 20 Gio" if fr else "5.9 / 20 GiB")
         assert abs(window.disk.meter.get_fraction() - 0.49) < 0.001
         assert window.desktop.get_label() == ("Ouvrir le bureau" if fr else "Open desktop")
-        assert window.terminal.get_label() == ("Terminal SSH" if fr else "SSH terminal")
+        assert window.terminal.get_label() == ("Ouvrir un terminal" if fr else "Open terminal")
         assert window.get_width() > 350 and window.get_height() > 320
         assert window.diagnostics.get_sensitive()
         assert gpu["label"] not in window.subtitle.get_text()
-        render(window, paint)
 
         def audit(name, view):
             adjustment = view.scroll.get_vadjustment()
@@ -120,7 +129,7 @@ def check():
         window.desktop.emit("clicked")
         assert spawn.call_args.args[0][-3:] == ["--machine", "ai-workspace", "desktop"]
         window.terminal.emit("clicked")
-        assert spawn.call_args.args[0][-1] == "ssh"
+        assert spawn.call_args.args[0][-1] == "shell"
         window.admin.emit("activated")
         assert spawn.call_args.args[0][-1] == "admin"
         workspace.state_dir().mkdir(parents=True)
@@ -129,7 +138,7 @@ def check():
         spin()
         dialog = window.get_visible_dialog()
         assert isinstance(dialog, Adw.AboutDialog)
-        assert dialog.get_application_name() == "AI Workspace"
+        assert dialog.get_application_name() == "SuperPair"
         assert dialog.get_version() == workspace.VERSION
         assert dialog.get_issue_url() == "https://github.com/xdubois/ai-workspace/issues"
         dialog.force_close()
@@ -471,12 +480,24 @@ def check():
                 spin()
                 create = window.get_visible_dialog()
                 assert isinstance(create, NewMachine)
-                assert create.name.get_text() == config.DEFAULT_NAME
-                assert create.draft() == config.load()
+                assert create.name.get_text() == config.FIRST_MACHINE
+                assert create.draft() == config.from_template(name=config.FIRST_MACHINE)
                 create.force_close()
                 spin()
                 assert not config.path().exists()
         window.close()
+        with patch.object(config, "BASE", Path(root) / "first-run"):
+            fresh = launcher.Window(app)
+            fresh.present()
+            spin(500)
+            wizard = fresh.get_visible_dialog()
+            assert isinstance(wizard, NewMachine)
+            wizard.force_close()
+            spin()
+            fresh.reload()
+            spin()
+            assert not fresh.get_visible_dialog() and not config.path().exists()
+            fresh.close()
         opened = []
 
         def close_app():
@@ -487,7 +508,7 @@ def check():
             return GLib.SOURCE_REMOVE
 
         GLib.timeout_add(240, close_app)
-        with patch.object(launcher, "APP_ID", "ch.local.AIWorkspace.TestCLI"):
+        with patch.object(launcher, "APP_ID", "dev.superpair.SuperPair.TestCLI"):
             assert launcher.run("ai-workspace") == 0
         assert opened == ["ai-workspace"]
         print("GTK OK")

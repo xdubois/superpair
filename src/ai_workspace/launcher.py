@@ -1,4 +1,4 @@
-"""Native AI Workspace panel. The CLI owns every machine-changing operation."""
+"""Native SuperPair panel. The CLI owns every machine-changing operation."""
 import subprocess
 
 from . import config, login, machines, workspace
@@ -45,12 +45,13 @@ def pretty(value):
 
 class Window(Adw.ApplicationWindow):
     def __init__(self, app, machine=None):
-        super().__init__(application=app, title="AI Workspace", default_width=560, default_height=680)
+        super().__init__(application=app, title="SuperPair", default_width=560, default_height=680)
         self.machine = machine or config.active_name()
         self.cfg = None
         self.live = {}
         self.changes = {}
         self.checking = self.busy = self.closed = False
+        self.first_load = True
         self.progress = ""
         self.problem = ""
         self.toast = Adw.ToastOverlay()
@@ -58,13 +59,13 @@ class Window(Adw.ApplicationWindow):
         toolbar = Adw.ToolbarView()
         self.toast.set_child(toolbar)
         header = Adw.HeaderBar()
-        header.set_title_widget(label("AI Workspace", "heading"))
+        header.set_title_widget(label("SuperPair", "heading"))
         self.settings = icon_button("emblem-system-symbolic", _("Machine settings"),
                                     lambda: self.sheet(Hardware))
         header.pack_start(self.settings)
         self.add_machine = icon_button("list-add-symbolic", _("New machine"), lambda: self.sheet(NewMachine))
         header.pack_start(self.add_machine)
-        self.about_button = icon_button("help-about-symbolic", _("About AI Workspace"), self.about)
+        self.about_button = icon_button("help-about-symbolic", _("About SuperPair"), self.about)
         header.pack_end(self.about_button)
         toolbar.add_top_bar(header)
         self.notice = Adw.Banner(use_markup=False)
@@ -110,7 +111,7 @@ class Window(Adw.ApplicationWindow):
         actions = Gtk.Box(spacing=10)
         self.desktop = button(_("Open desktop"), self.open_desktop, "suggested-action",
                               height_request=46, hexpand=True)
-        self.terminal = button(_("SSH terminal"), lambda: self.launch("ssh"), width_request=142)
+        self.terminal = button(_("Open terminal"), lambda: self.launch("shell"), width_request=142)
         actions.append(self.desktop)
         actions.append(self.terminal)
         body.append(actions)
@@ -153,7 +154,7 @@ class Window(Adw.ApplicationWindow):
                                     hscrollbar_policy=Gtk.PolicyType.NEVER)
         popover = Gtk.Popover(child=scroll)
         try:
-            names = config.machine_names()
+            names = config.configured_names()
         except (ValueError, OSError) as error:
             return self.error(str(error))
         for name in sorted(set(names) | {self.machine}):
@@ -193,7 +194,7 @@ class Window(Adw.ApplicationWindow):
         if not icons.has_icon(APP_ID):
             icons.add_search_path(str(workspace.ROOT / "assets"))
         dialog = Adw.AboutDialog(
-            application_name="AI Workspace", application_icon=APP_ID if icons.has_icon(APP_ID) else "workspace",
+            application_name="SuperPair", application_icon=APP_ID if icons.has_icon(APP_ID) else "workspace",
             developer_name="xdubois", version=workspace.VERSION,
             comments=_("An Ubuntu desktop for coding with AI agents."),
             issue_url=workspace.HOMEPAGE + "/issues")
@@ -254,7 +255,7 @@ class Window(Adw.ApplicationWindow):
 
     def launch(self, action):
         command = self.cli(action)
-        if action in ("ssh", "admin"):
+        if action in ("shell", "admin"):
             command = ["ptyxis", "--new-window", "--", *command]
         try:
             subprocess.Popen(command)
@@ -264,7 +265,7 @@ class Window(Adw.ApplicationWindow):
     def open_desktop(self):
         if self.status == "missing":
             if not config.path(self.machine).exists():
-                self.sheet(NewMachine, self.machine)
+                self.new_machine()
             else:
                 draft = self.cfg
                 confirm_creation(self, draft, lambda: self.create_machine(draft))
@@ -272,6 +273,12 @@ class Window(Adw.ApplicationWindow):
             self.launch("desktop")
         elif self.status in ("paused", "shut off"):
             self.command(["start"], _("VM started"), then=lambda: self.launch("desktop"))
+
+    def new_machine(self):
+        name = self.machine
+        if name == config.DEFAULT_NAME and not config.configured_names():
+            name = config.FIRST_MACHINE
+        self.sheet(NewMachine, name)
 
     def create_machine(self, draft):
         self.checked_command(draft, ["bootstrap", "--new-only"],
@@ -384,6 +391,11 @@ class Window(Adw.ApplicationWindow):
                 self.problem = error
                 self.cfg, self.live, self.changes = result or (None, {}, {})
                 self.paint()
+                if self.first_load:
+                    self.first_load = False
+                    if (self.status == "missing" and not config.path(name).exists()
+                            and not self.get_visible_dialog()):
+                        self.new_machine()
 
             background(read, finish, lambda err: finish(error=err))
         return GLib.SOURCE_CONTINUE
@@ -450,9 +462,9 @@ class Window(Adw.ApplicationWindow):
         self.subtitle.set_text(f"Ubuntu 26.04  ·  GNOME  ·  {ip}")
         self.password.set_subtitle(_("dev account · Administrator") if self.live.get("dev_sudo", False)
                                    else _("dev account"))
-        aliases = {u: a for a, u in workspace.aliases(self.machine).items()}
-        self.admin.set_tooltip_text("ssh " + aliases["ops"])
-        self.terminal.set_tooltip_text("ssh " + aliases["dev"])
+        self.admin.set_tooltip_text(f"spair -m {self.machine} admin")
+        self.terminal.set_tooltip_text(f"spair -m {self.machine}")
+        self.desktop.set_tooltip_text(f"spair -m {self.machine} desktop" if not missing else None)
         desired = self.cfg["resources"]
         cpu = self.live.get("cpu_percent")
         text = f"{self.live.get('cpu') or desired['cpu']} vCPU"
@@ -485,4 +497,4 @@ def run(initial_machine=None):
         return 0
 
     app.connect("command-line", command_line)
-    return app.run(["aibox", initial_machine or config.active_name()])
+    return app.run(["spair", initial_machine or config.active_name()])

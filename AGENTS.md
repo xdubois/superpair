@@ -1,6 +1,6 @@
-# AI Workspace contributor guide
+# SuperPair contributor guide
 
-AI Workspace gives developers a persistent Ubuntu 26.04 GNOME desktop for coding
+SuperPair gives developers a persistent Ubuntu 26.04 GNOME desktop for coding
 agents, editors and browsers inside a local KVM guest. Keep the first run simple.
 One **Ubuntu Dev** template lets users choose tools and access at creation time.
 The [README](README.md) covers installation, first use and troubleshooting.
@@ -9,7 +9,7 @@ The [README](README.md) covers installation, first use and troubleshooting.
 
 - Check `git status --short --branch`, `git remote -v` and `./ai --version`.
   Use `./ai` from the checkout to test the code you are editing. The installed
-  command is `aibox`. A user launcher installed from source can point into this
+  command is `spair` (also `superpair`). A launcher installed from source can point into this
   checkout, so switching branches can change what runs on the host.
 - Run `./ai machines list` and `./ai --machine NAME paths` to identify the target.
   With system libvirt access, `status` and `config diff` inspect the actual VM.
@@ -40,9 +40,12 @@ path and loads the package from `src/` both in a checkout and in the Debian pack
 The package defines `ROOT` for shared resources outside `src/`, including templates,
 guest scripts, translations, icons and packaging metadata.
 
+`new` creates, installs and selects a fresh VM. Bare `spair` opens the first-run
+wizard or enters the active guest as `dev`. `run` forwards a program and its
+arguments to the same account. Keep user commands out of activity logs.
 `init` writes a configuration. `bootstrap` creates the VM if needed, boots it,
 runs guest setup over SSH and installs host shortcuts. `desktop` starts the VM
-if needed and opens the console. Use `./ai --help` for individual operations.
+if needed and opens the console. Use `./ai --help-all` for advanced operations.
 
 | Area | Where to work |
 | --- | --- |

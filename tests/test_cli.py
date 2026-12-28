@@ -32,11 +32,11 @@ class CommandLine(unittest.TestCase):
         return stream.getvalue()
 
     def test_launcher_finds_resources_from_an_unrelated_directory(self):
-        link = self.home / "aibox"
+        link = self.home / "spair"
         link.symlink_to(ws.ROOT / "ai")
         env = {**os.environ, "XDG_CONFIG_HOME": str(self.home), "LANGUAGE": "fr"}
         env.pop("PYTHONPATH", None)
-        for args, expected in [(("--version",), f"AI Workspace {ws.VERSION}"),
+        for args, expected in [(("--version",), f"SuperPair {ws.VERSION}"),
                                (("config", "validate"), "Configuration valide")]:
             actual = subprocess.check_output([link, *args], cwd=self.home, text=True, env=env)
             self.assertEqual(actual.strip(), expected)

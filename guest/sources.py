@@ -211,7 +211,7 @@ def desktop_source(repo, apt_dir):
                  f'Components: {repo["component"]}\nArchitectures: amd64\nSigned-By: {keyring}\n')
     else:
         entry = f'deb [arch=amd64 signed-by={keyring}] {repo["url"]} {repo["suite"]} {repo["component"]}\n'
-    return source, "# Managed by AI Workspace\n" + entry, keyring, pin
+    return source, "# Managed by SuperPair\n" + entry, keyring, pin
 
 
 def desktop_files_present(package, usr=Path("/usr")):

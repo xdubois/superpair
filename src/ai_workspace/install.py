@@ -7,7 +7,7 @@ import tempfile
 from .i18n import _
 from .workspace import ROOT, aliases, ssh_config, state_dir
 
-APP_ID = "ch.local.AIWorkspace"
+APP_ID = "dev.superpair.SuperPair"
 
 
 def write(path, content, mode=0o600):
@@ -22,13 +22,14 @@ def desktop_entry():
     executable = str(ROOT / "ai").replace("%", "%%")
     return f"""[Desktop Entry]
 Type=Application
-Name=AI Workspace
-Comment=Desktop and terminals for the development VM
-Comment[fr]=Bureau et terminaux de la machine de développement
+Name=SuperPair
+Comment=Open your Ubuntu desktop and coding agents
+Comment[fr]=Ouvrir le bureau Ubuntu et les agents de code
 Exec="{executable}" gui
 Icon={ROOT}/assets/workspace.svg
 Terminal=false
 Categories=Development;
+Keywords=spair;terminal;Ubuntu;VM;AI;
 Actions=Desktop;Terminal;
 
 [Desktop Action Desktop]
@@ -37,9 +38,9 @@ Name[fr]=Ouvrir le bureau
 Exec="{executable}" desktop
 
 [Desktop Action Terminal]
-Name=SSH Terminal
-Name[fr]=Terminal SSH
-Exec=ptyxis --new-window -- "{executable}" ssh
+Name=Open Terminal
+Name[fr]=Ouvrir un terminal
+Exec=ptyxis --new-window -- "{executable}" shell
 """
 
 
@@ -51,7 +52,7 @@ def install_ssh(cfg):
         if not (directory / user).is_file():
             raise RuntimeError(_("Missing key. Create the VM before installing the shortcuts."))
     if not (directory / "known_hosts").is_file():
-        raise RuntimeError(_("Connect with aibox ssh for the first time before installing the shortcuts."))
+        raise RuntimeError(_("Connect with spair shell for the first time before installing the shortcuts."))
     include = f"Include ~/{directory.relative_to(Path.home())}/ssh.conf\nHost *\n"
     path = Path.home() / ".ssh/config"
     if path.is_symlink():
@@ -78,16 +79,18 @@ def install_ssh(cfg):
 
 
 def launcher():
-    if ROOT == Path("/usr/lib/ai-workspace"):
+    if ROOT == Path("/usr/lib/superpair"):
         return  # System launchers already installed by the Debian package.
     home = Path.home()
+    links = [home / ".local/bin" / name for name in ("spair", "superpair")]
+    for link in links:
+        if (link.exists() or link.is_symlink()) and link.resolve() != ROOT / "ai":
+            raise RuntimeError(_("The command {command} is already in use.").format(command=link.name))
     target = home / ".local/share/applications" / (APP_ID + ".desktop")
     write(target, desktop_entry(), 0o644)
     subprocess.run(["desktop-file-validate", target], check=True)
-    link = home / ".local/bin/aibox"
-    link.parent.mkdir(parents=True, exist_ok=True)
-    if not link.exists() and not link.is_symlink():
-        link.symlink_to(ROOT / "ai")
-    elif link.resolve() != ROOT / "ai":
-        raise RuntimeError(_("The command {command} is already in use.").format(command=link.name))
+    for link in links:
+        link.parent.mkdir(parents=True, exist_ok=True)
+        if not link.is_symlink():
+            link.symlink_to(ROOT / "ai")
     print(target)

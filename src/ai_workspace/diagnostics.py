@@ -58,7 +58,7 @@ def _guest(name, cfg, add):
         return
     add("ssh", _("SSH connection"))
     if "setup" not in flags:
-        add("setup", _("Guest setup"), "warning", _("Finish setup with aibox setup."))
+        add("setup", _("Guest setup"), "warning", _("Finish setup with spair setup."))
         return
     add("desktop", _("Ubuntu desktop"), "ok" if "desktop" in flags else "error",
         "" if "desktop" in flags else _("Check the guest boot log for display errors."))
@@ -73,7 +73,7 @@ def _guest(name, cfg, add):
         missing = [key for key, enabled in cfg["agents"].items()
                    if enabled and ("agy" if key == "gemini" else key) not in flags]
         add("agents", _("Selected agents and apps"), "warning" if missing else "ok",
-            _("Missing: {agents}. Run aibox agents sync.").format(agents=", ".join(missing)) if missing else "")
+            _("Missing: {agents}. Run spair agents sync.").format(agents=", ".join(missing)) if missing else "")
 
 
 def doctor(name):
@@ -141,7 +141,7 @@ def doctor(name):
     state_dir = ws.state_dir(name)
     ready = all((state_dir / item).is_file() for item in ("ssh.conf", "known_hosts", "dev", "ops"))
     add("credentials", _("SSH files"), "ok" if ready else "error",
-        "" if ready else _("Missing SSH files. Check aibox paths."))
+        "" if ready else _("Missing SSH files. Check spair paths."))
     if state == "running" and ready:
         _guest(name, cfg, add)
     else:
