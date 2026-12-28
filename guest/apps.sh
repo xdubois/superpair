@@ -3,32 +3,11 @@ set -euo pipefail
 [[ -f /etc/aibox-guest && "$EUID" == 0 && -b /dev/vda ]] || exit 64
 export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l
 install -d -m 755 /etc/apt/keyrings
-repo() {
-    local name="$1" key_url="$2" fingerprint="$3" source="$4" key
-    key=$(mktemp)
-    curl --fail --silent --show-error --location --proto '=https' --retry 3 "$key_url" > "$key"
-    test "$(gpg --show-keys --with-colons "$key" | awk -F: '$1=="pub"{nextkey=1} $1=="fpr" && nextkey{print $10; nextkey=0}')" = "$fingerprint"
-    install -m 644 "$key" "/etc/apt/keyrings/$name.asc"
-    rm -f "$key"
-    echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/$name.asc] $source" > "/etc/apt/sources.list.d/$name.list"
-}
-repo docker https://download.docker.com/linux/ubuntu/gpg 9DC858229FC7DD38854AE2D88D81803C0EBFCD88 'https://download.docker.com/linux/ubuntu resolute stable'
-repo mozilla https://packages.mozilla.org/apt/repo-signing-key.gpg 35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3 'https://packages.mozilla.org/apt mozilla main'
-repo vscode https://packages.microsoft.com/keys/microsoft.asc BC528686B50D79E339D3721CEB3E94ADBE1229CF 'https://packages.microsoft.com/repos/code stable main'
-cat >/etc/apt/preferences.d/ai-workspace <<'PINS'
-Package: firefox*
-Pin: origin packages.mozilla.org
-Pin-Priority: 1001
-
-Package: code
-Pin: origin packages.microsoft.com
-Pin-Priority: 990
-PINS
+python3 -I /usr/local/lib/aibox/sources.py repositories
 echo 'code code/add-microsoft-repo boolean false' | debconf-set-selections
 apt-get -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update
-apt-get -o DPkg::Lock::Timeout=180 -o Acquire::Retries=3 install -y --no-install-recommends \
-  firefox firefox-l10n-fr code docker-ce docker-ce-cli containerd.io docker-ce-rootless-extras \
-  docker-buildx-plugin docker-compose-plugin
+python3 -I /usr/local/lib/aibox/sources.py apps
+apt-get -o DPkg::Lock::Timeout=180 -o Acquire::Retries=3 -y --with-new-pkgs --no-install-recommends upgrade
 systemctl disable --now docker.socket docker.service containerd.service
 apt-get clean
 

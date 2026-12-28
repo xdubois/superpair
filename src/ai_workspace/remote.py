@@ -7,7 +7,7 @@ import subprocess
 import tarfile
 
 from .i18n import _, LANGUAGE
-from . import activity, config, machines
+from . import activity, config, machines, packages
 from . import workspace as ws
 
 LIB = "/usr/local/lib/aibox"
@@ -39,11 +39,13 @@ def bundle():
     # Never send an entire checkout or the user's state directory to the VM.
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode="w") as tar:
+        files = {"packages.json": json.dumps(packages.load()).encode()}
         for file in sorted((ws.ROOT / "guest").iterdir()):
             if file.suffix not in (".sh", ".py") or not file.is_file() or file.is_symlink():
                 continue
-            info = tarfile.TarInfo(file.name)
-            content = file.read_bytes()
+            files[file.name] = file.read_bytes()
+        for name, content in files.items():
+            info = tarfile.TarInfo(name)
             info.size = len(content)
             info.mode = 0o644
             tar.addfile(info, io.BytesIO(content))
@@ -57,9 +59,11 @@ test -b /dev/vda
 test "$(hostname -s)" = {shlex.quote(name)}
 test ! -L {LIB}
 install -d -m 0755 -o root -g root {LIB}
+exec 9>/run/aibox-update.lock
+flock -w 240 9
 touch /etc/aibox-guest
 tar --extract --no-same-owner --no-same-permissions --directory={LIB} --file=-
-chmod 0644 {LIB}/*.sh {LIB}/*.py
+chmod 0644 {LIB}/*.sh {LIB}/*.py {LIB}/packages.json
 """
     run(name, "bash", "-c", install, admin=True, data=bundle())
 

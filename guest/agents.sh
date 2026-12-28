@@ -4,6 +4,7 @@ set -euo pipefail
 [[ -f /etc/aibox-guest && -b /dev/vda && "$(id -un)" == dev && "$EUID" != 0 ]] || exit 64
 source /usr/local/lib/aibox/agent-list.sh
 parse_agents "$1"
+catalog=/usr/local/lib/aibox/packages.json
 mode=$2
 [[ "$mode" == install || "$mode" == update ]] || exit 64
 export PATH="/usr/bin:/bin:$HOME/.local/bin"
@@ -14,28 +15,33 @@ mkdir -p "$apps" "$HOME/.local/bin"
 # Stage on the destination filesystem so the final binary replacement is atomic.
 cache=$(mktemp -d "$HOME/.local/.agents.XXXXXXXX")
 trap 'rm -rf -- "$cache"' EXIT
-declare -A packages=([codex]=@openai/codex [claude]=@anthropic-ai/claude-code [opencode]=@opencode/cli)
+npm_registry=$(jq -er '.registries.npm' "$catalog")
+pypi=$(jq -er '.registries.pypi' "$catalog")
+manifest=$(jq -er '.registries.antigravity.manifest' "$catalog")
+downloads=$(jq -er '.registries.antigravity.downloads' "$catalog")
 
 # Use the Linux x64 release manifest from https://antigravity.google/cli/install.sh.
 # Only download the payload if the selected version changes.
 agy_manifest() {
     if [[ ! -f "$cache/agy.json" ]]; then
         curl -qfsS --proto '=https' --retry 2 --max-time 30 -o "$cache/agy.json" \
-            https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json || return 1
+            "$manifest" || return 1
     fi
     jq -er '.version' "$cache/agy.json"
 }
 
 install_agy() {
-    local version="$1" url checksum
+    local version="$1" package="$2" url checksum build
     [[ "$(agy_manifest)" == "$version" ]] || return 1
     url=$(jq -er '.url' "$cache/agy.json") || return 1
     checksum=$(jq -er '.sha512' "$cache/agy.json") || return 1
-    [[ "$url" == https://storage.googleapis.com/antigravity-public/antigravity-cli/"$version"-*/linux-x64/cli_linux_x64.tar.gz &&
-       "$url" != *..* && "$checksum" =~ ^[0-9a-f]{128}$ ]] || return 1
+    build=${url#"$downloads/$version-"}
+    build=${build%%/*}
+    [[ "$build" =~ ^[0-9]+$ && "$url" == "$downloads/$version-$build/linux-x64/cli_linux_x64.tar.gz" &&
+       "$checksum" =~ ^[0-9a-f]{128}$ ]] || return 1
     curl -qgfsS --proto '=https' --retry 2 --max-time 600 -o "$cache/agy.tar.gz" "$url" || return 1
     printf '%s  %s\n' "$checksum" "$cache/agy.tar.gz" | sha512sum -c --quiet || return 1
-    tar -xOzf "$cache/agy.tar.gz" antigravity > "$cache/agy" || return 1
+    tar -xOzf "$cache/agy.tar.gz" "$package" > "$cache/agy" || return 1
     chmod 0755 "$cache/agy" || return 1
     [[ "$(agent_version gemini "$cache")" == "$version" ]] || return 1
     mv -fT "$cache/agy" "$HOME/.local/bin/agy"
@@ -43,17 +49,17 @@ install_agy() {
 
 # Check the public registry first to avoid large redundant downloads.
 latest_version() {
-    local url version
-    if [[ "$1" == gemini ]]; then
+    local registry="$1" package="$2" url version
+    if [[ "$registry" == antigravity ]]; then
         version=$(agy_manifest) || return 1
     else
-        if [[ "$1" == vibe ]]; then
-            url=https://pypi.org/pypi/mistral-vibe/json
+        if [[ "$registry" == pypi ]]; then
+            url="$pypi/pypi/$package/json"
         else
-            url="https://registry.npmjs.org/${packages[$1]}/latest"
+            url="$npm_registry/$package/latest"
         fi
-        version=$(curl -qfsSL --proto '=https' --retry 2 --max-time 30 "$url" |
-            jq -er '.version // .info.version') || return 1
+        version=$(curl -qfsS --proto '=https' --retry 2 --max-time 30 "$url" |
+            jq -er --arg pkg "$package" '(.info // .) | select(.name == $pkg) | .version') || return 1
     fi
     [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 1
     printf '%s\n' "$version"
@@ -70,25 +76,27 @@ for name in "${agent_names[@]}"; do
         fi
         continue
     fi
+    registry=$(jq -er --arg id "$name" '.agents[$id].source' "$catalog")
+    package=$(jq -er --arg id "$name" '.agents[$id].package' "$catalog")
     wanted=${AGENTS[$name]}
     current=$(agent_version "$name" || true)
     if [[ "$wanted" == latest && ( "$mode" == update || -z "$current" ) ]]; then
-        wanted=$(latest_version "$name") || { aibox_message "Could not retrieve the published version of $name." "Version publiée de $name indisponible." >&2; exit 1; }
+        wanted=$(latest_version "$registry" "$package") || { aibox_message "Could not retrieve the published version of $name." "Version publiée de $name indisponible." >&2; exit 1; }
     fi
     if [[ "$wanted" != latest && "$current" != "$wanted" ]]; then
         aibox_message "Installing $name ($wanted)" "Installation de $name ($wanted)"
-        if [[ "$name" == gemini ]]; then
-            install_agy "$wanted" || {
+        if [[ "$registry" == antigravity ]]; then
+            install_agy "$wanted" "$package" || {
                 aibox_message "Could not install or verify Antigravity CLI ($wanted)." \
                     "Échec de l’installation ou de la vérification d’Antigravity CLI ($wanted)." >&2
                 exit 1
             }
-        elif [[ "$name" == vibe ]]; then
+        elif [[ "$registry" == pypi ]]; then
             "$HOME/.local/bin/uv" --no-config --no-cache tool install --force \
-                --default-index https://pypi.org/simple --python /usr/bin/python3 "mistral-vibe==$wanted"
+                --default-index "$pypi/simple" --python /usr/bin/python3 "$package==$wanted"
         else
-            npm install --global --prefix "$HOME/.local" --cache "$cache" --registry https://registry.npmjs.org/ \
-                --no-audit --no-fund "${packages[$name]}@$wanted"
+            npm install --global --prefix "$HOME/.local" --cache "$cache" --registry "$npm_registry/" \
+                --no-audit --no-fund "$package@$wanted"
         fi
     fi
     actual=$(agent_version "$name") || { aibox_message "Could not determine the version of $name." "Version de $name indisponible." >&2; exit 1; }

@@ -37,6 +37,8 @@ jobs:
           cd "$RUNNER_TEMP/pkg"
           test -f usr/lib/ai-workspace/assets/workspace.svg
           test -x usr/lib/ai-workspace/scripts/image.sh
+          test -f usr/lib/ai-workspace/guest/packages.yml
+          PYTHONPATH=usr/lib/ai-workspace/src /usr/bin/python3 -B -c 'from ai_workspace import packages; packages.load()'
           diff -r --exclude=__pycache__ "$GITHUB_WORKSPACE/src/ai_workspace" usr/lib/ai-workspace/src/ai_workspace
           export HOME="$RUNNER_TEMP/home" XDG_CONFIG_HOME="$RUNNER_TEMP/config"
           ./usr/bin/aibox init

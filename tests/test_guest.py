@@ -9,11 +9,17 @@ import tarfile
 import tempfile
 import unittest
 
+from ai_workspace import packages
+
 
 GUEST = Path(__file__).resolve().parents[1] / "guest"
 
 
 class GuestScripts(unittest.TestCase):
+    def setUp(self):
+        self.catalog = Path(self.enterContext(tempfile.TemporaryDirectory())) / "packages.json"
+        self.catalog.write_text(json.dumps(packages.load()))
+
     def test_shell_syntax(self):
         for script in GUEST.glob("*.sh"):
             with self.subTest(script=script):
@@ -58,9 +64,48 @@ class GuestScripts(unittest.TestCase):
         script = (GUEST / "post-install.sh").read_text()
         self.assertIn("Persistent=true", script)
         self.assertIn("runuser -u dev -- /usr/bin/env -i", script)
+        self.assertIn('as_dev /usr/bin/python3 -I "$lib/sources.py" update-rust', script)
         self.assertIn("systemctl disable --now aibox-update.timer", script)
         for command in ("npm install", "tool install", "sudo -u", "systemctl reboot"):
             self.assertNotIn(command, script)
+
+    def test_ssh_hook_precedes_early_return_and_clears_node_cache(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            (home / ".local/bin").mkdir(parents=True)
+            (home / ".cargo/bin").mkdir(parents=True)
+            (home / ".bashrc").write_text("return\n")
+            for name, body in {
+                ".local/bin/fnm": """case "$1" in
+    env) echo 'export PATH="$HOME/selected:$PATH"' ;;
+    use) ln -sfn "$HOME/$2" "$HOME/selected" ;;
+    *) exit 1 ;;
+esac""",
+                ".cargo/bin/example": "echo cargo",
+                "system/node": "echo system",
+                "lts/node": "echo lts",
+            }.items():
+                binary = home / name
+                binary.parent.mkdir(exist_ok=True)
+                binary.write_text("#!/bin/bash\n" + body + "\n")
+                binary.chmod(0o755)
+            env = {"HOME": tmp, "PATH": f"{tmp}/system:/usr/bin:/bin"}
+            setup = (GUEST / "path.sh").read_text().split("|| exit 64\n", 1)[1]
+            setup = setup.replace("/usr/local/lib/aibox/bashrc.sh", '"$1"')
+            for _ in range(2):
+                subprocess.run(["bash", "-euc", setup, "setup", GUEST / "bashrc.sh"], env=env, check=True)
+            self.assertEqual((home / ".bashrc").read_text().count("source "), 1)
+            output = subprocess.check_output(["bash", "-euc", """
+                source "$HOME/.bashrc"
+                example
+                node
+                fnm use lts
+                node
+                fnm use system
+                node
+                if fnm invalid; then exit 1; fi
+            """, "ssh", GUEST / "bashrc.sh"], env=env, text=True)
+            self.assertEqual(output, "cargo\nsystem\nlts\nsystem\n")
 
     @unittest.skipIf(os.geteuid() == 0, "Agent hooks intentionally refuse root")
     def test_inventory_does_not_forward_cli_output(self):
@@ -90,6 +135,7 @@ class GuestScripts(unittest.TestCase):
 set -euo pipefail
 source "$3"
 parse_agents "$1"
+catalog="$4"
 curl() {
     while [[ "$1" != -o ]]; do shift; done
     case "$3" in
@@ -110,7 +156,7 @@ curl() {
             manifest = home / "manifest.json"
 
             def sync(mode, agents="gemini", *, succeeds=True):
-                result = subprocess.run(["bash", "-ec", shell, "test", agents, mode, GUEST / "agent-list.sh"],
+                result = subprocess.run(["bash", "-ec", shell, "test", agents, mode, GUEST / "agent-list.sh", self.catalog],
                                         env={"HOME": tmp, "PATH": "/usr/bin:/bin"},
                                         capture_output=True, text=True)
                 self.assertEqual(result.returncode == 0, succeeds, result.stderr)
@@ -145,6 +191,7 @@ curl() {
             self.assertFalse(shortcut.exists())
             self.assertTrue(binary.exists())
 
+    @unittest.skipUnless(shutil.which("jq"), "Install jq to read the catalog")
     @unittest.skipIf(os.geteuid() == 0, "Agent hooks intentionally refuse root")
     def test_offline_sync_preserves_disabled_tools(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -154,11 +201,11 @@ curl() {
             binary.chmod(0o755)
             source = (GUEST / "agents.sh").read_text()
             source = source[source.index('mode=$2'):]
-            shell = 'set -eu\nsource "$3"\nparse_agents "$1"\n' + source
+            shell = 'set -eu\nsource "$3"\nparse_agents "$1"\ncatalog="$4"\n' + source
             env = {"HOME": tmp, "PATH": "/usr/bin:/bin"}
             shortcut = Path(tmp) / ".local/share/applications/ai-codex.desktop"
             for csv in ("codex=0.180.0", "none"):
-                result = subprocess.run(["bash", "-ec", shell, "test", csv, "install", GUEST / "agent-list.sh"],
+                result = subprocess.run(["bash", "-ec", shell, "test", csv, "install", GUEST / "agent-list.sh", self.catalog],
                                         env=env, capture_output=True, text=True)
                 self.assertEqual(0, result.returncode, result.stderr)
                 self.assertEqual(shortcut.exists(), csv != "none")
@@ -183,10 +230,11 @@ chmod +x "$HOME/.local/bin/vibe"
 set -euo pipefail
 source "$3"
 parse_agents "$1"
+catalog="$4"
 curl() {
     case "${!#}" in
-        https://registry.npmjs.org/@openai/codex/latest) echo '{"version":"0.180.0"}' ;;
-        https://pypi.org/pypi/mistral-vibe/json) echo '{"info":{"version":"3.2.9"}}' ;;
+        https://registry.npmjs.org/@openai/codex/latest) echo '{"name":"@openai/codex","version":"0.180.0"}' ;;
+        https://pypi.org/pypi/mistral-vibe/json) echo '{"info":{"name":"mistral-vibe","version":"3.2.9"}}' ;;
         *) return 64 ;;
     esac
 }
@@ -198,7 +246,7 @@ npm() {
 """ + source[source.index('mode=$2'):]
             for action in ("install", "update"):
                 result = subprocess.run(["bash", "-ec", shell, "test", "codex,vibe", action,
-                                         GUEST / "agent-list.sh"], env={"HOME": tmp, "PATH": "/usr/bin:/bin"},
+                                         GUEST / "agent-list.sh", self.catalog], env={"HOME": tmp, "PATH": "/usr/bin:/bin"},
                                         capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual((Path(tmp) / "downloads").read_text().splitlines(),

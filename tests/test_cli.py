@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from ai_workspace import cli, config, graphics, install, machines, provision, remote
+from ai_workspace import cli, config, graphics, install, machines, packages, provision, remote
 from guest import shares
 from ai_workspace import workspace as ws
 
@@ -204,7 +204,9 @@ class CommandLine(unittest.TestCase):
     def test_guest_payload(self):
         with tarfile.open(fileobj=io.BytesIO(remote.bundle())) as archive:
             names = archive.getnames()
-            self.assertTrue({"network.sh", "grow.sh", "shares.py", "post-install.sh"}.issubset(names))
+            self.assertTrue({"network.sh", "grow.sh", "shares.py", "post-install.sh", "sources.py"}.issubset(names))
+            self.assertEqual(json.load(archive.extractfile("packages.json")), packages.load())
+            names.remove("packages.json")
             self.assertTrue(all("/" not in n and n.endswith((".sh", ".py")) for n in names))
             self.assertTrue(all(f.isfile() and f.mode == 0o644 for f in archive))
 

@@ -16,14 +16,15 @@ install -Dm755 ai "$app/ai"
 install -Dm755 scripts/image.sh "$app/scripts/image.sh"
 # Keep this list explicit so local scripts, keys and build products stay out.
 for module in __init__ activity cli config diagnostics graphics i18n install launcher login \
-              machines provision remote ui_common ui_diagnostics ui_preferences workspace; do
+              machines packages provision remote ui_common ui_diagnostics ui_preferences workspace; do
     install -Dm644 "src/ai_workspace/$module.py" "$app/src/ai_workspace/$module.py"
 done
-for file in templates/*.yaml guest/*.sh guest/*.py locale/fr/LC_MESSAGES/ai-workspace.mo; do
+for file in templates/*.yaml guest/packages.yml guest/*.sh guest/*.py locale/fr/LC_MESSAGES/ai-workspace.mo; do
     [[ -f "$file" && ! -L "$file" ]] || { echo "Unexpected file: $file" >&2; exit 1; }
     install -Dm644 "$file" "$app/$file"
 done
-install -d "$stage/usr/bin" "$stage/usr/share/applications"
+install -d "$stage/usr/bin" "$stage/usr/share/applications" "$stage/usr/share/doc/ai-workspace/guest"
+ln -sr "$app/guest/packages.yml" "$stage/usr/share/doc/ai-workspace/guest/packages.yml"
 ln -s ../lib/ai-workspace/ai "$stage/usr/bin/aibox"
 
 # Reuse the same application ID and desktop actions as the local installer.
