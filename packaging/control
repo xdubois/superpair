@@ -1,5 +1,5 @@
 Package: ai-workspace
-Version: 1.0.0~rc8
+Version: 1.0.0~rc9
 Homepage: https://github.com/xdubois/ai-workspace
 Architecture: amd64
 Section: devel
@@ -7,6 +7,7 @@ Priority: optional
 Maintainer: AI Workspace <root@localhost>
 Depends: python3 (>= 3.11), python3-yaml, python3-gi, python3-libvirt,
  gir1.2-gtk-4.0, gir1.2-adw-1 (>= 1.5), ptyxis, virt-manager,
+ gir1.2-spiceclientgtk-3.0,
  libvirt-clients, libvirt-daemon-system, qemu-system-x86,
  qemu-system-modules-opengl, qemu-system-modules-spice, qemu-utils,
  virtiofsd, cpu-checker, iproute2, cloud-init-base, genisoimage,

@@ -11,6 +11,8 @@ app="$stage/usr/lib/ai-workspace"
 install -Dm644 packaging/control "$stage/DEBIAN/control"
 install -Dm644 packaging/control "$app/packaging/control"
 install -Dm644 README.md "$stage/usr/share/doc/ai-workspace/README.md"
+install -Dm644 LICENSE "$stage/usr/share/doc/ai-workspace/copyright"
+ln -s copyright "$stage/usr/share/doc/ai-workspace/LICENSE"
 install -Dm644 assets/launcher.png "$stage/usr/share/doc/ai-workspace/assets/launcher.png"
 install -Dm755 ai "$app/ai"
 install -Dm755 scripts/image.sh "$app/scripts/image.sh"
@@ -47,5 +49,6 @@ ln -sr "$icon" "$app/assets/workspace.svg"
 
 # Bound all file mtimes to the commit timestamp, including generated files.
 export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null || echo 0)}"
-mkdir -p dist
-dpkg-deb --build --root-owner-group "$stage" dist
+output=${1:-dist}
+mkdir -p "$output"
+dpkg-deb --build --root-owner-group "$stage" "$output"
