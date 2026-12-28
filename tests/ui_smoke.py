@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from ai_workspace.i18n import LANGUAGE, _
 from ai_workspace import config, graphics, launcher, machines, workspace
 from ai_workspace.launcher import Adw, GLib, Gtk
-from ai_workspace.ui_preferences import Agents, Hardware, Locations, NewMachine, Shares, Snapshots, YamlEditor
+from ai_workspace.ui_preferences import Agents, Hardware, History, Locations, NewMachine, Shares, Snapshots, YamlEditor
 from gi.repository import Gio
 
 
@@ -94,7 +94,7 @@ def check():
             print(name, "scroll", adjustment.get_upper() - adjustment.get_page_size())
 
         if base := os.environ.get("AI_UI_AUDIT"):
-            for kind in (Hardware, Agents, Shares, Locations, YamlEditor, Snapshots, NewMachine):
+            for kind in (Hardware, Agents, History, Shares, Locations, YamlEditor, Snapshots, NewMachine):
                 preview = kind(window)
                 spin()
                 preview.present(None)
@@ -256,6 +256,52 @@ def check():
             assert config.load()["agents"]["codex"]
             assert not config.load()["agents"]["chatgpt"]
 
+            window.history.emit("activated")
+            spin()
+            history = window.get_visible_dialog()
+            assert isinstance(history, History)
+            assert history.get_title() == ("Historique des agents" if fr else "Agent history")
+            assert history.operation.get_subtitle() == history.operations[0]
+            assert set(history.agents) == set(config.CLI_AGENTS)
+            assert not history.paths.get_visible()
+            for key, switch in history.agents.items():
+                switch.set_active(key == "claude")
+            with patch.object(history, "execute") as transfer:
+                history.review(0, "/tmp/export.zip")
+                transfer.assert_called_once_with(["history", "export", "/tmp/export.zip", "--agent", "claude"])
+                transfer.reset_mock()
+                history.operation.set_selected(2)
+                assert history.operation.get_subtitle() == history.operations[2]
+                history.submit.emit("clicked")
+                dialog = window.get_visible_dialog()
+                assert dialog.get_default_response() == "no"
+                dialog.emit("response", "no")
+                transfer.assert_not_called()
+                dialog.force_close()
+                spin()
+                history.operation.set_selected(1)
+                history.old.set_text("/home/dev")
+                history.new.set_text("/mnt/dev")
+                history.review(1, "/tmp/export.zip")
+                dialog = window.get_visible_dialog()
+                dialog.emit("response", "yes")
+                transfer.assert_called_once_with(["history", "restore", "/tmp/export.zip",
+                                                  "--agent", "claude", "--map", "/home/dev", "/mnt/dev", "--yes"])
+                transfer.reset_mock()
+                dialog.force_close()
+                spin()
+                history.old.set_text("")
+                history.new.set_text("")
+                history.operation.set_selected(3)
+                history.review(3, "/tmp/export.zip")
+                dialog = window.get_visible_dialog()
+                dialog.emit("response", "yes")
+                transfer.assert_called_once_with(["history", "restore", "/tmp/export.zip",
+                                                  "--agent", "claude", "--to-pc", "--yes"])
+                dialog.force_close()
+                spin()
+            history.force_close()
+            spin()
             snap = open_sheet(Snapshots)
             assert not snap.create.get_sensitive()
             assert len(snap.actions) == 2 and all(not w.get_sensitive() for w in snap.actions)

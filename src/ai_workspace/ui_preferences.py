@@ -500,6 +500,140 @@ class Agents(Editor):
             self.owner.command(["agents", "sync"], _("Selection and schedule synced"))
 
 
+class History(Sheet):
+    """Transfer a selection of native stores without displaying conversation text."""
+    def __init__(self, owner):
+        super().__init__(owner, _("Agent history"))
+        self.machine = owner.machine
+        self.header.set_title_widget(Adw.WindowTitle(title=self.get_title(), subtitle=self.machine))
+        self.operations = (_("Export VM history"), _("Restore a ZIP to the VM"),
+                           _("Import from this PC"), _("Restore a ZIP to this PC"))
+        self.operation = Adw.ComboRow(title=_("Action"), use_subtitle=True)
+        self.operation.set_model(Gtk.StringList.new(self.operations))
+        self.group().add(self.operation)
+        self.agents = {}
+        group = self.group(_("Include conversations from"))
+        for key in config.CLI_AGENTS:
+            widget = Adw.SwitchRow(title=AGENT_LABELS[key], active=True, use_markup=False)
+            if key == "gemini":
+                widget.set_subtitle(_("Experimental · The picker may not list restored chats."))
+            group.add(widget)
+            self.agents[key] = widget
+        self.paths = self.group()
+        mapping = Adw.ExpanderRow(title=_("Change a project path"),
+                                  subtitle=_("Optional · Codex, Claude Code and OpenCode"))
+        self.old = Adw.EntryRow(title=_("Original path"))
+        self.new = Adw.EntryRow(title=_("New path"))
+        mapping.add_row(self.old)
+        mapping.add_row(self.new)
+        self.paths.add(mapping)
+        self.info = label("", "dim-label", "caption", wrap=True)
+        self.body.append(self.info)
+        self.submit = self.action("", self.choose, True)
+        self.operation.connect("notify::selected", self.refresh)
+        self.refresh()
+
+    def refresh(self, *_args):
+        op = self.operation.get_selected()
+        self.status = self.owner.status
+        self.paths.set_visible(op != 0)
+        self.submit.set_label((_("Save ZIP…"), _("Open ZIP…"), _("Import…"), _("Open ZIP…"))[op])
+        self.error.set_visible(False)
+        note = _("Close the agents first. ZIP files are not encrypted and may contain sensitive conversations.")
+        if op != 3 and self.status != "running":
+            note = _("Start the VM before transferring conversations.")
+        self.info.set_text(note)
+        self.submit.set_sensitive(op == 3 or self.status == "running")
+
+    def choose(self):
+        op = self.operation.get_selected()
+        if not any(w.get_active() for w in self.agents.values()):
+            return self.fail(_("Select at least one agent."))
+        if op == 2:
+            return self.review(op)
+        chooser = Gtk.FileDialog(title=self.operations[op])
+
+        def selected(dialog, result):
+            try:
+                file = dialog.open_finish(result) if op else dialog.save_finish(result)
+            except GLib.Error:
+                return
+            if not file or not file.get_path():
+                return self.fail(_("Choose a local file."))
+            self.review(op, file.get_path())
+
+        if op:
+            chooser.open(self.owner, None, selected)
+        else:
+            stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+            chooser.set_initial_name(f"{self.machine}-{stamp}.zip")
+            chooser.save(self.owner, None, selected)
+
+    def review(self, op, path=None):
+        args = ["history", ("export", "restore", "import", "restore")[op]]
+        if path:
+            args.append(path)
+        selected = [key for key, toggle in self.agents.items() if toggle.get_active()]
+        if not selected:
+            return self.fail(_("Select at least one agent."))
+        for key in selected:
+            args.extend(["--agent", key])
+        if op == 0:
+            return self.execute(args)
+        if op == 3:
+            args.append("--to-pc")
+        old, new = self.old.get_text().strip(), self.new.get_text().strip()
+        if old or new:
+            if not (old.startswith("/") and new.startswith("/")):
+                return self.fail(_("Choose two absolute project paths."))
+            args.extend(["--map", old, new])
+        target = _("This PC") if op == 3 else self.machine
+        text = _("Destination: {target}").format(target=target) + "\n"
+        if path:
+            text += path + "\n"
+        if old and new:
+            text += f"{old} → {new}\n"
+        text += ", ".join(AGENT_LABELS[key] for key in selected) + "\n\n"
+        if op == 2:
+            text += _("Send local conversations to the VM? They may contain secrets and tool output.")
+        else:
+            text += _("Use only archives you trust. Restored history may include tool output and Vibe plugins.")
+        text += "\n\n" + _("Existing sessions are kept. Project files and sign-ins are not transferred.")
+        confirm(self, self.operations[op], text, _("Import") if op == 2 else _("Restore"),
+                lambda: self.execute([*args, "--yes"]))
+
+    def execute(self, args):
+        argv = self.owner.cli(*args)
+        self.set_can_close(False)
+        self.owner.busy = True
+        self.owner.progress = _("Transferring conversations…")
+        self.owner.paint()
+        self.body.set_sensitive(False)
+        self.error.set_visible(False)
+        self.submit.set_sensitive(False)
+        self.submit.set_label(self.owner.progress)
+
+        def work():
+            result = subprocess.run(argv, capture_output=True, text=True, errors="replace")
+            if result.returncode:
+                raise RuntimeError(result.stderr.strip() or _("Command failed"))
+            return result.stdout.strip()
+
+        def complete(text, failed=False):
+            self.owner.busy = False
+            self.owner.paint()
+            self.set_can_close(True)
+            self.body.set_sensitive(True)
+            self.refresh()
+            if failed:
+                return self.fail(text)
+            dialog = Adw.AlertDialog(heading=_("Agent history"), body=text, body_use_markup=False)
+            dialog.add_response("close", _("Close"))
+            dialog.present(self)
+
+        background(work, complete, lambda reason: complete(reason, True))
+
+
 class Snapshots(Sheet):
     def __init__(self, owner):
         super().__init__(owner, _("Snapshots"))

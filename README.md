@@ -87,6 +87,38 @@ See the [package list and sources](guest/packages.yml). Run `aibox agents list` 
 
 **Tested with** Ubuntu 26.04.1, QEMU 10.2.1, libvirt 12.0.0 and GNOME 50.1.
 
+## Move your conversations
+
+Close the agents, keep the VM running and open **Agent history** in AI Workspace. Choose an action and the agents to include. Export creates one private ZIP on this PC. Restore a trusted ZIP into another VM or back onto this PC, even if the original VM is gone. **Import from this PC** copies local sessions directly into the selected VM.
+
+Each agent keeps its own session format. Existing session IDs are skipped, including when the copies have diverged. Transfers leave the originals in place. Install the corresponding agents and sign in separately. Keep your project files backed up separately too.
+
+**Keep the ZIP private.** It is unencrypted. Conversations may contain secrets, code and tool output. Vibe sessions also carry plugin data. Only import from machines and archives you trust. A VM receiving your history can read it.
+
+<details>
+<summary>Commands and supported formats</summary>
+
+```bash
+aibox --machine work history export ~/work-history.zip
+aibox --machine new-work history restore ~/work-history.zip --yes
+aibox --machine new-work history import --agent codex --agent claude --yes
+aibox history restore ~/work-history.zip --to-pc --yes
+```
+
+Omit `--agent` for all five CLI agents. Restore and import support `--map OLD NEW` for an absolute project directory or prefix. Home paths are adjusted automatically for Codex, Claude Code and OpenCode. Direct imports also recognize active VirtioFS shares. An explicit path mapping takes priority. Message text stays unchanged.
+
+| Agent | Native history in the default user profile |
+| --- | --- |
+| Codex | Active and archived rollout files, including compressed JSONL. If a session is missing from the picker, use `codex resume ID` with the original provider configured. |
+| Claude Code | Project transcripts, subagent conversations and saved text tool results in `~/.claude/projects`. |
+| Mistral Vibe | Session journals and saved plugin manifests and blobs in `~/.vibe/logs/session`. Plugin availability and project paths can affect resumption. |
+| OpenCode | Local v2 sessions via the installed `opencode session export` and `import` commands. The shared database stays in place. |
+| Antigravity (`gemini`) | Experimental per-conversation database snapshots, legacy `.pb` files and available transcripts. The shared picker index is left intact. Verify recovery before retiring a VM. |
+
+Only local CLI stores are covered. Cloud-only chats, app settings, authentication stores and custom storage locations are outside this transfer. A failed transfer may have added some sessions. Check the result and retry with the affected agent selected.
+
+</details>
+
 ## Update or uninstall
 
 To update the host app, repeat the installation with a newer [release](https://github.com/xdubois/ai-workspace/releases). The VM's automatic updates cover guest software only.

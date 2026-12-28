@@ -6,7 +6,7 @@ from .i18n import _
 from .install import APP_ID
 from .ui_common import Adw, GLib, Gtk, Pango, background, button, confirm, icon_button, label, row
 from .ui_diagnostics import Diagnostics
-from .ui_preferences import Agents, Hardware, NewMachine, Shares, Snapshots, confirm_creation, sharing_summary
+from .ui_preferences import Agents, Hardware, History, NewMachine, Shares, Snapshots, confirm_creation, sharing_summary
 from gi.repository import Gio
 
 
@@ -45,7 +45,7 @@ def pretty(value):
 
 class Window(Adw.ApplicationWindow):
     def __init__(self, app, machine=None):
-        super().__init__(application=app, title="AI Workspace", default_width=560, default_height=680)
+        super().__init__(application=app, title="AI Workspace", default_width=560, default_height=724)
         self.machine = machine or config.active_name()
         self.cfg = None
         self.live = {}
@@ -118,6 +118,7 @@ class Window(Adw.ApplicationWindow):
         manage = Adw.PreferencesGroup()
         self.agents = row(manage, _("Agents, apps and updates"), "applications-engineering-symbolic",
                           lambda: self.sheet(Agents))
+        self.history = row(manage, _("Agent history"), "document-open-recent-symbolic", lambda: self.sheet(History))
         self.shares = row(manage, _("Shared folders"), "folder-symbolic", lambda: self.sheet(Shares))
         self.snapshots = row(manage, _("Snapshots"), "camera-photo-symbolic", lambda: self.sheet(Snapshots))
         self.diagnostics = row(manage, _("Diagnostics and logs"), "system-search-symbolic",
@@ -392,6 +393,8 @@ class Window(Adw.ApplicationWindow):
         dialog = self.get_visible_dialog()
         if isinstance(dialog, Snapshots):
             dialog.refresh_actions()
+        if isinstance(dialog, History) and not self.busy and dialog.status != self.status:
+            dialog.refresh()
         running = self.status == "running"
         missing = self.status == "missing"
         ready = not self.busy and self.status in ("shut off", "running", "paused")
@@ -409,6 +412,7 @@ class Window(Adw.ApplicationWindow):
         if incompatible:
             self.terminal.set_sensitive(False)
             self.admin.set_sensitive(False)
+        self.history.set_sensitive(not self.busy)
         for widget in (self.agents, self.shares):
             widget.set_sensitive(bool(self.cfg) and not self.busy)
         self.power.set_sensitive(running and ready)
