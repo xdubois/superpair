@@ -18,14 +18,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             python3-yaml python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 libgtk-4-bin \
-            desktop-file-utils libvirt-clients python3-libvirt openssh-client cloud-init-base jq python3-babel
+            desktop-file-utils libvirt-clients python3-libvirt openssh-client cloud-init-base jq python3-babel gnupg gpgv
       - name: Test without KVM or a live VM
         run: |
-          for file in scripts/*.sh guest/*.sh tests/*.sh update.sh; do bash -n "$file"; done
+          for file in install.sh scripts/*.sh guest/*.sh tests/*.sh update.sh; do bash -n "$file"; done
           ./scripts/translations.py --check
           LANGUAGE=en PYTHONPATH=src /usr/bin/python3 -B -m unittest discover -s tests -v
           LANGUAGE=fr PYTHONPATH=src /usr/bin/python3 -B -m unittest discover -s tests -v
           ./tests/ui.sh
+          ./tests/installer.sh
       - name: Build and inspect the package without installing it
         run: |
           ./scripts/build-deb.sh
@@ -33,9 +34,11 @@ jobs:
           test "$#" -eq 1
           deb=$1
           dpkg-deb --info "$deb"
+          dpkg-deb -f "$deb" Depends | grep -Fq gir1.2-spiceclientgtk-3.0
           dpkg-deb --extract "$deb" "$RUNNER_TEMP/pkg"
           cd "$RUNNER_TEMP/pkg"
           test -f usr/lib/ai-workspace/assets/workspace.svg
+          cmp "$GITHUB_WORKSPACE/LICENSE" usr/share/doc/ai-workspace/copyright
           test -x usr/lib/ai-workspace/scripts/image.sh
           test -f usr/lib/ai-workspace/guest/packages.yml
           PYTHONPATH=usr/lib/ai-workspace/src /usr/bin/python3 -B -c 'from ai_workspace import packages; packages.load()'
@@ -58,3 +61,40 @@ jobs:
           test "$(./usr/bin/aibox config path)" = "$XDG_CONFIG_HOME/ai-workspace/workspaces/labo.yaml"
           cd "$GITHUB_WORKSPACE"
           apt-get -s --no-remove install "$deb"
+          apt-get -s --no-remove --no-install-recommends install "$deb"
+
+  draft-release:
+    needs: offline-tests-and-package
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.RELEASE_SIGNING_ENABLED == 'true'
+    runs-on: ubuntu-26.04
+    environment: release
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends desktop-file-utils python3-yaml gnupg gpgv
+      - name: Sign and verify release files
+        env:
+          SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+          SIGNING_PASSPHRASE: ${{ secrets.RELEASE_SIGNING_PASSPHRASE }}
+        run: |
+          export GNUPGHOME
+          GNUPGHOME=$(mktemp -d)
+          trap 'gpgconf --kill gpg-agent || true; rm -rf -- "$GNUPGHOME"' EXIT
+          printf '%s\n' "$SIGNING_KEY" | gpg --batch --import
+          unset SIGNING_KEY
+          ./scripts/prepare-release.sh "$GITHUB_REF_NAME"
+      - name: Create a draft for manual review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          if [[ $GITHUB_REF_NAME == *-rc* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" "dist/$GITHUB_REF_NAME/"* \
+            --draft --verify-tag --generate-notes "${flags[@]}"

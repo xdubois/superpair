@@ -92,11 +92,12 @@ Use Ubuntu's system Python for GI and libvirt. See [CI](.github/workflows/ci.yml
 for dependencies and package inspection. These checks need no live VM.
 
 ```bash
-for file in scripts/*.sh guest/*.sh tests/*.sh update.sh; do bash -n "$file" || exit 1; done
+for file in install.sh scripts/*.sh guest/*.sh tests/*.sh update.sh; do bash -n "$file" || exit 1; done
 ./scripts/translations.py --check
 LANGUAGE=en PYTHONPATH=src /usr/bin/python3 -B -m unittest discover -s tests
 LANGUAGE=fr PYTHONPATH=src /usr/bin/python3 -B -m unittest discover -s tests
 ./tests/ui.sh
+./tests/installer.sh
 ./scripts/build-deb.sh
 git diff --check
 ```
@@ -142,5 +143,31 @@ libvirt metadata were tested separately. No Google account was used.
    SPICE connectivity was confirmed. Password entry was tested with mocks only.
 2. Test Intel-only and NVIDIA-only hosts. Radeon passed hardware rendering after
    an NVIDIA EGL initialization failure on a mixed-GPU workstation.
-3. Before opening the repository to the public, confirm the license with the
+3. Before opening the repository to the public, confirm readiness with the
    maintainer and verify remote CI on the release revision.
+
+## RC9 distribution
+
+The host installer uses APT. Run `./install.sh --from-source` only to install
+on a test host. Use `bash install.sh --verify` beside downloaded assets to
+verify a package without installing it. Leave existing shortcuts in place
+unless the user opts into `--migrate`. Keep the public curl command first in the README.
+Until a public stable release exists, label it as upcoming and link directly
+to the private preview package for signed-in testers. The latest endpoint
+excludes prereleases.
+
+RC9 uses a single-use test key. Before the next release, replace `release_key`
+in the installer with the base64 export of the project's trusted public key
+and update the fingerprint and download instructions in the README. Keep the
+private key out of the checkout. To enable tag automation, configure the
+protected GitHub environment `release` with `RELEASE_SIGNING_KEY` (armored
+private key) and `RELEASE_SIGNING_PASSPHRASE` if needed. Set the repository
+variable `RELEASE_SIGNING_ENABLED` to `true`. Restrict release tags and require
+approval for the signing environment.
+
+For package version `1.0.0~rc9`, the matching tag is `v1.0.0-rc9`. For `1.0.0`
+use `v1.0.0`. Tag the reviewed commit. The tag job waits for tests, then builds,
+signs and verifies five files in a fresh `dist/<tag>/` and creates a draft.
+For a manual build, set GNUPGHOME to a dedicated directory containing the
+signing key and run `./scripts/prepare-release.sh TAG`. Test the downloaded
+package on a clean host and review the release notes before publication.

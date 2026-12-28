@@ -4,22 +4,51 @@ Run coding agents, VS Code and a browser together in a local Ubuntu virtual mach
 
 ## Install on Ubuntu 26.04
 
-You'll need an **amd64** computer with KVM, hardware 3D acceleration and an internet connection. The default VM uses 8 virtual CPUs, 20 GiB of RAM and up to 40 GiB of disk space. You can adjust these before setup.
+**Quick install** · Available with the first public stable release.
 
-Run these commands from the project folder. Open the app as your regular user.
+```bash
+curl -fsSL https://github.com/xdubois/ai-workspace/releases/latest/download/install.sh | bash
+```
+
+**Testing the private preview?** [Download RC9 for Ubuntu (.deb)](https://github.com/xdubois/ai-workspace/releases/download/v1.0.0-rc9/ai-workspace-amd64.deb) while signed in to GitHub. Run this command from the download folder.
+
+```bash
+sudo apt install ./ai-workspace-amd64.deb
+```
+
+Open **AI Workspace** from the app menu or run `aibox`. APT installs QEMU, libvirt and virt-manager. You create the VM on first launch.
+
+You'll need an **amd64** desktop with hardware virtualization enabled, a GPU with hardware 3D acceleration and an internet connection. The default VM uses 8 virtual CPUs, 20 GiB of RAM and up to 40 GiB of disk. You can adjust these before setup.
+
+<details>
+<summary>Releases and package verification</summary>
+
+From [Releases](https://github.com/xdubois/ai-workspace/releases), download `install.sh`, `ai-workspace-amd64.deb`, `SHA256SUMS` and `SHA256SUMS.asc` into one folder. Run `bash install.sh --verify` to check the signed package checksum or `bash install.sh --local` to verify, install and run diagnostics. Run the script as your regular user. Only APT needs sudo.
+
+RC9 uses a one-time preview signing key. Obtain the installer from the trusted repository. The public key fingerprint is `85EE 5B29 A126 D1A7 7C0C A3A3 243E 5BAA AEBB 4C55`.
+
+</details>
+
+<details>
+<summary>Build from source</summary>
+
+From a checkout of this repository, run `./install.sh --from-source` to build and install a local package. To build it yourself first, run the following commands from the project folder.
 
 ```bash
 sudo apt install python3-yaml desktop-file-utils
 ./scripts/build-deb.sh
-sudo apt install ./dist/ai-workspace_1.0.0~rc8_amd64.deb
+version=$(awk '/^Version: / {print $2}' packaging/control)
+sudo apt install "./dist/ai-workspace_${version}_amd64.deb"
 aibox
 ```
+
+</details>
 
 ## Create your first workspace
 
 <img src="assets/launcher.png" alt="AI Workspace with a running Ubuntu VM" width="280" align="right">
 
-1. Select **Create VM**, choose your agents and confirm **Create and install**. The first setup downloads several gigabytes.
+1. Select **Create VM**, name the machine and choose your agents. Review **Resources** and **Sharing with the host**, then select **Create VM** and confirm **Create and install**. Setup downloads several gigabytes.
 2. Select **Open desktop** and sign in as **AI Workspace** (`dev`). Find the initial password under **Desktop password**.
 3. Clone a repository into `~/projects` inside the VM. Open it in VS Code or a terminal and sign in to your chosen agents.
 
@@ -44,6 +73,20 @@ See the [package list and sources](guest/packages.yml). Run `aibox agents list` 
 
 **Tested with** Ubuntu 26.04.1, QEMU 10.2.1, libvirt 12.0.0 and GNOME 50.1.
 
+## Update or uninstall
+
+To update the host app, repeat the installation with a newer [release](https://github.com/xdubois/ai-workspace/releases). The VM's automatic updates cover guest software only.
+
+If you previously ran `./ai install`, your local shortcuts may still point to a checkout. Close the app, download the four verification files listed above and run `bash install.sh --local --migrate` from their folder to back up matching shortcuts. Reopen your terminal and check `command -v aibox` and `aibox --version`.
+
+To remove the host app, run `sudo apt remove ai-workspace`. Your VMs, settings, SSH aliases and credentials remain on the computer.
+
 ## Troubleshooting
 
 Open **Diagnostics and logs** in the app or run `aibox doctor` on your computer. It works even when the VM is off. For recent startup errors, run `aibox logs`.
+
+If libvirt denies access, check `virsh -c qemu:///system list --all` as your regular user. After a change to your group memberships, sign out and back in.
+
+## License
+
+AI Workspace is licensed under [Apache 2.0](LICENSE). Software installed inside the VM has its own licenses.
