@@ -19,7 +19,7 @@ done
 source "$lib/agent-list.sh"
 exec 9>/run/aibox-update.lock
 flock -w 240 9
-csv=${1-codex,claude,vibe,opencode}
+csv=${1-$default_agents}
 frequency=${2-weekly}
 mode=${3-install}
 if [[ "$mode" == scheduled ]]; then

@@ -7,6 +7,7 @@ import subprocess
 import tarfile
 
 from i18n import _, LANGUAGE
+import activity
 import config
 import machines
 import workspace as ws
@@ -74,8 +75,10 @@ def agents(cfg, mode, agent=None):
 
 
 def inventory(cfg):
-    raw = subprocess.check_output(command(cfg["name"], "bash", LIB + "/agent-list.sh"),
-                                  timeout=110, text=True)
+    # Inventory must work before the next sync deploys scripts to the guest.
+    script = (ws.ROOT / "guest/agent-list.sh").read_text()
+    raw = subprocess.check_output(command(cfg["name"], "bash", "/dev/stdin"), input=script,
+                                  timeout=25 * len(config.AGENTS) + 10, text=True)
     info = json.loads(raw)
     if not isinstance(info, dict) or set(info) != set(config.AGENTS):
         raise RuntimeError(_("Unexpected agent inventory response."))
@@ -105,6 +108,7 @@ def start(name, *, connect=False, pending=True):
     state = ws.state_dir(name)
     actions = [task for task in ("grow", "shares") if pending and (state / task).is_file()]
     if connect or actions:
+        activity.stage(_("Waiting for SSH"))
         ws.wait_ssh(name)
     if actions:
         deploy(name)
@@ -118,13 +122,16 @@ def start(name, *, connect=False, pending=True):
 
 def check(cfg):
     name = cfg["name"]
-    for script, args in [("check-3d", []), ("check", [selected(cfg)])]:
+    access = "sudo" if cfg["security"]["dev_sudo"] else "standard"
+    for script, args in [("check-3d", []), ("check", [selected(cfg), access])]:
+        activity.stage(_("3D acceleration") if script == "check-3d" else _("Guest checks"))
         data = (ws.ROOT / "guest" / (script + ".sh")).read_bytes()
         run(name, "bash", "-se", "--", *args, data=data)
 
 
 def setup(cfg):
     name = cfg["name"]
+    activity.stage("cloud-init")
     run(name, "cloud-init", "status", "--wait", admin=True)
     deploy(name)
     steps = {
@@ -136,8 +143,10 @@ def setup(cfg):
         "path": _("Shell configuration"),
     }
     for step, title in steps.items():
+        activity.stage(title)
         print(f"→ {title}", flush=True)
         run(name, "bash", f"{LIB}/{step}.sh", admin=step not in ("tools", "path"))
     sync_shares(name)
+    activity.stage(_("Installing agents"))
     run(name, "bash", LIB + "/post-install.sh", selected(cfg), frequency(cfg), "install", admin=True)
     check(cfg)

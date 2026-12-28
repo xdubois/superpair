@@ -8,6 +8,7 @@ import workspace
 from i18n import _
 from install import APP_ID
 from ui_common import Adw, GLib, Gtk, Pango, background, button, confirm, icon_button, label, row
+from ui_diagnostics import Diagnostics
 from ui_preferences import Agents, Hardware, NewMachine, Shares, Snapshots, confirm_creation, sharing_summary
 from gi.repository import Gio
 
@@ -47,7 +48,7 @@ def pretty(value):
 
 class Window(Adw.ApplicationWindow):
     def __init__(self, app, machine=None):
-        super().__init__(application=app, title="AI Workspace", default_width=520, default_height=656)
+        super().__init__(application=app, title="AI Workspace", default_width=560, default_height=680)
         self.machine = machine or config.active_name()
         self.cfg = None
         self.live = {}
@@ -75,11 +76,11 @@ class Window(Adw.ApplicationWindow):
         self.spinner = Gtk.Spinner()
         header.pack_end(self.spinner)
 
-        scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
-        toolbar.set_content(scroll)
-        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16, margin_start=22,
-                       margin_end=22, margin_top=12, margin_bottom=14)
-        scroll.set_child(Adw.Clamp(child=body, maximum_size=640, tightening_threshold=520))
+        self.scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        toolbar.set_content(self.scroll)
+        body = self.body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin_start=22,
+                                   margin_end=22, margin_top=10, margin_bottom=12)
+        self.scroll.set_child(Adw.Clamp(child=body, maximum_size=640, tightening_threshold=520))
 
         hero = Gtk.Box(spacing=12)
         body.append(hero)
@@ -122,6 +123,8 @@ class Window(Adw.ApplicationWindow):
                           lambda: self.sheet(Agents))
         self.shares = row(manage, _("Shared folders"), "folder-symbolic", lambda: self.sheet(Shares))
         self.snapshots = row(manage, _("Snapshots"), "camera-photo-symbolic", lambda: self.sheet(Snapshots))
+        self.diagnostics = row(manage, _("Diagnostics and logs"), "system-search-symbolic",
+                               lambda: self.sheet(Diagnostics))
         body.append(manage)
         access = Adw.PreferencesGroup()
         self.password = row(access, _("Desktop password"), "view-reveal-symbolic", self.reveal, _("dev account"))
@@ -195,8 +198,7 @@ class Window(Adw.ApplicationWindow):
         dialog = Adw.AboutDialog(
             application_name="AI Workspace", application_icon=APP_ID if icons.has_icon(APP_ID) else "workspace",
             developer_name="xdubois", version=workspace.VERSION,
-            comments=_("A local Ubuntu desktop for coding with AI agents. Choose the tools, files and "
-                       "resources available to each virtual machine."),
+            comments=_("An Ubuntu desktop for coding with AI agents."),
             issue_url=workspace.HOMEPAGE + "/issues")
         dialog.add_link(_("Project on GitHub"), workspace.HOMEPAGE)
         dialog.add_link(_("Documentation"), workspace.HOMEPAGE + "#readme")
@@ -224,8 +226,8 @@ class Window(Adw.ApplicationWindow):
                 self.message(_("Password copied. The host clipboard will clear in 30 seconds."))
             elif choice == "type":
                 confirm(self, _("Type the password in {machine}?").format(machine=machine),
-                        _("Select dev on the Ubuntu sign-in screen and click the empty password field. "
-                          "The VM will receive keystrokes in the focused field. Press Enter yourself."),
+                        _("Select dev in Ubuntu and click the empty password field. "
+                          "The password goes to the focused field."),
                         _("Type password"),
                         lambda: background(lambda: login.type_password(machine, secret),
                                            lambda _result: self.message(_("Password typed. Press Enter in the VM.")),
@@ -243,7 +245,11 @@ class Window(Adw.ApplicationWindow):
     def error(self, reason):
         dialog = Adw.AlertDialog(heading=_("Operation failed"), body_use_markup=False,
                                  body=reason.strip()[-1100:] or _("Check the VM status."))
+        dialog.add_response("diagnose", _("Diagnostics and logs"))
         dialog.add_response("close", _("Close"))
+        dialog.set_close_response("close")
+        dialog.set_default_response("close")
+        dialog.connect("response", lambda _dialog, choice: self.sheet(Diagnostics) if choice == "diagnose" else None)
         dialog.present(self)
 
     def cli(self, *args):
@@ -286,6 +292,10 @@ class Window(Adw.ApplicationWindow):
     def apply(self):
         if self.status != "shut off":
             return self.message(_("Shut down the VM before applying these settings."))
+        try:
+            machines.require_dev_sudo(self.cfg, self.live.get("dev_sudo", False))
+        except ValueError as error:
+            return self.error(str(error))
         if any(key.startswith("network.") for key in self.changes):
             return self.error(_("The saved network differs from the VM network. "
                                 "Restore the original network settings."))
@@ -395,7 +405,7 @@ class Window(Adw.ApplicationWindow):
         incompatible = running and self.live.get("accel3d") is False
         self.desktop.set_sensitive((ready and not incompatible) or (missing and not self.busy))
         self.desktop.set_label({"running": _("Open desktop"), "missing": _("Create VM…"),
-                                "paused": _("Resume session")}.get(self.status, _("Start VM and open desktop")))
+                                "paused": _("Resume session")}.get(self.status, _("Start VM")))
         for widget in (self.admin, self.password, self.terminal, self.snapshots):
             widget.set_sensitive(ready)
             widget.set_visible(not missing)
@@ -430,24 +440,21 @@ class Window(Adw.ApplicationWindow):
         self.notice.set_button_label(action)
         self.notice.set_title(notice)
         self.notice.set_revealed(bool(notice))
+        self.body.set_spacing(8 if notice else 14)
         if not self.cfg:
             self.subtitle.set_text("")
-            self.admin.set_subtitle("")
+            self.admin.set_tooltip_text(None)
+            self.password.set_subtitle("")
             for metric in (self.cpu, self.memory, self.disk):
                 metric.update("—")
             return
 
         ip = self.live.get("ip") or self.cfg["network"]["ip"]
-        graphics = "  ·  3D" if self.live.get("accel3d") else ""
-        gpu = self.live.get("gpu") or {}
-        device = gpu.get("label", "")
-        if (device and self.cfg["graphics"]["gpu"] == "auto" and self.live.get("failed_gpus")
-                and device not in self.live["failed_gpus"]):
-            device = _("{gpu} · fallback").format(gpu=device)
-        self.subtitle.set_text(f"Ubuntu 26.04  ·  GNOME{graphics}\n{ip}" + ("\n" + device if device else ""))
-        self.subtitle.set_tooltip_text(gpu.get("node"))
+        self.subtitle.set_text(f"Ubuntu 26.04  ·  GNOME  ·  {ip}")
+        self.password.set_subtitle(_("dev account · Administrator") if self.live.get("dev_sudo", False)
+                                   else _("dev account"))
         aliases = {u: a for a, u in workspace.aliases(self.machine).items()}
-        self.admin.set_subtitle("ssh " + aliases["ops"])
+        self.admin.set_tooltip_text("ssh " + aliases["ops"])
         self.terminal.set_tooltip_text("ssh " + aliases["dev"])
         desired = self.cfg["resources"]
         cpu = self.live.get("cpu_percent")

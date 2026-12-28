@@ -11,31 +11,61 @@ export NPM_CONFIG_USERCONFIG=/dev/null
 cd "$HOME"
 apps="$HOME/.local/share/applications"
 mkdir -p "$apps" "$HOME/.local/bin"
-cache=$(mktemp -d)
+# Stage on the destination filesystem so the final binary replacement is atomic.
+cache=$(mktemp -d "$HOME/.local/.agents.XXXXXXXX")
 trap 'rm -rf -- "$cache"' EXIT
 declare -A packages=([codex]=@openai/codex [claude]=@anthropic-ai/claude-code [opencode]=@opencode/cli)
 
-# Check the public registry first. Reinstalling all four native binaries at
-# every timer tick would consume hundreds of MiB even when nothing changed.
+# Use the Linux x64 release manifest from https://antigravity.google/cli/install.sh.
+# Only download the payload if the selected version changes.
+agy_manifest() {
+    if [[ ! -f "$cache/agy.json" ]]; then
+        curl -qfsS --proto '=https' --retry 2 --max-time 30 -o "$cache/agy.json" \
+            https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json || return 1
+    fi
+    jq -er '.version' "$cache/agy.json"
+}
+
+install_agy() {
+    local version="$1" url checksum
+    [[ "$(agy_manifest)" == "$version" ]] || return 1
+    url=$(jq -er '.url' "$cache/agy.json") || return 1
+    checksum=$(jq -er '.sha512' "$cache/agy.json") || return 1
+    [[ "$url" == https://storage.googleapis.com/antigravity-public/antigravity-cli/"$version"-*/linux-x64/cli_linux_x64.tar.gz &&
+       "$url" != *..* && "$checksum" =~ ^[0-9a-f]{128}$ ]] || return 1
+    curl -qgfsS --proto '=https' --retry 2 --max-time 600 -o "$cache/agy.tar.gz" "$url" || return 1
+    printf '%s  %s\n' "$checksum" "$cache/agy.tar.gz" | sha512sum -c --quiet || return 1
+    tar -xOzf "$cache/agy.tar.gz" antigravity > "$cache/agy" || return 1
+    chmod 0755 "$cache/agy" || return 1
+    [[ "$(agent_version gemini "$cache")" == "$version" ]] || return 1
+    mv -fT "$cache/agy" "$HOME/.local/bin/agy"
+}
+
+# Check the public registry first to avoid large redundant downloads.
 latest_version() {
     local url version
-    if [[ "$1" == vibe ]]; then
-        url=https://pypi.org/pypi/mistral-vibe/json
+    if [[ "$1" == gemini ]]; then
+        version=$(agy_manifest) || return 1
     else
-        url="https://registry.npmjs.org/${packages[$1]}/latest"
+        if [[ "$1" == vibe ]]; then
+            url=https://pypi.org/pypi/mistral-vibe/json
+        else
+            url="https://registry.npmjs.org/${packages[$1]}/latest"
+        fi
+        version=$(curl -qfsSL --proto '=https' --retry 2 --max-time 30 "$url" |
+            jq -er '.version // .info.version') || return 1
     fi
-    version=$(curl -qfsSL --proto '=https' --retry 2 --max-time 30 "$url" |
-        jq -er '.version // .info.version') || return 1
     [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 1
     printf '%s\n' "$version"
 }
 
-for name in codex claude vibe opencode; do
+for name in "${agent_names[@]}"; do
+    command_path="$HOME/.local/bin/$(agent_command "$name")"
     shortcut="$apps/ai-$name.desktop"
     if [[ ! -v "AGENTS[$name]" ]]; then
         # Deselecting an agent does not remove user tools, sessions or credentials.
         if [[ "$mode" == install && -f "$shortcut" ]] &&
-            grep -Fxq "Exec=$HOME/.local/bin/$name" "$shortcut"; then
+            grep -Fxq "Exec=$command_path" "$shortcut"; then
             rm -f -- "$shortcut"
         fi
         continue
@@ -47,7 +77,13 @@ for name in codex claude vibe opencode; do
     fi
     if [[ "$wanted" != latest && "$current" != "$wanted" ]]; then
         aibox_message "Installing $name ($wanted)" "Installation de $name ($wanted)"
-        if [[ "$name" == vibe ]]; then
+        if [[ "$name" == gemini ]]; then
+            install_agy "$wanted" || {
+                aibox_message "Could not install or verify Antigravity CLI ($wanted)." \
+                    "Échec de l’installation ou de la vérification d’Antigravity CLI ($wanted)." >&2
+                exit 1
+            }
+        elif [[ "$name" == vibe ]]; then
             "$HOME/.local/bin/uv" --no-config --no-cache tool install --force \
                 --default-index https://pypi.org/simple --python /usr/bin/python3 "mistral-vibe==$wanted"
         else
@@ -62,11 +98,13 @@ for name in codex claude vibe opencode; do
     }
     echo "$name $actual"
     if [[ "$mode" == install ]]; then
+        label=$name
+        if [[ "$name" == gemini ]]; then label="Google Antigravity CLI"; fi
         cat > "$shortcut" <<DESKTOP
 [Desktop Entry]
 Type=Application
-Name=$name
-Exec=$HOME/.local/bin/$name
+Name=$label
+Exec=$command_path
 Icon=utilities-terminal
 Path=$HOME/projects
 Terminal=true

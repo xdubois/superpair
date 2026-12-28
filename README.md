@@ -1,6 +1,6 @@
 # AI Workspace
 
-**A local Ubuntu desktop for working with multiple coding assistants.** Start one virtual machine and use Claude Code, Codex, Mistral Vibe, OpenCode, and your browser side by side. They see the same repositories, paths, and network. Shut the VM down when you’re done. Your files, tools, and browser profile stay on its disk.
+**A local Ubuntu desktop for working with multiple coding assistants.** Start one virtual machine and use Claude Code, Codex, Mistral Vibe, OpenCode, Google Antigravity CLI, and your browser side by side. They see the same repositories, paths, and network. Shut the VM down when you’re done. Your files, tools, and browser profile stay on its disk.
 
 The **AI Workspace** GTK app and the **`aibox`** CLI manage the same KVM virtual machines through libvirt. Choose which agents to install, allocate resources, share selected folders, and take snapshots. The control panel runs locally. Your personal browser profile, SSH keys, and home directory stay on the host by default.
 
@@ -44,7 +44,7 @@ Enable hardware virtualization in your UEFI settings. Your account needs access 
 **Install the local Debian package** if you’ve already [built it from source](#testing-and-packaging). Adjust the path as needed.
 
 ```bash
-sudo apt install ./dist/ai-workspace_1.0.0~rc6_amd64.deb
+sudo apt install ./dist/ai-workspace_1.0.0~rc7_amd64.deb
 kvm-ok
 virsh -c qemu:///system list --all
 ls /dev/dri/renderD*
@@ -70,12 +70,13 @@ Run AI Workspace **as your regular user**. If libvirt denies access, check your 
 Select **Create VM** on first launch, or **+** to add a machine. [Ubuntu Dev](templates/ubuntu-dev.yaml) is the single built-in template. It includes Ubuntu 26.04 LTS, GNOME, 3D acceleration, a private network, and the development tools listed [below](#what-gets-installed).
 
 1. Give the machine a name using lowercase letters, digits, and hyphens.
-2. Choose any combination of Codex, Claude Code, Mistral Vibe, and OpenCode. All four are selected by default. **Deselect all** leaves you with the desktop and development tools. You can add agents later under **Agents and updates**.
+2. Choose any combination of Codex, Claude Code, Mistral Vibe, OpenCode, and Antigravity (Gemini). All five are selected by default. **Deselect all** leaves you with the desktop and development tools. You can add agents later under **Agents and updates**.
 3. Choose automatic updates (weekly by default) and expand **Resources** to adjust the 8 vCPUs, 20 GiB of RAM, 40 GiB disk, or automatic GPU selection.
 4. Expand **Sharing with the host** to review clipboard and file transfer access. Both are enabled by default. You can turn either off.
-5. Select **Create VM** to review the installation, then **Create and install**. Keep the window open while the installer downloads several GiB. To configure shared folders or edit the YAML first, select **Save settings** and come back to **Create VM** later.
+5. Leave **Administrator access** off for everyday work. Enable it for a disposable experiment if every agent should have [full guest privileges](#two-accounts-inside-each-vm).
+6. Select **Create VM** to review the installation, then **Create and install**. Keep the window open while the installer downloads several GiB. To configure shared folders or edit the YAML first, select **Save settings** and come back to **Create VM** later.
 
-![New machine dialog with Codex and Mistral Vibe selected](assets/new-machine.png)
+![New machine dialog with Codex, Mistral Vibe and Antigravity selected](assets/new-machine.png)
 
 Each machine gets its own YAML configuration, keys, password, disk, /24 network, filter, and MAC address. The disk grows as you use it, up to its configured capacity. Docker images, caches, and snapshots can consume space quickly.
 
@@ -94,7 +95,7 @@ aibox desktop
 aibox machines use ai-workspace
 ```
 
-`init` only saves the YAML. Omit `--agents` to use the template defaults, pass a comma-separated list of `codex`, `claude`, `vibe`, and `opencode`, or use `--agents none`. The update choices are `off`, `daily`, and `weekly`. Use `bootstrap --new-only` to stop if a VM of the same name already exists.
+`init` only saves the YAML. Omit `--agents` to use the template defaults, pass a comma-separated list of `codex`, `claude`, `vibe`, `opencode`, and `gemini`, or use `--agents none`. The update choices are `off`, `daily`, and `weekly`. Use `bootstrap --new-only` to stop if a VM of the same name already exists.
 
 ## Everyday commands
 
@@ -103,14 +104,18 @@ aibox machines use ai-workspace
 | Open the control panel, SPICE console, or libvirt settings | `aibox`, `aibox desktop`, `aibox settings` |
 | Start the VM, check its status, or request a clean shutdown | `aibox start`, `aibox status`, `aibox stop` |
 | Show the initial desktop password in a local terminal | `aibox password` |
-| Open a development shell without sudo | `aibox ssh` or `ssh ai` if already running |
+| Open a development shell as dev | `aibox ssh` or `ssh ai` if already running |
 | Open an administrative shell with sudo inside the guest | `aibox admin` or `ssh ai-admin` if already running |
 | Connect to another running machine, such as `labo` | `ssh ai-labo`, `ssh ai-labo-admin` |
 | Test 3D rendering, the desktop, and installed tools | `aibox check` |
 
 ### Two accounts inside each VM
 
-Use **dev** for the desktop, editor, terminal, Docker, and AI agents. This account has no sudo access. An agent running as `dev` can access that user’s files, browser session, and shared data. Use **Administration** (`ops`) only for system maintenance. It has passwordless sudo inside the guest and a separate SSH key on the host. Setup uses `ops` for Ubuntu packages and system services, while agents are installed and run as `dev`. Keep the administrator key out of the guest.
+Use **dev** for the desktop, editor, terminal, Docker, and AI agents. By default, this account has no sudo access. An agent running as `dev` can access that user’s files, browser session, and shared data. Use **Administration** (`ops`) only for system maintenance. It has passwordless sudo inside the guest and a separate SSH key on the host. Setup uses `ops` for Ubuntu packages and system services, while agents are installed and run as `dev`. Keep the administrator key out of the guest.
+
+For a privileged experiment, turn on **Administrator access** when creating a VM, use `aibox --machine lab init --dev-sudo`, or set `security.dev_sudo: true` in the saved YAML before first creation. This gives `dev` and its agents passwordless sudo throughout that VM. GNOME still signs in as `dev`. Use `sudo -i` for a root shell. Direct root login remains disabled.
+
+This setting is fixed at creation. Changing the YAML later does not change the guest account. The app checks the saved policy against libvirt, and `aibox check` tests the effective permissions inside Ubuntu. A privileged agent can change any guest file or service and can modify host files exposed through writable shares. Use a separate machine with limited shares for such work.
 
 ### Work with repositories and SSH keys
 
@@ -134,7 +139,7 @@ The panel shows CPU activity between samples, QEMU’s resident memory, and disk
 
 ## Where files live
 
-Open **⚙ Settings → File locations** to view and copy the current machine’s paths. `aibox paths` returns the same information as JSON. Run `aibox --machine labo paths` to inspect another VM without changing the active machine.
+Open **⚙ Settings → Advanced → File locations** to view and copy the current machine’s paths. `aibox paths` returns the same information as JSON. Run `aibox --machine labo paths` to inspect another VM without changing the active machine.
 
 | Data | Default location on the host |
 |---|---|
@@ -143,6 +148,7 @@ Open **⚙ Settings → File locations** to view and copy the current machine’
 | Disk and internal snapshots | `/var/lib/libvirt/images/<name>/system.qcow2` |
 | Cloud-init seed image | `/var/lib/libvirt/images/<name>/seed.iso` |
 | SSH keys, initial password, and snapshot notes | `~/.local/share/ai-workspace/machines/<name>/` |
+| Recent app events | `~/.local/share/ai-workspace/logs/<name>.log` |
 | Downloaded Ubuntu image and GPU detection cache | `~/.cache/ai-workspace/` |
 
 `~` is the home directory of the account running AI Workspace. Set `XDG_CONFIG_HOME` and `XDG_CACHE_HOME` to change the configuration and cache directories. The Ubuntu Dev template supplies the initial settings. Upgrading the package leaves existing YAML files in place.
@@ -155,7 +161,7 @@ Use `aibox paths` to see the configured locations, even when libvirt is offline.
 
 ## Choose a GPU
 
-Open **⚙ Settings → Graphics acceleration**, select a mode or a detected GPU, and save. The panel shows the current GPU while the VM runs and the configured GPU when it is off. Your selection takes effect on the next cold start. An active session keeps running.
+Open **⚙ Settings → Graphics card**, select a mode or a detected GPU, and save. Use `aibox status` to inspect the actual GPU and `aibox gpu list` to see the choices. Your selection takes effect on the next cold start. An active session keeps running.
 
 ```yaml
 graphics:
@@ -182,7 +188,7 @@ On the test workstation, NVIDIA driver 620.73.04 returned `EGL_NOT_INITIALIZED` 
 
 ## Edit the configuration
 
-The default machine’s configuration file is **`~/.config/ai-workspace/workspaces/ai-workspace.yaml`**. The directory respects `XDG_CONFIG_HOME`. Open the gear menu to edit settings in a form or select **Edit YAML**. The CLI tries `VISUAL`, then `EDITOR`, then `sensible-editor`. Saving validates the fields and replaces the file atomically. Keep secrets out of the YAML. Saving rewrites the formatting and drops comments.
+The default machine’s configuration file is **`~/.config/ai-workspace/workspaces/ai-workspace.yaml`**. The directory respects `XDG_CONFIG_HOME`. Open the gear menu to edit settings in a form or select **Advanced → Edit YAML**. The CLI tries `VISUAL`, then `EDITOR`, then `sensible-editor`. Saving validates the fields and replaces the file atomically. Keep secrets out of the YAML. Saving rewrites the formatting and drops comments.
 
 YAML describes the desired configuration. **Libvirt stores the actual domain definition as XML.** AI Workspace reads that definition, shows differences, and changes only the fields it manages. Inspect the persistent XML with `virsh -c qemu:///system dumpxml ai-workspace --inactive`. After changing resources in virt-manager, use **Read from VM** to import those values into the form. The IP and MAC addresses are fixed at creation.
 
@@ -237,7 +243,7 @@ AI Workspace starts from the official [Ubuntu Cloud 26.04 LTS amd64 image](https
 | Development | Git, GitHub CLI, SSH, tmux, ripgrep, jq, compilers, Python, pip, venv, Node.js, and npm from [Ubuntu packages](guest/system.sh). |
 | Applications | [Mozilla Firefox, Microsoft VS Code, and Docker](guest/apps.sh) from their vendors’ APT repositories, with signing key fingerprints verified. Docker runs rootless with Buildx and Compose. The system Docker service is disabled. |
 | User tools | [uv, pnpm, Playwright, and Chromium](guest/tools.sh) for `dev`. The script pins the direct versions of uv, pnpm, and Playwright. |
-| Optional agents | [Codex](https://www.npmjs.com/package/@openai/codex) via `@openai/codex`, [Claude Code](https://www.npmjs.com/package/@anthropic-ai/claude-code) via `@anthropic-ai/claude-code`, [Mistral Vibe](https://pypi.org/project/mistral-vibe/) via `uv tool install mistral-vibe`, and [OpenCode](https://www.npmjs.com/package/@opencode/cli) via `@opencode/cli`. The commands `codex`, `claude`, `vibe`, and `opencode` live under `~/.local/bin` in the VM. |
+| Optional agents | [Codex](https://www.npmjs.com/package/@openai/codex) via `@openai/codex`, [Claude Code](https://www.npmjs.com/package/@anthropic-ai/claude-code) via `@anthropic-ai/claude-code`, [Mistral Vibe](https://pypi.org/project/mistral-vibe/) via `uv tool install mistral-vibe`, [OpenCode](https://www.npmjs.com/package/@opencode/cli) via `@opencode/cli`, and [Google Antigravity CLI](https://antigravity.google/docs/cli/reference/) from Google’s Linux release. The commands `codex`, `claude`, `vibe`, `opencode`, and `agy` live under `~/.local/bin` in the VM. |
 
 ### Tested versions
 
@@ -247,20 +253,26 @@ These versions were observed on December 28, 2026. Package repositories may now 
 - **Guest** — GNOME Shell 50.1, Firefox 162.0.2, VS Code 1.151.1, Git 2.53.0, gh 2.46.0, Python 3.14.4, uv 0.14.0, Node 22.22.1, npm 9.2.0, pnpm 12.31.0, tmux 3.6, Docker 29.10.2, Compose 5.8.1, and Playwright 1.66.1.
 - **Agents** — Codex 0.180.0, Claude Code 2.1.358, Mistral Vibe 3.2.9, and OpenCode 2.6.7. Run `aibox agents list` to see the current inventory.
 
+### Google Antigravity (Gemini)
+
+Google [moved personal Gemini CLI users to Antigravity CLI](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/). The selection key is `gemini`. It installs the terminal tool `agy`. Launch it in the guest to sign in. The [installer](guest/agents.sh) checks the SHA-512 digest in Google’s Linux x64 release manifest and the reported version before replacing the binary. Installation and update of 1.6.4 were tested in an isolated directory.
+
+To add it to an existing VM, select **Agents and updates → Antigravity (Gemini) → Apply changes**, or set `agents.gemini: true` and run `aibox agents sync`. Existing workspaces without this selection keep it off. To update it individually, use `aibox agents update gemini`. The tool may also update itself independently of the AI Workspace schedule.
+
 ## Installation and updates
 
-AI Workspace [copies scripts](remote.py) to `/usr/local/lib/aibox` in the guest. System scripts run through `ops`. Agent downloads and installs through npm and uv run as `dev`. The [post-install script](guest/post-install.sh) writes the selection to `/etc/aibox-agents` and configures the systemd timer. The [agent list and registries](guest/agents.sh) are defined in code. The YAML contains no executable commands.
+AI Workspace [copies scripts](remote.py) to `/usr/local/lib/aibox` in the guest. System scripts run through `ops`. Agent downloads and installs through npm, uv and Google’s release service run as `dev`. The [post-install script](guest/post-install.sh) writes the selection to `/etc/aibox-agents` and configures the systemd timer. The [agent list and registries](guest/agents.sh) are defined in code. The YAML contains no executable commands.
 
 | Command | Effect |
 |---|---|
 | `aibox agents list --json` | Read installed versions from a running VM and show which agents the machine manages. |
 | `aibox agents sync` | Install missing agents, refresh shortcuts, and apply the schedule. Deselecting an agent preserves its executable, sessions, and data. |
-| `aibox agents update` | Compare selected agents with npm or PyPI and install versions that differ. |
+| `aibox agents update` | Compare selected agents with their upstream release versions and install versions that differ. |
 | `aibox agents update vibe` | Update only the specified agent for this invocation. |
 | `aibox setup` | Repeat the full installation, upgrade Ubuntu packages, apply settings, and run checks. Close your work session first. |
 | `aibox bootstrap` | Create the VM if needed, run `setup`, and install SSH aliases and shortcuts. Run it again to resume an interrupted installation once the VM has been defined. |
 
-In **Agents and updates**, choose a frequency and select **Sync**. The configuration accepts `updates.enabled` and `updates.channel` (`daily` or `weekly`). The scheduled job upgrades APT packages and then updates managed agents. It adds a random delay of up to 30 minutes and catches up on missed runs when the guest next boots. It never powers on a stopped VM. Ubuntu security updates run independently. Automatic reboots are disabled.
+In **Agents and updates**, choose a frequency and select **Apply changes**. The configuration accepts `updates.enabled` and `updates.channel` (`daily` or `weekly`). The scheduled job upgrades APT packages and then updates managed agents. It adds a random delay of up to 30 minutes and catches up on missed runs when the guest next boots. It never powers on a stopped VM. Ubuntu security updates run independently. Automatic reboots are disabled.
 
 To check the next run and the log, open `aibox admin` and run `systemctl list-timers aibox-update.timer` and `sudo journalctl -u aibox-update.service`. After a kernel update, check for `/var/run/reboot-required` and choose when to reboot. The timer leaves the host application, project dependencies, and the tools pinned by `tools.sh` unchanged. Vendors may provide their own updaters.
 
@@ -271,6 +283,23 @@ To check the next run and the log, open `aibox admin` and run `systemctl list-ti
 - **Clipboard sharing is bidirectional.** By default, SPICE clipboard sharing and file transfers are enabled. The guest may receive sensitive data you copy on the host. Host directory mounts, SSH agent forwarding, and the host Docker socket are excluded by default. Use separate identities and limit their permissions on remote services.
 - **Protect the access files.** AI Workspace stores both SSH private keys and the initial plaintext password under `~/.local/share/ai-workspace/machines/<name>/`. The private directory uses mode 0700 and credentials use 0600. Never share it. The `ops` account has passwordless sudo in the guest. SSH records the server key on first connection. Investigate unexpected changes. Installation adds an `Include` to `~/.ssh/config` and saves any previous content in `ssh-config.before`.
 - **Data persists after uninstall.** Use `aibox paths` to locate the disk and cloud-init seed. Disks and snapshots may contain credentials. Use host disk encryption and keep separate backups. Removing the package leaves VMs and their settings in place.
+
+## Diagnostics and logs
+
+Open **Diagnostics and logs** in the control panel or from an error dialog. The first view checks the host, graphics, settings, libvirt, storage, networking and access files. When the VM is running, it also checks SSH, the desktop, guest disk space and the selected executables. Use the selector for the logs and the refresh button to recheck. The copy button copies only the displayed report. Review it for sensitive details before sharing.
+
+```bash
+aibox doctor
+aibox --machine labo doctor --json
+aibox logs -n 50
+aibox logs --source libvirt
+aibox logs --source guest --json
+```
+
+- `doctor` leaves a stopped VM off. It reports skipped checks, returns 1 on errors and 0 otherwise. JSON includes stable check IDs, status and localized details. Use `aibox check` for a full in-guest test that can start the VM and exercise browsers and 3D rendering.
+- `logs` shows recent app actions, setup steps and failures, including those before the VM first boots. The private local log rotates at about 256 KiB. Commands do not record interactive sessions, password output or raw installer streams.
+- `--source libvirt` reads startup and error lines from the VM’s QEMU log when accessible, otherwise it searches the local service journal for the machine name. Availability depends on host permissions.
+- `--source guest` explicitly requests the current boot’s service logs over the existing `ops` SSH connection, including cloud-init, networking, GDM, SPICE and scheduled updates. The VM must be running. Both log commands and doctor accept `--json`. Log reports can contain filenames, addresses or other private information despite filtering.
 
 ## Snapshots and troubleshooting
 
@@ -313,7 +342,7 @@ sudo apt install libgtk-4-bin jq dpkg python3-babel
 /usr/bin/python3 -m unittest discover -s tests -v
 ./tests/ui.sh
 ./scripts/build-deb.sh
-apt-get -s --no-remove install ./dist/ai-workspace_1.0.0~rc6_amd64.deb
+apt-get -s --no-remove install ./dist/ai-workspace_1.0.0~rc7_amd64.deb
 ```
 
 The GTK test runs in both languages on a private Broadway display with a simulated VM. Run `AI_UI_CAPTURE=assets/launcher.png AI_UI_NEW=assets/new-machine.png ./tests/ui.sh` to reproduce the screenshots. [CI](.github/workflows/ci.yml) runs the tests that work without a VM and checks the Debian package. The package includes the application, scripts, Ubuntu Dev template, and launcher. Installing it leaves VM creation to you.
@@ -326,11 +355,11 @@ The host application uses Python’s gettext library. English strings live in th
 
 ## Roadmap
 
-| Milestone | Available in 1.0.0~rc6 |
+| Milestone | Available in 1.0.0~rc7 |
 |---|---|
 | 0.2 · Desktop and configuration | Ubuntu GNOME on Wayland, hardware 3D, validated YAML, and live resource readings from libvirt. |
 | 0.3 · Control panel | YAML editor, hardware and SPICE settings, and VirtioFS folders with read-only access by default. |
-| 0.4 · Maintenance | Installation and inventory for all four agents, individual and scheduled updates, browser and GPU tests. |
+| 0.4 · Maintenance | Installation and inventory for all five agents, individual and scheduled updates, browser and GPU tests. |
 | 0.5 · Machines | Separate identities and networks, configurable agents, and creation, restoration, and deletion of cold snapshots. |
 | 1.0 · Distribution | First-run wizard, unified CLI, documentation, GTK tests, English and French localization, and a local Debian package. |
 

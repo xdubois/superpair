@@ -10,6 +10,7 @@ import sys
 import tempfile
 
 from i18n import _, setup_cli
+import activity
 import config
 import graphics
 import install
@@ -51,10 +52,18 @@ def arguments(argv):
     gpu = actions.add_parser("gpu", help=_("view or select the GPU for 3D rendering")).add_subparsers(
         dest="op", required=True)
     gpu.add_parser("list")
+    doctor = actions.add_parser("doctor", help=_("diagnose problems without starting the VM"))
+    doctor.add_argument("--json", action="store_true", help=_("print machine-readable results"))
+    logs = actions.add_parser("logs", help=_("show recent activity or boot logs"))
+    logs.add_argument("--source", choices=("app", "libvirt", "guest"), default="app")
+    logs.add_argument("-n", "--lines", type=int, default=80, help=_("number of lines (1 to 500)"))
+    logs.add_argument("--json", action="store_true", help=_("print machine-readable results"))
     gpu.add_parser("set").add_argument("mode", help=_("auto, power-save or a PCI ID"))
     gpu.add_parser("retry", help=_("retry GPUs on the next VM start"))
-    init = actions.add_parser("init", help=_("save settings for a new machine"))
+    init = actions.add_parser("init", allow_abbrev=False, help=_("save settings for a new machine"))
     init.add_argument("--template", choices=config.templates(), default=config.DEFAULT_TEMPLATE)
+    init.add_argument("--dev-sudo", action="store_true",
+                      help=_("give dev and its agents passwordless sudo in the new VM"))
     init.add_argument("--agents", metavar=_("LIST"), help=_("agents to install, e.g. codex,claude or none"))
     init.add_argument("--updates", choices=("off", "daily", "weekly"), help=_("automatic update frequency"))
     selection = actions.add_parser("machines", help=_("list and select machines")).add_subparsers(dest="op", required=True)
@@ -151,6 +160,14 @@ def main(argv=None):
     args = arguments(argv)
     name = config.valid_name(args.machine or config.active_name())
     action = args.action or "gui"
+    with activity.operation(name, action, getattr(args, "op", None)):
+        return execute(name, action, args)
+
+
+def execute(name, action, args):
+    if action in ("doctor", "logs"):
+        import diagnostics
+        return diagnostics.cli(name, args)
     if action == "gui":
         from launcher import run
         return run(name)
@@ -184,6 +201,7 @@ def main(argv=None):
         if config.path(name).exists() or (ws.state_dir(name) / "ssh.conf").exists():
             raise ValueError(_("This machine already exists. Use config edit."))
         cfg = config.from_template(args.template, name)
+        cfg["security"]["dev_sudo"] = args.dev_sudo
         if args.agents is not None:
             agents = [] if args.agents == "none" else args.agents.split(",")
             if len(set(agents)) != len(agents) or not set(agents).issubset(config.AGENTS):
@@ -225,6 +243,7 @@ def main(argv=None):
     if action in ("desktop", "settings"):
         if action == "desktop":
             remote.start(name)
+            activity.stage(_("Opening desktop"))
             option = "--show-domain-console"
         else:
             machines.verify_domain(name)
@@ -233,7 +252,8 @@ def main(argv=None):
     if action == "start":
         return remote.start(name)
     if action in ("ssh", "admin"):
-        remote.start(name, connect=True)
+        with activity.operation(name, "start"):
+            remote.start(name, connect=True)
         alias = list(ws.aliases(name))[action == "admin"]
         os.execvp("ssh", ws.ssh(alias, name=name))
     cfg = config.load(name)

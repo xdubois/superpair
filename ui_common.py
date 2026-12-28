@@ -21,6 +21,7 @@ def button(text, action, *styles, **kwargs):
 
 def icon_button(icon, description, action):
     widget = Gtk.Button(icon_name=icon, tooltip_text=description, valign=Gtk.Align.CENTER)
+    widget.update_property([Gtk.AccessibleProperty.LABEL], [description])
     widget.connect("clicked", lambda *_args: action())
     return widget
 
@@ -68,16 +69,16 @@ def confirm(parent, title, details, accept, action, *, destructive=False):
 class Sheet(Adw.Dialog):
     """A scrollable preferences page, with actions always within reach."""
     def __init__(self, owner, title):
-        super().__init__(title=title, content_width=490, content_height=550)
+        super().__init__(title=title, content_width=510, content_height=606)
         self.owner = owner
         self.header = Adw.HeaderBar()
         toolbar = Adw.ToolbarView()
         toolbar.add_top_bar(self.header)
-        self.body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, margin_start=18,
-                            margin_end=18, margin_top=12, margin_bottom=18)
-        scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
-        scroll.set_child(self.body)
-        toolbar.set_content(scroll)
+        self.body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin_start=18,
+                            margin_end=18, margin_top=10, margin_bottom=12)
+        self.scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+        self.scroll.set_child(self.body)
+        toolbar.set_content(self.scroll)
         footer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8,
                          margin_start=18, margin_end=18, margin_bottom=18, margin_top=6)
         self.error = label("", "error", "caption", wrap=True, visible=False,

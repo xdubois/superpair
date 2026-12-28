@@ -80,6 +80,23 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(iface["match"]["macaddress"], self.net["mac"])
         self.assertEqual(iface["addresses"], [self.net['ip'] + "/24"])
 
+    def test_dev_sudo_is_scoped_to_guest_privileges(self):
+        self.cfg["security"]["dev_sudo"] = True
+        raw = provision.cloud_data({"dev": "test1", "ops": "test2"}, "HASH", self.cfg)["user-data"]
+        cfg = yaml.safe_load(raw)
+        self.assertTrue(cfg["disable_root"])
+        self.assertFalse(cfg["ssh_pwauth"])
+        dev, ops = cfg["users"]
+        self.assertEqual(dev["sudo"], "ALL=(ALL) NOPASSWD:ALL")
+        self.assertEqual(ops["sudo"], dev["sudo"])
+        self.assertFalse(dev["lock_passwd"])
+        self.assertTrue(ops["lock_passwd"])
+        self.assertNotEqual(dev["ssh_authorized_keys"], ops["ssh_authorized_keys"])
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / "user-data"
+            file.write_text(raw)
+            subprocess.run(["cloud-init", "schema", "--config-file", file], check=True, capture_output=True)
+
     def test_ssh(self):
         with tempfile.TemporaryDirectory() as tmp:
             file = Path(tmp) / "ssh.conf"

@@ -1,5 +1,8 @@
 #!/bin/bash
 # Shared, side-effect-free validation. No command or package name from configuration.
+default_agents=codex,claude,vibe,opencode,gemini
+IFS=, read -ra agent_names <<< "$default_agents"
+
 aibox_message() {
     if [[ ${AIBOX_LANG:-en} == fr ]]; then printf '%s\n' "$2"; else printf '%s\n' "$1"; fi
 }
@@ -13,15 +16,21 @@ parse_agents() {
     IFS=, read -ra entries <<< "$csv"
     [[ "$csv" != *$'\n'* ]] || return 64
     for entry in "${entries[@]}"; do
-        [[ "$entry" =~ ^(codex|claude|vibe|opencode)(=(latest|[0-9]+\.[0-9]+\.[0-9]+))?$ ]] || return 64
+        [[ "$entry" =~ ^([a-z]+)(=(latest|[0-9]+\.[0-9]+\.[0-9]+))?$ ]] || return 64
         name="${BASH_REMATCH[1]}"
+        [[ ",$default_agents," == *",$name,"* ]] || return 64
         [[ -z "${AGENTS[$name]:-}" ]] || return 64
         AGENTS[$name]="${BASH_REMATCH[3]:-latest}"
     done
 }
 
+agent_command() {
+    if [[ "$1" == gemini ]]; then echo agy; else echo "$1"; fi
+}
+
 agent_version() {
-    local bin="$HOME/.local/bin/$1" text
+    local bin text
+    bin="${2:-$HOME/.local/bin}/$(agent_command "$1")"
     [[ -x "$bin" && "$EUID" != 0 ]] || return 1
     text=$(timeout 25 "$bin" --version </dev/null 2>/dev/null) || return 1
     if [[ "$text" =~ ([0-9]+\.[0-9]+\.[0-9]+) ]]; then
@@ -37,7 +46,7 @@ if [[ "${BASH_SOURCE[0]:-$0}" == "$0" ]]; then
     export PATH="/usr/bin:/bin:$HOME/.local/bin"
     sep=
     printf '{'
-    for agent in codex claude vibe opencode; do
+    for agent in "${agent_names[@]}"; do
         printf '%s"%s":' "$sep" "$agent"
         if version=$(agent_version "$agent"); then
             printf '"%s"' "$version"

@@ -8,7 +8,7 @@ from xml.etree import ElementTree as ET
 from i18n import _
 import config
 import graphics
-from workspace import pool_path, state_dir, virsh
+from workspace import ACCESS_NS, pool_path, state_dir, virsh
 
 GIB = 1024 ** 3
 _samples = {}
@@ -68,9 +68,26 @@ def _shares(root):
     return shares
 
 
+def dev_sudo(root):
+    """Read the creation-time policy. The live guest check tests effective sudo."""
+    access = root.findall(f"./metadata/{{{ACCESS_NS}}}access")
+    if not access:
+        return False
+    if len(access) != 1 or access[0].get("dev_sudo") not in ("yes", "no"):
+        raise ValueError(_("Invalid administrator access setting in libvirt."))
+    return access[0].get("dev_sudo") == "yes"
+
+
+def require_dev_sudo(cfg, provisioned):
+    if cfg["security"]["dev_sudo"] is not provisioned:
+        raise ValueError(_("Administrator access is set when the VM is created. "
+                           "Restore security.dev_sudo to {value}.").format(value=str(provisioned).lower()))
+
+
 def verify_start(name):
     """Check effective source paths again in case a directory changed after apply."""
     domain = verify_domain(name)
+    require_dev_sudo(config.load(name), dev_sudo(domain))
     for share in _shares(domain):
         config.share_source(share["source"])
     return domain
@@ -113,6 +130,7 @@ def configure_xml(xml, cfg):
     """Patch only managed fields, keeping UUID, VirtIO/VirGL and unrelated devices."""
     config.validate(cfg)
     root = verify_domain(cfg["name"], xml)
+    require_dev_sudo(cfg, dev_sudo(root))
     resources = cfg["resources"]
     cpu = root.find("vcpu")
     if cpu is None or root.find("memory") is None:
@@ -196,6 +214,7 @@ def inspect(name=config.DEFAULT_NAME):
         "cpu_percent": busy, "memory_used": rss,
         "disk_used": block["Allocation"] / GIB if "Allocation" in block else None,
         "shared_folders": _shares(root),
+        "dev_sudo": dev_sudo(root),
         "clipboard": spice is not None and spice.find("clipboard[@copypaste='no']") is None,
         "file_transfer": spice is not None and spice.find("filetransfer[@enable='no']") is None,
         "accel3d": graphics.enabled(xml),
@@ -249,6 +268,7 @@ def apply(cfg):
     if current["state"] != "shut off":
         raise RuntimeError(_("The VM state changed. Operation canceled."))
     changes = diff(cfg, current)
+    require_dev_sudo(cfg, current["dev_sudo"])
     if any(key.startswith("network.") for key in changes):
         raise ValueError(_("The network is fixed when the VM is created. Restore the original settings."))
     resize = changes.get("resources.disk")
@@ -326,6 +346,8 @@ def snapshot_restore(name, label, *, confirm=False):
     if confirm is not True:
         raise ValueError(_("You must explicitly confirm the restore."))
     current, previous = _offline_snapshot(name, label)
+    if dev_sudo(previous) != dev_sudo(current):
+        raise RuntimeError(_("The snapshot and the VM have different administrator access settings."))
     if _shares(previous) != _shares(current):
         raise RuntimeError(_("The snapshot and the VM have different shared folders."))
     return virsh("snapshot-revert", name, label)

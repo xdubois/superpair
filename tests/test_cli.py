@@ -55,6 +55,27 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(paths["state"], str(ws.state_dir("labo")))
         self.assertFalse(ws.state_dir("labo").exists())
 
+    def test_dev_sudo_is_explicit_and_limited_to_new_machines(self):
+        self.cli("init")
+        self.assertIs(config.load()["security"]["dev_sudo"], False)
+        with self.assertRaises(ValueError):
+            self.cli("init", "--dev-sudo")
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            self.cli("--machine", "labo", "init", "--dev")
+        self.cli("--machine", "labo", "init", "--dev-sudo")
+        self.assertIs(config.load("labo")["security"]["dev_sudo"], True)
+        self.assertIs(config.load()["security"]["dev_sudo"], False)
+
+    def test_check_passes_expected_guest_access(self):
+        cfg = config.from_template()
+        for flag, access in ((False, "standard"), (True, "sudo")):
+            cfg["security"]["dev_sudo"] = flag
+            with self.subTest(flag=flag), patch.object(remote, "run") as run:
+                remote.check(cfg)
+                self.assertEqual(run.call_args.args,
+                                 (ws.NAME, "bash", "-se", "--", remote.selected(cfg), access))
+                self.assertFalse(run.call_args.kwargs.get("admin"))
+
     def test_customize_ubuntu_dev(self):
         for name, selection, schedule in (("empty", "none", "off"), ("pair", "claude,vibe", "daily")):
             with self.subTest(name=name):

@@ -19,11 +19,13 @@ network:
 security:
   clipboard: true
   file_transfer: true
+  dev_sudo: false
 agents:
   codex: true
   claude: true
   vibe: true
   opencode: true
+  gemini: true
 updates:
   enabled: true
   channel: weekly

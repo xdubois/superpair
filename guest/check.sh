@@ -5,8 +5,11 @@ set -euo pipefail
 check_message() {
     if [[ ${AIBOX_LANG:-en} == fr ]]; then printf '%s\n' "$2"; else printf '%s\n' "$1"; fi
 }
-if sudo -n true 2>/dev/null; then
-    check_message "The dev account has passwordless sudo access" "dev dispose de sudo sans mot de passe" >&2
+access=standard
+if sudo -kn /usr/bin/true 2>/dev/null; then access=sudo; fi
+if [[ "$access" != "${2-standard}" ]]; then
+    check_message "Unexpected sudo access for dev. Check the VM's administrator settings." \
+        "Les droits sudo de dev diffèrent du réglage d’administration de la VM." >&2
     exit 1
 fi
 # SSH often becomes reachable several seconds before the user daemon.
@@ -25,7 +28,7 @@ test -e /run/systemd/network/10-netplan-uplink.network || {
 }
 check_message 'GNOME, GDM, static IP and rootless Docker OK' 'GNOME, GDM, IP statique et Docker rootless OK'
 source /usr/local/lib/aibox/agent-list.sh
-parse_agents "${1-codex,claude,vibe,opencode}"
+parse_agents "${1-$default_agents}"
 for name in "${!AGENTS[@]}"; do
     actual=$(agent_version "$name")
     [[ "${AGENTS[$name]}" == latest || "$actual" == "${AGENTS[$name]}" ]]

@@ -89,6 +89,31 @@ class ManagedDomain(unittest.TestCase):
         self.assertIsNotNone(result.find("./devices/graphics/clipboard[@copypaste='no']"))
         self.assertIsNotNone(result.find("./devices/graphics/filetransfer[@enable='no']"))
 
+    def test_access_is_fixed_for_the_lifetime_of_the_vm(self):
+        for grant in (False, True):
+            with self.subTest(grant=grant):
+                self.cfg["security"]["dev_sudo"] = grant
+                self.xml = graphics.enable(workspace.domain_xml(self.cfg), "/dev/dri/renderD128")
+                self.assertIs(machines.inspect(self.name)["dev_sudo"], grant)
+                self.cfg["security"]["dev_sudo"] = not grant
+                config.save(self.cfg)
+                self.assertEqual(machines.diff(self.cfg)["security.dev_sudo"], (grant, not grant))
+                with self.assertRaises(ValueError):
+                    machines.apply(self.cfg)
+                with self.assertRaises(ValueError):
+                    machines.verify_start(self.name)
+                with self.assertRaises(ValueError):
+                    machines.configure_xml(self.xml, self.cfg)
+                self.assertFalse(any(c[0] in ("vol-resize", "define") for c in self.calls))
+
+    def test_snapshot_cannot_change_dev_access(self):
+        original = self.virsh("snapshot-dumpxml").replace('dev_sudo="no"', 'dev_sudo="yes"')
+        def dump(command, *args):
+            return original if command == "snapshot-dumpxml" else self.virsh(command, *args)
+        with patch.object(machines, "virsh", side_effect=dump), self.assertRaises(RuntimeError):
+            machines.snapshot_restore(self.name, "test", confirm=True)
+        self.assertNotIn("snapshot-revert", {c[0] for c in self.calls})
+
     def test_no_changes_while_running(self):
         self.state = "running"
         for action in (lambda: machines.apply(self.cfg),

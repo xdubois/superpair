@@ -14,8 +14,8 @@ install -Dm644 README.md "$stage/usr/share/doc/ai-workspace/README.md"
 install -Dm755 ai "$app/ai"
 install -Dm755 scripts/image.sh "$app/scripts/image.sh"
 # Keep this list explicit so local scripts, keys and build products stay out.
-install -m644 config.py graphics.py i18n.py install.py launcher.py login.py machines.py provision.py \
-    remote.py ui_common.py ui_preferences.py workspace.py "$app/"
+install -m644 activity.py config.py diagnostics.py graphics.py i18n.py install.py launcher.py login.py \
+    machines.py provision.py remote.py ui_common.py ui_diagnostics.py ui_preferences.py workspace.py "$app/"
 for file in templates/*.yaml guest/*.sh guest/*.py locale/fr/LC_MESSAGES/ai-workspace.mo; do
     [[ -f "$file" && ! -L "$file" ]] || { echo "Unexpected file: $file" >&2; exit 1; }
     install -Dm644 "$file" "$app/$file"

@@ -39,6 +39,11 @@ jobs:
           test -x usr/lib/ai-workspace/scripts/image.sh
           export HOME="$RUNNER_TEMP/home" XDG_CONFIG_HOME="$RUNNER_TEMP/config"
           ./usr/bin/aibox init
+          ./usr/bin/aibox config show | grep -Fx '  dev_sudo: false'
+          ./usr/bin/aibox config show | grep -Fx '  gemini: true'
+          ./usr/bin/aibox logs --json | jq -e '.ok and .lines == []'
+          ./usr/bin/aibox --machine testadmin init --dev-sudo --agents gemini
+          ./usr/bin/aibox --machine testadmin config show | grep -Fx '  dev_sudo: true'
           test "$(./usr/bin/aibox templates)" = ubuntu-dev
           ./usr/bin/aibox --machine labo init --template ubuntu-dev --agents none --updates daily
           ./usr/bin/aibox machines use labo
