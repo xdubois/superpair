@@ -7,6 +7,7 @@ import tempfile
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from i18n import LANGUAGE
 import config
 import launcher
 import graphics
@@ -34,6 +35,8 @@ def render(window, paint):
 
 
 def check():
+    fr = LANGUAGE == "fr"
+    print("UI language", LANGUAGE)
     app = Adw.Application(application_id="ch.local.AIWorkspace.Test",
                           flags=Gio.ApplicationFlags.NON_UNIQUE)
     app.register()
@@ -64,9 +67,11 @@ def check():
         spin(650)
         print("GTK", window.get_width(), window.get_height())
         assert window.desktop.get_sensitive() and window.power.get_sensitive()
-        assert window.badge.get_text().endswith("En marche")
-        assert window.memory.value.get_text() == "5,9 / 20 Gio"
+        assert window.badge.get_text().endswith("En marche" if fr else "Running")
+        assert window.memory.value.get_text() == ("5,9 / 20 Gio" if fr else "5.9 / 20 GiB")
         assert abs(window.disk.meter.get_fraction() - 0.49) < 0.001
+        assert window.desktop.get_label() == ("Ouvrir le bureau" if fr else "Open desktop")
+        assert window.terminal.get_label() == ("Terminal SSH" if fr else "SSH terminal")
         assert window.get_width() > 350 and window.get_height() > 320
         render(window, paint)
 
@@ -120,7 +125,7 @@ def check():
             agent = open_sheet(Agents)
             agent.agents["claude"].set_active(False)
             agent.submit()
-            command.assert_called_with(["agents", "sync"], "Sélection et calendrier synchronisés")
+            command.assert_called_with(["agents", "sync"], "Sélection et calendrier synchronisés" if fr else "Selection and schedule synced")
             spin()
             assert not config.load()["agents"]["claude"]
 
@@ -147,6 +152,7 @@ def check():
             spin()
 
             locations = open_sheet(Locations)
+            assert locations.get_title() == ("Emplacements" if fr else "File locations")
             locations.force_close()
             spin()
             settings = open_sheet(Hardware)
@@ -179,7 +185,7 @@ def check():
             shares.edit(None)
             spin()
             edit = window.get_visible_dialog()
-            assert edit.get_title() == "Partage VirtioFS"
+            assert edit.get_title() == ("Partage VirtioFS" if fr else "VirtioFS share")
             edit.buttons.get_first_child().emit("clicked")
             assert edit.error.get_visible()
             source = Path(root) / "partage"
@@ -208,10 +214,10 @@ def check():
             assert window.status == "missing"
             assert not window.terminal.get_visible()
             assert window.desktop.get_sensitive()
-            assert window.desktop.get_label().startswith("Créer")
+            assert window.desktop.get_label().startswith("Créer" if fr else "Create")
             window.desktop.emit("clicked")
             dialog = window.get_visible_dialog()
-            assert "40 Gio" in dialog.get_body()
+            assert ("40 Gio" if fr else "40 GiB") in dialog.get_body()
             dialog.emit("response", "yes")
             assert command.call_args.args[0] == ["bootstrap", "--allow-home-traversal"]
             dialog.force_close()

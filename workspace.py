@@ -5,6 +5,7 @@ import subprocess
 import time
 from xml.sax.saxutils import quoteattr
 
+from i18n import _
 import config
 
 NAME = config.DEFAULT_NAME
@@ -51,7 +52,7 @@ def virsh(*args, check=True):
     result = subprocess.run(["virsh", "-c", URI, *args], text=True,
                             env={**os.environ, "LC_ALL": "C"}, capture_output=True)
     if check and result.returncode:
-        raise RuntimeError(result.stderr.strip() or f"Échec virsh {args[0]}")
+        raise RuntimeError(result.stderr.strip() or _("virsh {command} failed").format(command=args[0]))
     return result.stdout.strip()
 
 
@@ -69,11 +70,11 @@ def start(name=NAME):
             virsh("net-start", name)
         graphics.start(name, config.load(name)["graphics"]["gpu"])
     elif not graphics.enabled(virsh("dumpxml", name)):
-        raise RuntimeError("Arrêter la VM avant d’activer VirGL.")
+        raise RuntimeError(_("Shut down the VM before enabling VirGL."))
     elif status == "paused":
         virsh("resume", name)
     elif status != "running":
-        raise RuntimeError(f"État de la VM incompatible avec le démarrage ({status}).")
+        raise RuntimeError(_("Cannot start the VM in its current state ({status}).").format(status=status))
 
 
 def ssh(role, *args, name=NAME):
@@ -88,7 +89,7 @@ def wait_ssh(name=NAME, timeout=160):
                               stdout=subprocess.DEVNULL).returncode:
             return
         time.sleep(2)
-    raise RuntimeError("SSH indisponible. Consulter la console avec aibox desktop.")
+    raise RuntimeError(_("SSH is unavailable. Open the console with aibox desktop."))
 
 
 def ssh_config(cfg=None):

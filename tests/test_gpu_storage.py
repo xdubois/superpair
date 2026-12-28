@@ -8,6 +8,7 @@ from unittest.mock import patch, call
 from xml.etree import ElementTree as ET
 
 import config
+from i18n import LANGUAGE
 import graphics
 import machines
 import provision
@@ -53,9 +54,9 @@ class Graphics(unittest.TestCase):
         self.assertEqual(graphics.candidates("auto"), [RTX, RADEON])
         self.assertEqual(graphics.candidates("power-save"), [RADEON, RTX])
         self.assertEqual(graphics.candidates(RTX["id"]), [RTX])
-        with self.assertRaisesRegex(ValueError, "absent"):
+        with self.assertRaisesRegex(ValueError, "absent" if LANGUAGE == "fr" else "unavailable"):
             graphics.candidates(RTX["id"], cards=[RADEON])
-        with self.assertRaisesRegex(RuntimeError, "obligatoire"):
+        with self.assertRaisesRegex(RuntimeError, "obligatoire" if LANGUAGE == "fr" else "required"):
             graphics.candidates("auto", cards=[])
 
     def test_real_hardware_classification(self):

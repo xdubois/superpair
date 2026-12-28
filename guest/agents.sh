@@ -43,10 +43,10 @@ for name in codex claude vibe opencode; do
     wanted=${AGENTS[$name]}
     current=$(agent_version "$name" || true)
     if [[ "$wanted" == latest && ( "$mode" == update || -z "$current" ) ]]; then
-        wanted=$(latest_version "$name") || { echo "Version publiée de $name indisponible." >&2; exit 1; }
+        wanted=$(latest_version "$name") || { aibox_message "Could not retrieve the published version of $name." "Version publiée de $name indisponible." >&2; exit 1; }
     fi
     if [[ "$wanted" != latest && "$current" != "$wanted" ]]; then
-        echo "Installation de $name ($wanted)"
+        aibox_message "Installing $name ($wanted)" "Installation de $name ($wanted)"
         if [[ "$name" == vibe ]]; then
             "$HOME/.local/bin/uv" --no-config --no-cache tool install --force \
                 --default-index https://pypi.org/simple --python /usr/bin/python3 "mistral-vibe==$wanted"
@@ -55,9 +55,9 @@ for name in codex claude vibe opencode; do
                 --no-audit --no-fund "${packages[$name]}@$wanted"
         fi
     fi
-    actual=$(agent_version "$name") || { echo "Version de $name indisponible." >&2; exit 1; }
+    actual=$(agent_version "$name") || { aibox_message "Could not determine the version of $name." "Version de $name indisponible." >&2; exit 1; }
     [[ "$wanted" == latest || "$actual" == "$wanted" ]] || {
-        echo "Version inattendue de $name ($actual, version souhaitée $wanted)." >&2
+        aibox_message "Unexpected version of $name ($actual, expected $wanted)." "Version inattendue de $name ($actual, version souhaitée $wanted)." >&2
         exit 1
     }
     echo "$name $actual"

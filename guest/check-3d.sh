@@ -9,6 +9,8 @@ import glob
 import os
 import re
 
+fr = os.environ.get("AIBOX_LANG") == "fr"
+
 gbm = CDLL("libgbm.so.1")
 egl = CDLL("libEGL.so.1")
 gl = CDLL("libGLESv2.so.2")
@@ -34,7 +36,7 @@ def draw():
     gl.glClear(0x4000)
     pixel = (c_ubyte * 4)()
     gl.glReadPixels(0, 0, 1, 1, 0x1908, 0x1401, pixel)  # RGBA, unsigned byte
-    require(not gl.glGetError() and list(pixel) == [0, 255, 0, 255], "Lecture OpenGL ES")
+    require(not gl.glGetError() and list(pixel) == [0, 255, 0, 255], "Lecture OpenGL ES" if fr else "OpenGL ES readback")
 
 def probe(path):
     fd = os.open(path, os.O_RDWR)
@@ -46,16 +48,18 @@ def probe(path):
     # Mesa supports EGL_KHR_no_config_context and EGL_KHR_surfaceless_context.
     attrs = (c_int * 3)(0x3098, 2, 0x3038)
     context = c_void_p(egl.eglCreateContext(display, None, None, attrs))
-    require(context and egl.eglMakeCurrent(display, None, None, context), "Contexte OpenGL ES")
+    require(context and egl.eglMakeCurrent(display, None, None, context), "Contexte OpenGL ES" if fr else "OpenGL ES context")
     renderer = (gl.glGetString(0x1F01) or b"").decode(errors="replace")
     if not renderer or re.search(r"llvmpipe|softpipe|swrast|software|lavapipe|swiftshader", renderer, re.I):
-        raise RuntimeError(f"Rendu logiciel ou inconnu ({renderer})")
+        raise RuntimeError(f"Rendu logiciel ou inconnu ({renderer})" if fr else f"Software or unknown renderer ({renderer})")
     draw()
-    print(f"3D OK · {path} · {renderer} · EGL/GLES lecture du pixel OK")
+    result = "lecture du pixel OK" if fr else "pixel readback OK"
+    print(f"3D OK · {path} · {renderer} · EGL/GLES {result}")
 
 nodes = sorted(glob.glob("/dev/dri/renderD*"))
 if not nodes:
-    raise SystemExit("Aucun périphérique /dev/dri/renderD*. Vérifier Virtio 3D et le moteur de rendu de l’hôte.")
+    raise SystemExit("Aucun périphérique /dev/dri/renderD*. Vérifier Virtio 3D et le moteur de rendu de l’hôte."
+                     if fr else "No /dev/dri/renderD* device. Check Virtio 3D and the host renderer.")
 for path in nodes:
     try:
         probe(path)
@@ -63,5 +67,5 @@ for path in nodes:
     except (OSError, RuntimeError) as error:
         print(f"{path} · {error}")
 else:
-    raise SystemExit("Accélération 3D indisponible")
+    raise SystemExit("Accélération 3D indisponible" if fr else "3D acceleration unavailable")
 PY

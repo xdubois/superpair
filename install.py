@@ -4,6 +4,7 @@ import os
 import subprocess
 import tempfile
 
+from i18n import _
 from workspace import ROOT, aliases, ssh_config, state_dir
 
 APP_ID = "ch.local.AIWorkspace"
@@ -22,7 +23,8 @@ def desktop_entry():
     return f"""[Desktop Entry]
 Type=Application
 Name=AI Workspace
-Comment=Bureau et terminaux de la machine de développement
+Comment=Desktop and terminals for the development VM
+Comment[fr]=Bureau et terminaux de la machine de développement
 Exec="{executable}" gui
 Icon={ROOT}/assets/workspace.svg
 Terminal=false
@@ -30,11 +32,13 @@ Categories=Development;
 Actions=Desktop;Terminal;
 
 [Desktop Action Desktop]
-Name=Ouvrir le bureau
+Name=Open Desktop
+Name[fr]=Ouvrir le bureau
 Exec="{executable}" desktop
 
 [Desktop Action Terminal]
-Name=Terminal SSH
+Name=SSH Terminal
+Name[fr]=Terminal SSH
 Exec=ptyxis --new-window -- "{executable}" ssh
 """
 
@@ -45,20 +49,22 @@ def install_ssh(cfg):
     roles = aliases(name)
     for user in roles.values():
         if not (directory / user).is_file():
-            raise RuntimeError("Clé manquante. Créer la VM avant l’installation.")
+            raise RuntimeError(_("Missing key. Create the VM before installing the shortcuts."))
     if not (directory / "known_hosts").is_file():
-        raise RuntimeError("Établir la première connexion avec aibox ssh avant l’installation.")
+        raise RuntimeError(_("Connect with aibox ssh for the first time before installing the shortcuts."))
     include = f"Include ~/{directory.relative_to(Path.home())}/ssh.conf\nHost *\n"
     path = Path.home() / ".ssh/config"
     if path.is_symlink():
-        raise RuntimeError("Configuration SSH symbolique. Ajouter manuellement " + include)
+        raise RuntimeError(
+            _("The SSH config is a symbolic link. Add the following lines manually.") + "\n" + include)
     path.parent.mkdir(mode=0o700, exist_ok=True)
     original = path.read_text() if path.exists() else ""
     if include not in original:
         for alias in roles:
             options = subprocess.check_output(["ssh", "-T", "-G", alias], text=True)
             if f"hostname {alias}\n" not in options:
-                raise RuntimeError(f"Alias existant, configuration préservée ({alias}).")
+                raise RuntimeError(
+                    _("The alias {alias} already exists. The configuration is unchanged.").format(alias=alias))
         backup = directory / "ssh-config.before"
         if original and not backup.exists():
             write(backup, original)
@@ -68,7 +74,7 @@ def install_ssh(cfg):
     for alias, user in roles.items():
         options = subprocess.check_output(["ssh", "-T", "-G", alias], text=True).splitlines()
         if not {f'hostname {cfg["network"]["ip"]}', f"user {user}", "forwardagent no"}.issubset(options):
-            raise RuntimeError(f"Configuration inattendue pour {alias}. Vérifier ssh -G {alias}.")
+            raise RuntimeError(_("Unexpected settings for {alias}. Check ssh -G {alias}.").format(alias=alias))
 
 
 def launcher():
@@ -84,5 +90,5 @@ def launcher():
         if not link.exists() and not link.is_symlink():
             link.symlink_to(ROOT / "ai")
         elif link.resolve() != ROOT / "ai":
-            raise RuntimeError(f"La commande {command} est déjà utilisée.")
+            raise RuntimeError(_("The command {command} is already in use.").format(command=command))
     print(target)

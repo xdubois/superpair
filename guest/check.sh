@@ -2,7 +2,14 @@
 set -euo pipefail
 [[ -f /etc/aibox-guest && -b /dev/vda && "$(id -un)" == dev ]]
 [[ -z "${SSH_AUTH_SOCK:-}" && -d ~/projects ]]
-if sudo -n true 2>/dev/null; then echo "dev dispose de sudo sans mot de passe" >&2; exit 1; fi
+# This diagnostic is streamed over SSH even for guests with older installed scripts.
+check_message() {
+    if [[ ${AIBOX_LANG:-en} == fr ]]; then printf '%s\n' "$2"; else printf '%s\n' "$1"; fi
+}
+if sudo -n true 2>/dev/null; then
+    check_message "The dev account has passwordless sudo access" "dev dispose de sudo sans mot de passe" >&2
+    exit 1
+fi
 # SSH often becomes reachable several seconds before the user daemon.
 for attempt in {1..45}; do
     if systemctl is-active --quiet gdm && systemctl --user is-active --quiet docker &&
@@ -13,12 +20,12 @@ systemctl is-active --quiet gdm
 systemctl --user is-active --quiet docker
 docker info --format '{{json .SecurityOptions}}' | grep -q rootless
 test -e /usr/share/wayland-sessions/ubuntu.desktop
-if systemctl is-active --quiet lightdm; then echo "LightDM actif" >&2; exit 1; fi
+if systemctl is-active --quiet lightdm; then check_message "LightDM is active" "LightDM actif" >&2; exit 1; fi
 test -e /run/systemd/network/10-netplan-uplink.network || {
-    echo 'IP statique absente de networkd. Relancer aibox setup avant le prochain démarrage.' >&2
+    check_message 'Static IP missing in networkd. Run aibox setup before rebooting.' 'IP statique absente de networkd. Relancer aibox setup avant le prochain démarrage.' >&2
     exit 1
 }
-echo 'GNOME, GDM, IP statique et Docker rootless OK'
+check_message 'GNOME, GDM, static IP and rootless Docker OK' 'GNOME, GDM, IP statique et Docker rootless OK'
 source /usr/local/lib/aibox/agent-list.sh
 parse_agents "${1-codex,claude,vibe,opencode}"
 for name in "${!AGENTS[@]}"; do

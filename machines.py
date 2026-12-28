@@ -6,6 +6,7 @@ import tempfile
 import time
 from xml.etree import ElementTree as ET
 
+from i18n import _
 import config
 import graphics
 from workspace import legacy_pool_path, pool_path, state_dir, virsh
@@ -40,12 +41,13 @@ def verify_domain(name, xml=None):
             or len(root.findall("./devices/interface")) != 1 or nic is None
             or nic.find(f"source[@network='{name}']") is None
             or nic.find(f"filterref[@filter='{name}']") is None):
-        raise RuntimeError(f"Machine non reconnue ({name}). Vérifier le disque et le réseau dans libvirt.")
+        raise RuntimeError(
+            _("Unrecognized VM ({name}). Check the disk and network in libvirt.").format(name=name))
     for drive in media:
         source = drive.find("source")
         if (drive.find("readonly") is None
                 or (source is not None and source.get("file") != f"{pool}/seed.iso")):
-            raise RuntimeError("Lecteur de CD externe. Vérifier les volumes dans libvirt.")
+            raise RuntimeError(_("External CD drive detected. Check the volumes in libvirt."))
     return root
 
 
@@ -53,16 +55,16 @@ def _shares(root):
     shares = []
     for fs in root.findall("./devices/filesystem"):
         if fs.find("driver[@type='virtiofs']") is None:
-            raise RuntimeError("Partage externe à gérer dans virt-manager.")
+            raise RuntimeError(_("Manage this external share in virt-manager."))
         source, target = fs.find("source"), fs.find("target")
         if source is None or not source.get("dir") or target is None or not target.get("dir"):
-            raise RuntimeError("Partage VirtioFS externe à gérer dans virt-manager.")
+            raise RuntimeError(_("Manage this external VirtioFS share in virt-manager."))
         path = config.share_target("/mnt/" + target.get("dir"))
         alias = fs.find("alias")
         if alias is None or alias.get("name") != "ua-aibox-" + target.get("dir"):
-            raise RuntimeError("Partage externe détecté. Le gérer dans virt-manager.")
+            raise RuntimeError(_("External share detected. Manage it in virt-manager."))
         if any(share["target"] == path for share in shares):
-            raise RuntimeError("Tags VirtioFS en double.")
+            raise RuntimeError(_("Duplicate VirtioFS tags."))
         shares.append({"source": source.get("dir"), "target": path,
                        "readonly": fs.find("readonly") is not None})
     return shares
@@ -76,11 +78,11 @@ def verify_start(name):
         for path in (disk.parent.parent, disk.parent):
             if (path.resolve() != path or path.stat().st_uid != os.getuid()
                     or path.stat().st_mode & 0o022):
-                raise RuntimeError(f"Chemin de stockage non sécurisé ({path}).")
+                raise RuntimeError(_("Unsafe storage path ({path}).").format(path=path))
         for source in domain.findall("./devices/disk/source"):
             file = Path(source.get("file"))
             if not file.is_file() or file.is_symlink():
-                raise RuntimeError(f"Volume absent ou symbolique ({file}).")
+                raise RuntimeError(_("The volume is missing or is a symbolic link ({file}).").format(file=file))
     for share in _shares(domain):
         config.share_source(share["source"])
     return domain
@@ -104,7 +106,7 @@ def _configure_shares(root, shares):
         for tag, attr, value in (("source", "type", "memfd"), ("access", "mode", "shared")):
             part = _ensure(backing, tag)
             if part.get(attr, value) != value:
-                raise RuntimeError("VirtioFS nécessite une mémoire partagée memfd.")
+                raise RuntimeError(_("VirtioFS requires shared memfd memory."))
             part.set(attr, value)
     for old in devices.findall("filesystem"):
         devices.remove(old)
@@ -126,10 +128,10 @@ def configure_xml(xml, cfg):
     resources = cfg["resources"]
     cpu = root.find("vcpu")
     if cpu is None or root.find("memory") is None:
-        raise RuntimeError("Définition CPU ou mémoire absente.")
+        raise RuntimeError(_("The CPU or memory definition is missing."))
     if int(cpu.get("current", cpu.text)) != resources["cpu"]:
         if root.find("cpu/topology") is not None or root.find("vcpus") is not None:
-            raise RuntimeError("Topologie CPU personnalisée. Modifier les vCPU dans virt-manager.")
+            raise RuntimeError(_("Custom CPU topology detected. Adjust the vCPUs in virt-manager."))
         cpu.text = str(resources["cpu"])
         cpu.attrib.pop("current", None)
     for tag in ("memory", "currentMemory"):
@@ -139,7 +141,7 @@ def configure_xml(xml, cfg):
             size.text = str(resources["memory"])
     spice = root.find("./devices/graphics[@type='spice']")
     if spice is None or spice.find("listen[@type='none']") is None:
-        raise RuntimeError("Une console SPICE locale sans port réseau est requise.")
+        raise RuntimeError(_("A local SPICE console without a network port is required."))
     for tag, attr, option in [("clipboard", "copypaste", "clipboard"),
                               ("filetransfer", "enable", "file_transfer")]:
         _ensure(spice, tag).set(attr, "yes" if cfg["security"][option] else "no")
@@ -159,7 +161,7 @@ def _memory_gib(element):
 def _usage(name, vcpus):
     stats = {}
     for line in virsh("domstats", "--cpu-total", "--balloon", name).splitlines():
-        key, _, value = line.strip().partition("=")
+        key, _separator, value = line.strip().partition("=")
         if value.isdecimal():
             stats[key] = int(value)
     memory = stats["balloon.rss"] / 1024**2 if "balloon.rss" in stats else None
@@ -240,7 +242,7 @@ def diff(cfg, current=None):
 
 def _require_off(name):
     if virsh("domstate", config.valid_name(name)) != "shut off":
-        raise RuntimeError("Éteindre la machine avant cette opération.")
+        raise RuntimeError(_("Shut down the VM before this operation."))
     return verify_domain(name)
 
 
@@ -257,17 +259,17 @@ def apply(cfg):
     domain = _require_off(name)
     current = inspect(name)
     if current["state"] != "shut off":
-        raise RuntimeError("L’état de la machine a changé. Opération annulée.")
+        raise RuntimeError(_("The VM state changed. Operation canceled."))
     changes = diff(cfg, current)
     if any(key.startswith("network.") for key in changes):
-        raise ValueError("Le réseau est défini à la création. Restaurer les valeurs initiales.")
+        raise ValueError(_("The network is fixed when the VM is created. Restore the original settings."))
     resize = changes.get("resources.disk")
     if resize:
         if resize[1] < resize[0]:
-            raise ValueError("La réduction du disque est interdite.")
+            raise ValueError(_("You cannot shrink the disk."))
         actual = domain.find("./devices/disk[@device='disk']/source").get("file")
         if virsh("vol-path", "system.qcow2", "--pool", name) != actual:
-            raise RuntimeError("Volume système étranger au profil.")
+            raise RuntimeError(_("The system volume does not belong to this profile."))
     redefine = changes.keys() - {"resources.disk"}
     if redefine:
         updated = configure_xml(ET.tostring(domain), cfg)
@@ -287,7 +289,8 @@ def apply(cfg):
 
 def _snapshot_label(label):
     if type(label) is not str or not re.fullmatch("[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", label):
-        raise ValueError("Nom d’instantané invalide. Utiliser 1 à 64 caractères simples.")
+        raise ValueError(
+            _("Invalid snapshot name. Use 1 to 64 letters, digits, periods, underscores or hyphens."))
 
 
 def snapshot_list(name=config.DEFAULT_NAME):
@@ -301,9 +304,9 @@ def snapshot_note(name, label, text=None):
     file = state_dir(name) / "snapshot-notes" / label
     if text is not None:
         if label not in snapshot_list(name):
-            raise ValueError("Instantané à froid introuvable.")
+            raise ValueError(_("Offline snapshot not found."))
         if not text.strip() or not text.isprintable() or len(text) > 200:
-            raise ValueError("Utiliser une ligne de 1 à 200 caractères pour la note.")
+            raise ValueError(_("Enter a single line of 1 to 200 characters for the note."))
         config.write_private(file, text.strip() + "\n")
     if not file.is_file() or file.is_symlink():
         return ""
@@ -318,18 +321,18 @@ def snapshot_create(name, label):
 
 def snapshot_restore(name, label, *, confirm=False):
     if confirm is not True:
-        raise ValueError("La restauration doit être explicitement confirmée.")
+        raise ValueError(_("You must explicitly confirm the restore."))
     _snapshot_label(label)
     current = _require_off(name)
     if label not in snapshot_list(name):
-        raise ValueError("Instantané à froid introuvable.")
+        raise ValueError(_("Offline snapshot not found."))
     snapshot = ET.fromstring(virsh("snapshot-dumpxml", name, label))
     previous = snapshot.find("domain")
     if (previous is None or snapshot.findtext("state") != "shutoff"
             or not current.findtext("uuid")
             or previous.findtext("uuid") != current.findtext("uuid")):
-        raise RuntimeError("Définition d’instantané incompatible.")
+        raise RuntimeError(_("Incompatible snapshot definition."))
     verify_domain(name, previous)
     if _shares(previous) != _shares(current):
-        raise RuntimeError("Les partages de l’instantané diffèrent de ceux de la machine.")
+        raise RuntimeError(_("The snapshot and the VM have different shared folders."))
     return virsh("snapshot-revert", name, label)

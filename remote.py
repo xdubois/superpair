@@ -6,6 +6,7 @@ import shlex
 import subprocess
 import tarfile
 
+from i18n import _, LANGUAGE
 import config
 import machines
 import workspace as ws
@@ -26,7 +27,9 @@ def command(name, *args, admin=False):
     user = "ops" if admin else "dev"
     alias = next(k for k, v in ws.aliases(name).items() if v == user)
     prefix = ("sudo", "-n") if admin else ()
-    return ws.ssh(alias, shlex.join((*prefix, *args)), name=name)
+    # Set the language only for this operation. Interactive guest sessions keep their own locale.
+    cmd = (*prefix, "env", f"AIBOX_LANG={LANGUAGE}", f"LANGUAGE={LANGUAGE}", *args)
+    return ws.ssh(alias, shlex.join(cmd), name=name)
 
 
 def run(name, *args, admin=False, data=None):
@@ -65,7 +68,7 @@ chmod 0644 {LIB}/*.sh {LIB}/*.py
 def agents(cfg, mode, agent=None):
     name = cfg["name"]
     if agent is not None and (agent not in config.AGENTS or not cfg["agents"][agent]):
-        raise ValueError("Sélectionner cet agent dans le profil avant sa mise à jour.")
+        raise ValueError(_("Select this agent in the profile before updating it."))
     deploy(name)
     run(name, "bash", LIB + "/post-install.sh", agent or selected(cfg), frequency(cfg), mode, admin=True)
 
@@ -75,12 +78,12 @@ def inventory(cfg):
                                   timeout=110, text=True)
     info = json.loads(raw)
     if not isinstance(info, dict) or set(info) != set(config.AGENTS):
-        raise RuntimeError("Réponse d’inventaire inattendue.")
+        raise RuntimeError(_("Unexpected agent inventory response."))
     result = []
     for key in config.AGENTS:
         version = info[key]
         if version is not None and not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", str(version)):
-            raise RuntimeError("Version inconnue.")
+            raise RuntimeError(_("Unknown version."))
         result.append(dict(name=key, installed=bool(version), version=version, enabled=cfg["agents"][key]))
     return result
 
@@ -92,7 +95,7 @@ def sync_shares(name):
     for share in shares:
         tag = re.fullmatch(r"/mnt/([A-Za-z0-9][A-Za-z0-9_-]{0,31})", share["target"])
         if not tag:
-            raise ValueError("Point de montage non géré.")
+            raise ValueError(_("Unmanaged mount point."))
         tags.append(dict(tag=tag.group(1), readonly=share["readonly"]))
     run(name, "python3", "-I", LIB + "/shares.py", admin=True, data=json.dumps(tags).encode())
 
@@ -124,8 +127,16 @@ def setup(cfg):
     name = cfg["name"]
     run(name, "cloud-init", "status", "--wait", admin=True)
     deploy(name)
-    for step in ("network", "system", "apps", "desktop", "tools", "path"):
-        print(f"→ {step}", flush=True)
+    steps = {
+        "network": _("Network"),
+        "system": _("System"),
+        "apps": _("Applications"),
+        "desktop": _("Desktop"),
+        "tools": _("Development tools"),
+        "path": _("Shell configuration"),
+    }
+    for step, title in steps.items():
+        print(f"→ {title}", flush=True)
         run(name, "bash", f"{LIB}/{step}.sh", admin=step not in ("tools", "path"))
     sync_shares(name)
     run(name, "bash", LIB + "/post-install.sh", selected(cfg), frequency(cfg), "install", admin=True)

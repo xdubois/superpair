@@ -9,6 +9,8 @@ import tempfile
 
 import yaml
 
+from i18n import _
+
 
 DEFAULT_NAME = "ai-workspace"
 DEFAULT_TEMPLATE = "ubuntu-dev"
@@ -24,9 +26,9 @@ _MAX_BYTES = 65536
 
 def valid_name(name):
     if not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9-]{0,38}[a-z0-9]|[a-z]", name):
-        raise ValueError("Nom invalide. Utiliser 1 à 40 lettres minuscules, chiffres ou tirets.")
+        raise ValueError(_("Invalid name. Use 1 to 40 lowercase letters, digits or hyphens."))
     if name == "admin" or name.endswith("-admin"):
-        raise ValueError("Nom réservé aux alias SSH administrateur.")
+        raise ValueError(_("This name is reserved for administrator SSH aliases."))
     return name
 
 
@@ -63,7 +65,7 @@ def write_private(file, text):
 
 def set_active(name):
     if valid_name(name) not in profiles():
-        raise ValueError(f"Profil inexistant ({name}).")
+        raise ValueError(_("Profile not found ({name}).").format(name=name))
     write_private(BASE / "active", name + "\n")
 
 
@@ -71,28 +73,29 @@ class _Loader(yaml.SafeLoader):
     # Aliases make validation and human review unnecessarily ambiguous.
     def compose_node(self, parent, index):
         if self.check_event(yaml.AliasEvent):
-            raise ValueError("Les références YAML ne sont pas autorisées.")
+            raise ValueError(_("YAML aliases are not allowed."))
         return super().compose_node(parent, index)
 
     def construct_mapping(self, node, deep=False):
         seen = set()
-        for key_node, _ in node.value:
+        for key_node, _value_node in node.value:
             key = self.construct_object(key_node)
             if not isinstance(key, str) or key in seen:
-                raise ValueError(f"Clé YAML invalide ou en double à la ligne {key_node.start_mark.line + 1}.")
+                line = key_node.start_mark.line + 1
+                raise ValueError(_("Invalid or duplicate YAML key on line {line}.").format(line=line))
             seen.add(key)
         return super().construct_mapping(node, deep=deep)
 
 
 def _fields(obj, keys, name):
     if type(obj) is not dict or set(obj) != set(keys):
-        raise ValueError(f"Champs attendus pour {name} — {', '.join(keys)}.")
+        raise ValueError(_("Expected fields for {name} — {fields}.").format(name=name, fields=', '.join(keys)))
 
 
 def _flags(obj, keys, name):
     _fields(obj, keys, name)
     if not all(type(v) is bool for v in obj.values()):
-        raise ValueError(f"Utiliser des booléens true ou false pour {name}.")
+        raise ValueError(_("Use true or false for {name}.").format(name=name))
 
 
 def _network(data):
@@ -102,84 +105,86 @@ def _network(data):
     if (str(ip) != data["ip"] or not first.subnet_of(ipaddress.IPv4Network("192.168.0.0/16"))
             or ip in (first[0], first[1], first[-1])
             or data["gateway"] != str(first[1])):
-        raise ValueError("Réseau invalide. Utiliser 192.168.N.2 à .254 et la passerelle 192.168.N.1.")
+        raise ValueError(_("Invalid network. Use 192.168.N.2 through .254 and gateway 192.168.N.1."))
     if not isinstance(data["mac"], str) or not re.fullmatch(r"52:54:00(:[a-f0-9]{2}){3}", data["mac"]):
-        raise ValueError("La MAC doit correspondre à 52:54:00:xx:xx:xx en minuscules.")
+        raise ValueError(_("The MAC address must match 52:54:00:xx:xx:xx in lowercase."))
 
 
 def share_source(source, *, check_sources=True):
     if type(source) is not str or not source.startswith(("/", "~/")) or not source.isprintable():
-        raise ValueError("La source du partage doit être un chemin absolu ou commencer par ~/.")
+        raise ValueError(_("The shared folder path must be absolute or start with ~/."))
     directory = Path(source).expanduser()
     home = Path.home()
     if (directory == home or directory.is_relative_to(home / "AI Workspace")
             or not directory.is_relative_to(home)
             or any(s.startswith(".") for s in directory.relative_to(home).parts)
             or (check_sources and (directory.resolve() != directory or not directory.is_dir()))):
-        raise ValueError("Choisir un sous-dossier existant non masqué du dossier personnel sans lien symbolique.")
+        raise ValueError(
+            _("Choose an existing, non-hidden folder inside your home directory without symbolic links."))
     if check_sources and directory.stat().st_uid != os.getuid():
-        raise ValueError("Chaque partage doit appartenir à votre utilisateur.")
+        raise ValueError(_("You must own each shared folder."))
     return directory
 
 
 def share_target(target):
     if type(target) is not str or not re.fullmatch(r"/mnt/[A-Za-z0-9][A-Za-z0-9_-]{0,31}", target):
-        raise ValueError("Cible attendue sous /mnt/<nom>, 32 caractères simples au maximum.")
+        raise ValueError(_("Use /mnt/<name> with a name of up to 32 letters, digits, underscores or hyphens."))
     return target
 
 
 def _shares(folders, *, check_sources):
     if type(folders) is not list or len(folders) > 16:
-        raise ValueError("Il est possible de monter jusqu’à 16 dossiers.")
+        raise ValueError(_("You can mount up to 16 folders."))
     seen = {}
     for item in folders:
         _fields(item, ("source", "target", "readonly"), "shared_folders")
         source = share_source(item["source"], check_sources=check_sources)
         target = share_target(item["target"])
         if type(item["readonly"]) is not bool:
-            raise ValueError("Le champ readonly doit être true ou false.")
+            raise ValueError(_("The readonly field must be true or false."))
         if target in seen or any(d.is_relative_to(source) or source.is_relative_to(d)
                                  for d in seen.values()):
-            raise ValueError("Chaque partage doit avoir une cible unique et une source sans chevauchement.")
+            raise ValueError(_("Shared folders must have distinct targets and non-overlapping sources."))
         seen[target] = source
 
 
 def validate(cfg, *, check_sources=True):
     _fields(cfg, ("name", "system", "resources", "network", "security", "agents", "graphics",
-                  "updates", "shared_folders"), "le profil")
+                  "updates", "shared_folders"), _("the profile"))
     valid_name(cfg["name"])
     if cfg["system"] != SYSTEM:
-        raise ValueError("Ce profil nécessite Ubuntu 26.04 GNOME en français suisse (fr_CH, ch-fr).")
+        raise ValueError(_("This profile requires Ubuntu 26.04 GNOME in Swiss French (fr_CH, ch-fr)."))
     _fields(cfg["resources"], LIMITS, "resources")
     for key, (lo, hi) in LIMITS.items():
         number = cfg["resources"][key]
         if type(number) is not int or not lo <= number <= hi:
-            raise ValueError(f"resources.{key} doit être un entier de {lo} à {hi}.")
+            raise ValueError(
+                _("resources.{key} must be an integer from {lo} to {hi}.").format(key=key, lo=lo, hi=hi))
     gpu = cfg["graphics"]
     _fields(gpu, ("gpu", "acceleration"), "graphics")
     if gpu["acceleration"] is not True:
-        raise ValueError("La 3D est obligatoire. Utiliser graphics.acceleration: true.")
+        raise ValueError(_("3D acceleration is required. Set graphics.acceleration to true."))
     if not isinstance(gpu["gpu"], str) or not re.fullmatch(
             r"auto|power-save|pci-[0-9a-f]{4}:[0-9a-f]{2}:[01][0-9a-f]\.[0-7]", gpu["gpu"]):
-        raise ValueError("GPU inconnu. Utiliser auto, power-save ou un identifiant de aibox gpu list.")
+        raise ValueError(_("Unknown GPU. Use auto, power-save or an ID from aibox gpu list."))
     _network(cfg["network"])
     _flags(cfg["security"], ("clipboard", "file_transfer"), "security")
     _flags(cfg["agents"], AGENTS, "agents")
     _fields(cfg["updates"], ("enabled", "channel"), "updates")
     update = cfg["updates"]
     if type(update["enabled"]) is not bool or update["channel"] not in ("weekly", "daily"):
-        raise ValueError("Prévoir updates.enabled (true/false) et updates.channel (daily ou weekly).")
+        raise ValueError(_("Set updates.enabled to true or false and updates.channel to daily or weekly."))
     _shares(cfg["shared_folders"], check_sources=check_sources)
     return cfg
 
 
 def parse(text, *, check_sources=True):
     if not isinstance(text, str) or len(text.encode("utf8")) > _MAX_BYTES:
-        raise ValueError("Le profil doit être du texte YAML de 64 Kio au maximum.")
+        raise ValueError(_("The profile must contain at most 64 KiB of YAML text."))
     try:
         cfg = yaml.load(text, Loader=_Loader)
     except (RecursionError, yaml.YAMLError, TypeError) as error:
-        raise ValueError(f"YAML invalide ({error}).") from error
+        raise ValueError(_("Invalid YAML ({error}).").format(error=error)) from error
     if isinstance(cfg, dict):
         cfg.setdefault("graphics", GRAPHICS.copy())  # Profiles created before 1.0 RC2
     return validate(cfg, check_sources=check_sources)
@@ -191,7 +196,8 @@ def dumps(cfg):
 
 def _read(file):
     if file.is_symlink() or not file.is_file() or file.stat().st_size > _MAX_BYTES:
-        raise ValueError(f"Le profil doit être un fichier YAML ordinaire de 64 Kio au maximum ({file}).")
+        raise ValueError(
+            _("The profile must be a regular YAML file of at most 64 KiB ({file}).").format(file=file))
     return parse(file.read_text(encoding="utf8"), check_sources=False)
 
 
@@ -199,7 +205,7 @@ def load(name=DEFAULT_NAME):
     file = path(name)
     if not file.exists():
         if name != DEFAULT_NAME:
-            raise ValueError(f"Profil introuvable ({name}).")
+            raise ValueError(_("Profile not found ({name}).").format(name=name))
         cfg = from_template(DEFAULT_TEMPLATE, name)
         # Keep the original deployment at 20 GiB until the owner requests a resize.
         if (Path.home() / ".local/share/ai-workspace/ssh.conf").is_file():
@@ -207,7 +213,7 @@ def load(name=DEFAULT_NAME):
         return cfg
     cfg = _read(file)
     if cfg["name"] != name:
-        raise ValueError(f"Le nom du profil doit être celui du fichier ({name}).")
+        raise ValueError(_("The profile name must match the file name ({name}).").format(name=name))
     return cfg
 
 
@@ -217,7 +223,7 @@ def _networks(exclude):
 
 def from_template(template=DEFAULT_TEMPLATE, name=DEFAULT_NAME):
     if template not in templates():
-        raise ValueError(f"Modèle inconnu ({template}).")
+        raise ValueError(_("Unknown template ({template}).").format(template=template))
     cfg = _read(TEMPLATES / (template + ".yaml"))
     cfg["name"] = valid_name(name)
     if name != DEFAULT_NAME:
@@ -229,7 +235,7 @@ def from_template(template=DEFAULT_TEMPLATE, name=DEFAULT_NAME):
                 cfg["network"] = {"ip": f"192.168.{subnet}.2", "gateway": gateway, "mac": mac}
                 break
         else:
-            raise ValueError("Plus de sous-réseaux disponibles pour les profils.")
+            raise ValueError(_("No more subnets are available for profiles."))
     return validate(cfg)
 
 
@@ -248,7 +254,7 @@ def save(cfg):
         net = cfg["network"]
         if any(n["mac"] == net["mac"] or n["gateway"] == net["gateway"]
                for n in _networks(cfg["name"])):
-            raise ValueError("Ce sous-réseau ou cette adresse MAC appartient à un autre profil.")
+            raise ValueError(_("Another profile already uses this subnet or MAC address."))
         file = path(cfg["name"])
         write_private(file, text)
     return file

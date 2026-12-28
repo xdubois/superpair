@@ -12,6 +12,7 @@ import tempfile
 import uuid
 
 import yaml
+from i18n import _
 import config
 import graphics
 from workspace import (ROOT, aliases, pool_path, state_dir, start, ssh_config, virsh,
@@ -78,7 +79,7 @@ def templates(directory, cfg, node):
 def _allow_traversal(directory, uid, *, confirmed=False):
     """Give only search permission to the Ubuntu QEMU account, never to 'other'."""
     if directory.is_symlink() or directory.stat().st_uid != os.getuid():
-        raise ValueError(f"Dossier personnel non pris en charge ({directory}).")
+        raise ValueError(_("Unsupported home directory ({directory}).").format(directory=directory))
     raw = subprocess.check_output(["getfacl", "-cpnE", "--", str(directory)], text=True)
     acl = {line.rsplit(":", 1)[0]: line.rsplit(":", 1)[1]
            for line in raw.splitlines() if line.startswith(("user:", "group:", "other:", "mask:"))}
@@ -86,21 +87,24 @@ def _allow_traversal(directory, uid, *, confirmed=False):
     if user in acl:
         if "x" in acl[user] and "x" in acl["mask:"]:
             return
-        raise RuntimeError(f"Droit de traversée refusé à libvirt-qemu sur {directory}. Vérifier les ACL.")
+        raise RuntimeError(
+            _("libvirt-qemu cannot traverse {directory}. Check the ACLs.").format(directory=directory))
     if "x" in acl["other:"] and not any(k.startswith("group:") and k != "group:" for k in acl):
         return
     mask = acl.get("mask:", acl["group:"])
     if "x" not in mask and any("x" in v for k, v in acl.items() if k not in ("user:", "other:")):
-        raise RuntimeError(f"Masque ACL personnalisé sur {directory}. Vérifier les droits de traversée.")
+        raise RuntimeError(
+            _("Custom ACL mask on {directory}. Check traversal permissions.").format(directory=directory))
     if directory == Path.home() and not confirmed:
         if not sys.stdin.isatty():
-            raise RuntimeError("Le compte libvirt-qemu a besoin du droit de traverser le dossier personnel. "
-                               "Confirmer avec --allow-home-traversal ou créer la VM depuis le panneau.")
-        message = (f"Autoriser libvirt-qemu à traverser {directory} sans en lister le contenu ? "
-                   "Les chemins connus restent soumis à leurs propres permissions. [o/N] ")
-        if input(message).strip().lower() not in ("o", "oui", "y", "yes"):
-            raise RuntimeError("Création annulée. Droits du dossier personnel inchangés.")
-    print(f"Traversée uniquement pour libvirt-qemu sur {directory}", file=sys.stderr)
+            raise RuntimeError(_("libvirt-qemu needs permission to traverse the home directory. "
+                                 "Confirm with --allow-home-traversal or create the VM from the app."))
+        message = _("Allow libvirt-qemu to traverse {directory} without listing its contents? "
+                    "Existing permissions still apply to known paths. [y/N]").format(directory=directory)
+        if input(message + " ").strip().lower() not in ("o", "oui", "y", "yes"):
+            raise RuntimeError(_("Creation canceled. Home directory permissions are unchanged."))
+    print(_("Granting libvirt-qemu traversal permission only on {directory}").format(directory=directory),
+          file=sys.stderr)
     subprocess.run(["setfacl", "-n", "-m", f"u:{uid}:--x,m::{mask[:2]}x", "--", str(directory)], check=True)
 
 
@@ -109,11 +113,11 @@ def prepare_storage(name, *, allow_home_traversal=False):
     pool.parent.mkdir(mode=0o700, exist_ok=True)
     if (pool.parent.resolve() != pool.parent or pool.parent.stat().st_uid != os.getuid()
             or pool.parent.stat().st_mode & 0o022):
-        raise ValueError(f"Dossier de machines non sécurisé ({pool.parent}).")
+        raise ValueError(_("Unsafe VM directory ({directory}).").format(directory=pool.parent))
     try:
         uid = pwd.getpwnam("libvirt-qemu").pw_uid
     except KeyError as exc:
-        raise RuntimeError("Compte libvirt-qemu introuvable. Vérifier libvirt-daemon-system.") from exc
+        raise RuntimeError(_("The libvirt-qemu account is missing. Check libvirt-daemon-system.")) from exc
     pool.mkdir(mode=0o700)
     try:
         for directory in (Path.home(), pool.parent, pool):
@@ -130,19 +134,20 @@ def preflight(cfg):
     for cmd in ("list", "net-list", "pool-list", "nwfilter-list"):
         args = ["--all", "--name"] if cmd != "nwfilter-list" else []
         if name in virsh(cmd, *args).split():
-            raise RuntimeError(f"{name} existe déjà ({cmd}). Création annulée.")
+            raise RuntimeError(_("{name} already exists ({cmd}). Creation canceled.").format(name=name, cmd=cmd))
     state = state_dir(name)
     if state.is_symlink() or (state.exists() and any(p.name != "profiles" for p in state.iterdir())):
-        raise RuntimeError(f"État existant dans {state}. Ne pas écraser les clés.")
+        raise RuntimeError(
+            _("Local state already exists in {state}. Do not overwrite the keys.").format(state=state))
     pool = Path(pool_path(name))
     if pool.exists() or pool.is_symlink():
-        raise RuntimeError(f"Le dossier {pool} existe déjà. Création annulée.")
+        raise RuntimeError(_("The directory {pool} already exists. Creation canceled.").format(pool=pool))
     network = ipaddress.ip_network(cfg["network"]["ip"] + "/24", strict=False)
     routes = json.loads(subprocess.check_output(["ip", "-j", "-4", "route"]))
     for route in routes:
         dst = route.get("dst", "default")
         if dst != "default" and network.overlaps(ipaddress.ip_network(dst, strict=False)):
-            raise RuntimeError(f"Le sous-réseau {network} chevauche la route {dst}.")
+            raise RuntimeError(_("Subnet {network} overlaps route {dst}.").format(network=network, dst=dst))
 
 
 def create(cfg, *, allow_home_traversal=False):
@@ -165,7 +170,7 @@ def create(cfg, *, allow_home_traversal=False):
         try:
             state.mkdir(parents=True, mode=0o700, exist_ok=True)
             if (state / "ssh.conf").exists():
-                raise RuntimeError("Un autre déploiement est en cours.")
+                raise RuntimeError(_("Another deployment is in progress."))
             seed(directory, cfg)
             shutil.copyfile(directory / "seed.iso", pool / "seed.iso")
             (state / "base-image").write_text(Path(base).name + "\n")
@@ -180,4 +185,4 @@ def create(cfg, *, allow_home_traversal=False):
         virsh("nwfilter-define", str(directory / "nwfilter.xml"))
         virsh("define", str(directory / "domain.xml"), "--validate")
         start(name)
-        print(f"VM démarrée. Installation des logiciels avec aibox --profile {name} setup.")
+        print(_("VM started. Run aibox --profile {name} setup to install the software.").format(name=name))

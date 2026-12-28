@@ -8,12 +8,13 @@ import sys
 import tempfile
 from xml.etree import ElementTree as ET
 
+from i18n import _
 import config
 from workspace import cache_dir, virsh
 
 DRM = Path("/sys/class/drm")
 DEV = Path("/dev/dri")
-MODES = {"auto": "Automatique", "power-save": "Économie d’énergie"}
+MODES = {"auto": _("Automatic"), "power-save": _("Power saving")}
 
 
 def _read(file):
@@ -95,10 +96,11 @@ def candidates(mode, cards=None):
     if mode not in MODES:
         found = [card for card in cards if card["id"] == mode]
         if not found:
-            raise ValueError(f"GPU imposé absent ({mode}). Choisir un GPU disponible ou le mode auto.")
+            message = _("The selected GPU is unavailable ({mode}). Choose an available GPU or use auto.")
+            raise ValueError(message.format(mode=mode))
         return found
     if not cards:
-        raise RuntimeError("Aucun GPU DRM PCI détecté dans /dev/dri. La 3D est obligatoire.")
+        raise RuntimeError(_("No PCI DRM GPU detected in /dev/dri. 3D acceleration is required."))
     order = ("dedicated", "unknown", "integrated") if mode == "auto" else ("integrated", "unknown", "dedicated")
     return sorted(cards, key=lambda c: (failed(c), order.index(c["kind"]), -c["vram"], c["id"]))
 
@@ -123,12 +125,12 @@ def enabled(xml):
 
 def enable(xml, node):
     if not re.fullmatch(r"/dev/dri/renderD[0-9]+", node):
-        raise ValueError("Périphérique DRM inattendu.")
+        raise ValueError(_("Unexpected DRM device."))
     root = ET.fromstring(xml)
     spice = root.find("./devices/graphics[@type='spice']")
     model = root.find("./devices/video/model[@type='virtio']")
     if model is None or spice is None or spice.find("listen[@type='none']") is None:
-        raise RuntimeError("L’accélération 3D exige VirtIO avec SPICE local sans port public.")
+        raise RuntimeError(_("3D acceleration requires VirtIO with a local SPICE display and no public port."))
     gl = spice.find("gl")
     if gl is None:
         gl = ET.SubElement(spice, "gl")
@@ -146,7 +148,7 @@ def ensure(name, node):
     if enabled(xml) and ET.fromstring(xml).find("./devices/graphics/gl").get("rendernode") == node:
         return
     if virsh("domstate", name) != "shut off":
-        raise RuntimeError("Éteindre la VM pour activer la 3D.")
+        raise RuntimeError(_("Shut down the VM to enable 3D acceleration."))
     with tempfile.TemporaryDirectory() as tmp:
         file = Path(tmp) / "domain.xml"
         file.write_text(enable(xml, node))
@@ -166,7 +168,8 @@ def start(name, mode):
                              str(exc), re.I) or virsh("domstate", name) != "shut off":
                 raise
             if mode not in MODES:
-                raise RuntimeError(f"Échec 3D avec {card['label']} (GPU imposé). {exc}") from exc
+                message = _("3D initialization failed on the selected GPU ({gpu}). {error}")
+                raise RuntimeError(message.format(gpu=card["label"], error=exc)) from exc
             path = _failure(card)
             if path:
                 try:
@@ -174,8 +177,9 @@ def start(name, mode):
                 except OSError:
                     pass
             if index + 1 == len(cards):
-                raise RuntimeError(f"Aucun GPU compatible avec libvirt. {exc}") from exc
-            print(f"Échec 3D avec {card['label']}. Essai avec {cards[index+1]['label']}.", file=sys.stderr)
+                raise RuntimeError(_("No GPU is compatible with libvirt. {error}").format(error=exc)) from exc
+            message = _("3D initialization failed on {gpu}. Trying {next_gpu}.")
+            print(message.format(gpu=card["label"], next_gpu=cards[index + 1]["label"]), file=sys.stderr)
         else:
             path = _failure(card)
             if path:

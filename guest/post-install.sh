@@ -7,7 +7,14 @@ export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 lib=/usr/local/lib/aibox
 for path in "$lib" "$lib"/{post-install,agent-list,agents}.sh; do
     [[ ! -L "$path" && "$(stat -c %u "$path")" == 0 && $(stat -c %a "$path") != *[2367]? &&
-       $(stat -c %a "$path") != *[2367] ]] || { echo "Permissions dangereuses sur $path" >&2; exit 1; }
+       $(stat -c %a "$path") != *[2367] ]] || {
+        if [[ ${AIBOX_LANG:-en} == fr ]]; then
+            echo "Permissions dangereuses sur $path" >&2
+        else
+            echo "Unsafe permissions on $path" >&2
+        fi
+        exit 1
+    }
 done
 source "$lib/agent-list.sh"
 exec 9>/run/aibox-update.lock
@@ -33,7 +40,7 @@ if [[ "$mode" == scheduled ]]; then
 fi
 
 runuser -u dev -- /usr/bin/env -i HOME=/home/dev USER=dev LOGNAME=dev LANG=C.UTF-8 \
-    PATH=/usr/bin:/bin /usr/bin/bash "$lib/agents.sh" "$csv" "$mode" 9>&-
+    AIBOX_LANG="${AIBOX_LANG:-en}" PATH=/usr/bin:/bin /usr/bin/bash "$lib/agents.sh" "$csv" "$mode" 9>&-
 if [[ "$mode" == update ]]; then exit 0; fi
 
 # Applying a new selection is distinct from a manual, one-off agent upgrade.
@@ -75,4 +82,8 @@ TIMER
     systemctl enable aibox-update.timer
     systemctl restart aibox-update.timer
 fi
-echo "Mises à jour aibox : $frequency"
+case $frequency in
+    off)    aibox_message "Automatic updates disabled" "Mises à jour automatiques désactivées" ;;
+    daily)  aibox_message "Daily updates enabled" "Mises à jour quotidiennes activées" ;;
+    weekly) aibox_message "Weekly updates enabled" "Mises à jour hebdomadaires activées" ;;
+esac

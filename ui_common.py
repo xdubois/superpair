@@ -2,6 +2,8 @@
 import threading
 
 import gi
+from i18n import _
+
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk, Pango
@@ -13,13 +15,13 @@ def label(text, *styles, **kwargs):
 
 def button(text, action, *styles, **kwargs):
     widget = Gtk.Button(label=text, css_classes=styles, **kwargs)
-    widget.connect("clicked", lambda *_: action())
+    widget.connect("clicked", lambda *_args: action())
     return widget
 
 
 def icon_button(icon, description, action):
     widget = Gtk.Button(icon_name=icon, tooltip_text=description, valign=Gtk.Align.CENTER)
-    widget.connect("clicked", lambda *_: action())
+    widget.connect("clicked", lambda *_args: action())
     return widget
 
 
@@ -29,7 +31,7 @@ def row(group, title, icon, action, subtitle=""):
     if icon:
         widget.add_prefix(Gtk.Image.new_from_icon_name(icon))
     widget.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
-    widget.connect("activated", lambda *_: action())
+    widget.connect("activated", lambda *_args: action())
     group.add(widget)
     return widget
 
@@ -53,13 +55,13 @@ def background(work, done, failed):
 
 def confirm(parent, title, details, accept, action, *, destructive=False):
     dialog = Adw.AlertDialog(heading=title, body=details, body_use_markup=False)
-    dialog.add_response("no", "Annuler")
+    dialog.add_response("no", _("Cancel"))
     dialog.add_response("yes", accept)
     appearance = Adw.ResponseAppearance
     dialog.set_response_appearance("yes", appearance.DESTRUCTIVE if destructive else appearance.SUGGESTED)
     dialog.set_default_response("no")
     dialog.set_close_response("no")
-    dialog.connect("response", lambda _, answer: action() if answer == "yes" else None)
+    dialog.connect("response", lambda _dialog, answer: action() if answer == "yes" else None)
     dialog.present(parent)
 
 

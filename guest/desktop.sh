@@ -8,7 +8,11 @@ if systemctl is-active --quiet lightdm; then
         [[ -n "$session" ]] || continue
         if [[ $(loginctl show-session "$session" -p Class --value) == user* &&
               $(loginctl show-session "$session" -p Type --value) =~ ^(x11|wayland)$ ]]; then
-            echo 'Fermer la session graphique avant de remplacer LightDM par GDM.' >&2
+            if [[ ${AIBOX_LANG:-en} == fr ]]; then
+                echo 'Fermer la session graphique avant de remplacer LightDM par GDM.' >&2
+            else
+                echo 'Sign out of the desktop session before replacing LightDM with GDM.' >&2
+            fi
             exit 1
         fi
     done < <(loginctl list-sessions --no-legend --no-pager)

@@ -4,6 +4,7 @@ import subprocess
 import config
 import machines
 import workspace
+from i18n import _
 from install import APP_ID
 from ui_common import Adw, GLib, Gtk, Pango, background, button, confirm, icon_button, label, row
 from ui_preferences import Agents, Hardware, NewProfile, Shares, Snapshots
@@ -26,7 +27,8 @@ class Metric(Gtk.Box):
 
 
 def pretty(value):
-    return f"{value:.1f}".removesuffix(".0").replace(".", ",")
+    # Translators: decimal separator for RAM and disk values.
+    return f"{value:.1f}".removesuffix(".0").replace(".", _("."))
 
 
 class Window(Adw.ApplicationWindow):
@@ -45,10 +47,10 @@ class Window(Adw.ApplicationWindow):
         self.toast.set_child(toolbar)
         header = Adw.HeaderBar()
         header.set_title_widget(label("AI Workspace", "heading"))
-        self.settings = icon_button("emblem-system-symbolic", "Configuration du profil",
+        self.settings = icon_button("emblem-system-symbolic", _("Profile settings"),
                                     lambda: self.sheet(Hardware))
         header.pack_start(self.settings)
-        self.add_profile = icon_button("list-add-symbolic", "Nouveau profil", lambda: self.sheet(NewProfile))
+        self.add_profile = icon_button("list-add-symbolic", _("New profile"), lambda: self.sheet(NewProfile))
         header.pack_start(self.add_profile)
         toolbar.add_top_bar(header)
         self.notice = Adw.Banner(use_markup=False)
@@ -71,7 +73,7 @@ class Window(Adw.ApplicationWindow):
         info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3,
                        valign=Gtk.Align.CENTER, hexpand=True)
         self.choose = Gtk.MenuButton(css_classes=["flat"], halign=Gtk.Align.START,
-                                     tooltip_text="Changer de profil")
+                                     tooltip_text=_("Switch profile"))
         self.choose.set_create_popup_func(self.profile_menu)
         self.name = label(self.profile, "title-2", ellipsize=Pango.EllipsizeMode.END, max_width_chars=22)
         self.choose.set_child(self.name)
@@ -80,37 +82,37 @@ class Window(Adw.ApplicationWindow):
         info.append(self.choose)
         info.append(self.subtitle)
         hero.append(info)
-        self.badge = label("Connexion…", "caption-heading", valign=Gtk.Align.CENTER)
+        self.badge = label(_("Connecting…"), "caption-heading", valign=Gtk.Align.CENTER)
         hero.append(self.badge)
 
-        self.cpu = Metric("Processeur", "Activité moyenne des processeurs virtuels")
-        self.memory = Metric("Mémoire", "Mémoire résidente du processus QEMU sur l’hôte")
-        self.disk = Metric("Disque", "Allocation du disque QCOW2 sur l’hôte")
+        self.cpu = Metric(_("CPU"), _("Average usage across virtual CPUs"))
+        self.memory = Metric(_("Memory"), _("Resident memory used by QEMU on the host"))
+        self.disk = Metric(_("Disk"), _("Space allocated to the QCOW2 disk on the host"))
         metrics = Gtk.Box(homogeneous=True, spacing=18, margin_start=5, margin_end=5)
         for metric in (self.cpu, self.memory, self.disk):
             metrics.append(metric)
         body.append(metrics)
 
         actions = Gtk.Box(spacing=10)
-        self.desktop = button("Ouvrir le bureau", self.open_desktop, "suggested-action",
+        self.desktop = button(_("Open desktop"), self.open_desktop, "suggested-action",
                               height_request=46, hexpand=True)
-        self.terminal = button("Terminal SSH", lambda: self.launch("ssh"), width_request=142)
+        self.terminal = button(_("SSH terminal"), lambda: self.launch("ssh"), width_request=142)
         actions.append(self.desktop)
         actions.append(self.terminal)
         body.append(actions)
 
         manage = Adw.PreferencesGroup()
-        self.agents = row(manage, "Agents et mises à jour", "applications-engineering-symbolic",
+        self.agents = row(manage, _("Agents and updates"), "applications-engineering-symbolic",
                           lambda: self.sheet(Agents))
-        self.shares = row(manage, "Dossiers partagés", "folder-symbolic", lambda: self.sheet(Shares))
-        self.snapshots = row(manage, "Instantanés", "camera-photo-symbolic", lambda: self.sheet(Snapshots))
+        self.shares = row(manage, _("Shared folders"), "folder-symbolic", lambda: self.sheet(Shares))
+        self.snapshots = row(manage, _("Snapshots"), "camera-photo-symbolic", lambda: self.sheet(Snapshots))
         body.append(manage)
         access = Adw.PreferencesGroup()
-        self.password = row(access, "Mot de passe du bureau", "view-reveal-symbolic", self.reveal, "Session dev")
-        self.admin = row(access, "Administration", "security-high-symbolic", lambda: self.launch("admin"))
+        self.password = row(access, _("Desktop password"), "view-reveal-symbolic", self.reveal, _("dev account"))
+        self.admin = row(access, _("Administration"), "security-high-symbolic", lambda: self.launch("admin"))
         body.append(access)
 
-        self.power = button("Arrêter la machine", self.confirm_shutdown, "flat", "error")
+        self.power = button(_("Shut down VM"), self.confirm_shutdown, "flat", "error")
         body.append(self.power)
         self.paint()
         self.reload()
@@ -121,9 +123,9 @@ class Window(Adw.ApplicationWindow):
     def status(self):
         return self.live.get("state", "unknown")
 
-    def on_close(self, *_):
+    def on_close(self, *_args):
         if self.busy:
-            self.message("Attends la fin de l’opération avant de fermer la fenêtre.")
+            self.message(_("Wait for the operation to finish before closing the window."))
             return True
         self.closed = True
         GLib.source_remove(self.poll)
@@ -143,9 +145,9 @@ class Window(Adw.ApplicationWindow):
                           lambda n=name: (popover.popdown(), self.select(n)), "flat")
             box.append(item)
         box.append(Gtk.Separator())
-        box.append(button("Nouveau profil…", lambda: (popover.popdown(), self.sheet(NewProfile)), "flat"))
+        box.append(button(_("New profile…"), lambda: (popover.popdown(), self.sheet(NewProfile)), "flat"))
         menu.set_popover(popover)
-        popover.connect("closed", lambda *_: menu.set_popover(None))
+        popover.connect("closed", lambda *_args: menu.set_popover(None))
 
     def select(self, name, *, persist=True):
         if self.busy:
@@ -174,22 +176,22 @@ class Window(Adw.ApplicationWindow):
             secret = (workspace.state_dir(self.profile) / "desktop-password").read_text().strip()
         except OSError as exc:
             return self.error(str(exc))
-        dialog = Adw.AlertDialog(heading="Session dev", body="Mot de passe initial du bureau")
+        dialog = Adw.AlertDialog(heading=_("dev account"), body=_("Initial desktop password"))
         dialog.set_extra_child(label(secret, "monospace", "title-3", selectable=True, halign=Gtk.Align.CENTER))
-        dialog.add_response("close", "Fermer")
+        dialog.add_response("close", _("Close"))
         dialog.present(self)
 
     def confirm_shutdown(self):
-        confirm(self, "Arrêter la machine ?", "Enregistre ton travail. Les sessions SSH seront fermées.",
-                "Arrêter", lambda: self.command(["stop"], "Arrêt demandé à Ubuntu"), destructive=True)
+        confirm(self, _("Shut down the VM?"), _("Save your work first. SSH sessions will close."),
+                _("Shut down"), lambda: self.command(["stop"], _("Asked Ubuntu to shut down")), destructive=True)
 
     def message(self, text):
         self.toast.add_toast(Adw.Toast(title=GLib.markup_escape_text(text), timeout=5))
 
     def error(self, reason):
-        dialog = Adw.AlertDialog(heading="Opération impossible", body_use_markup=False,
-                                 body=reason.strip()[-1100:] or "Vérifie l’état de la machine.")
-        dialog.add_response("close", "Fermer")
+        dialog = Adw.AlertDialog(heading=_("Operation failed"), body_use_markup=False,
+                                 body=reason.strip()[-1100:] or _("Check the VM status."))
+        dialog.add_response("close", _("Close"))
         dialog.present(self)
 
     def cli(self, *args):
@@ -210,24 +212,26 @@ class Window(Adw.ApplicationWindow):
         elif self.status == "running":
             self.launch("desktop")
         elif self.status in ("paused", "shut off"):
-            self.command(["start"], "Machine démarrée", then=lambda: self.launch("desktop"))
+            self.command(["start"], _("VM started"), then=lambda: self.launch("desktop"))
 
     def bootstrap(self):
         spec = self.cfg["resources"]
-        details = self.sharing_summary() + ". " if self.cfg["shared_folders"] else ""
-        confirm(self, "Créer la machine ?",
-                f"Le profil {self.profile} utilisera {spec['cpu']} vCPU, {spec['memory']} Gio de RAM "
-                f"et un disque de {spec['disk']} Gio. {details}Ubuntu, GNOME et les outils seront téléchargés. "
-                f"Les volumes iront dans {workspace.pool_path(self.profile)}. "
-                "Le compte libvirt-qemu obtiendra si nécessaire le droit de traverser le dossier personnel "
-                "et le chemin des volumes, sans droit de lister les dossiers. "
-                "Les raccourcis du poste et les alias SSH seront ajoutés. Garde la fenêtre ouverte.",
-                "Créer et installer", self.checked_command(["bootstrap", "--allow-home-traversal"], "Machine configurée"))
+        details = [_("Profile {profile} will use {cpu} vCPU, {memory} GiB of RAM and a {disk} GiB disk.")
+                   .format(profile=self.profile, **spec)]
+        if self.cfg["shared_folders"]:
+            details.append(self.sharing_summary())
+        details.append(_("Ubuntu, GNOME and development tools will be downloaded. "
+                         "Volumes will be stored in {path}.").format(path=workspace.pool_path(self.profile)))
+        details.append(_("If needed, libvirt-qemu will get permission to traverse your home folder "
+                         "and the folders leading to the volumes without listing their contents."))
+        details.append(_("Setup will add shortcuts and SSH aliases on the host. Keep this window open."))
+        confirm(self, _("Create VM?"), "\n\n".join(details), _("Create and install"),
+                self.checked_command(["bootstrap", "--allow-home-traversal"], _("VM configured")))
 
     def sharing_summary(self):
         folders = self.cfg["shared_folders"]
         writable = sum(not share["readonly"] for share in folders)
-        return f"Dossiers partagés   {len(folders)} dont {writable} en écriture"
+        return _("Shared folders   {total} total, {writable} writable").format(total=len(folders), writable=writable)
 
     def checked_command(self, args, success):
         """Bind confirmation to the YAML that was shown in the dialog."""
@@ -236,7 +240,7 @@ class Window(Adw.ApplicationWindow):
         def execute():
             try:
                 if draft != config.load(self.profile):
-                    return self.error("Le fichier a changé. Vérifie les réglages avant de continuer.")
+                    return self.error(_("The file has changed. Review the settings before continuing."))
             except (OSError, ValueError) as exc:
                 return self.error(str(exc))
             self.command(args, success)
@@ -245,32 +249,34 @@ class Window(Adw.ApplicationWindow):
 
     def apply(self):
         if self.status != "shut off":
-            return self.message("Éteins la machine avant d’appliquer la configuration.")
+            return self.message(_("Shut down the VM before applying these settings."))
         if any(key.startswith("network.") for key in self.changes):
-            return self.error("Le réseau du profil ne correspond plus à la machine. Rétablis le réseau initial.")
+            return self.error(_("The profile network differs from the VM network. "
+                                "Restore the original network settings."))
         details = []
-        for key, title in (("resources.cpu", "vCPU"), ("resources.memory", "RAM en Gio"),
-                           ("resources.disk", "Disque en Gio"), ("security.clipboard", "Presse-papiers"),
-                           ("security.file_transfer", "Transfert de fichiers")):
+        for key, title in (("resources.cpu", "vCPU"), ("resources.memory", _("RAM in GiB")),
+                           ("resources.disk", _("Disk in GiB")), ("security.clipboard", _("Clipboard")),
+                           ("security.file_transfer", _("File transfer"))):
             if key in self.changes:
                 old, new = self.changes[key]
                 if key.startswith("security."):
-                    details.append(f"{title} {'activé' if new else 'désactivé'}")
+                    change = _("{feature} enabled") if new else _("{feature} disabled")
+                    details.append(change.format(feature=title))
                 else:
                     details.append(f"{title}   {pretty(old)} → {pretty(new)}")
         if self.live.get("accel3d") is False:
-            details.append("Activation de l’accélération 3D")
+            details.append(_("Enable 3D acceleration"))
         if "graphics.gpu" in self.changes:
             old, new = self.changes["graphics.gpu"]
             details.append(f"GPU   {old or '—'} → {new}")
         if "shared_folders" in self.changes:
             details.append(self.sharing_summary())
         if "resources.disk" in self.changes:
-            details.append("\nL’agrandissement du disque est irréversible.")
-        confirm(self, "Appliquer la configuration ?", "\n".join(details), "Appliquer",
-                self.checked_command(["config", "apply"], "Configuration appliquée"))
+            details.append("\n" + _("Increasing the disk size is irreversible."))
+        confirm(self, _("Apply settings?"), "\n".join(details), _("Apply"),
+                self.checked_command(["config", "apply"], _("Settings applied")))
 
-    def notice_action(self, *_):
+    def notice_action(self, *_args):
         if self.problem:
             self.error(self.problem)
         elif self.status == "shut off":
@@ -284,21 +290,21 @@ class Window(Adw.ApplicationWindow):
         argv = self.cli(*args)
         self.busy = True
         self.progress = {
-            "bootstrap": "Installation d’Ubuntu et des outils en cours. Garde la fenêtre ouverte.",
-            "check": "Vérification de la 3D, du bureau et des outils…",
-            "agents": "Mise à jour des agents…" if args[1:2] == ["update"]
-                      else "Synchronisation des agents et du calendrier…",
-            "config": "Application des réglages…",
-            "snapshot": "Restauration de l’instantané…" if args[1:2] == ["restore"] else "Création de l’instantané…",
-            "start": "Démarrage de la machine…",
-            "stop": "Envoi de la demande d’arrêt…",
+            "bootstrap": _("Installing Ubuntu and tools. Keep this window open."),
+            "check": _("Checking 3D, desktop and tools…"),
+            "agents": _("Updating agents…") if args[1:2] == ["update"]
+                      else _("Syncing agents and schedule…"),
+            "config": _("Applying settings…"),
+            "snapshot": _("Restoring snapshot…") if args[1:2] == ["restore"] else _("Creating snapshot…"),
+            "start": _("Starting VM…"),
+            "stop": _("Requesting shutdown…"),
         }[args[0]]
         self.paint()
 
         def execute():
             result = subprocess.run(argv, capture_output=True, text=True, errors="replace")
             if result.returncode:
-                raise RuntimeError(result.stderr or result.stdout or "Commande impossible")
+                raise RuntimeError(result.stderr or result.stdout or _("Command failed"))
 
         def complete(error):
             self.busy = False
@@ -346,8 +352,8 @@ class Window(Adw.ApplicationWindow):
         self.settings.set_sensitive(bool(self.cfg) and not self.busy)
         incompatible = running and self.live.get("accel3d") is False
         self.desktop.set_sensitive((ready and not incompatible) or (missing and not self.busy))
-        self.desktop.set_label({"running": "Ouvrir le bureau", "missing": "Créer la machine…",
-                                "paused": "Reprendre la session"}.get(self.status, "Démarrer et ouvrir le bureau"))
+        self.desktop.set_label({"running": _("Open desktop"), "missing": _("Create VM…"),
+                                "paused": _("Resume session")}.get(self.status, _("Start VM and open desktop")))
         for widget in (self.admin, self.password, self.terminal, self.snapshots):
             widget.set_sensitive(ready)
             widget.set_visible(not missing)
@@ -360,24 +366,25 @@ class Window(Adw.ApplicationWindow):
         self.power.set_visible(not missing)
         self.spinner.set_spinning(self.busy)
         self.spinner.set_visible(self.busy)
-        badge = {"running": "En marche", "shut off": "Éteinte", "paused": "En pause", "missing": "À créer",
-                 "in shutdown": "Arrêt…"}.get(self.status, "Indisponible" if self.problem else "Connexion…")
-        self.badge.set_text("●  " + ("En cours…" if self.busy else badge))
+        badge = {"running": _("Running"), "shut off": _("Off"), "paused": _("Paused"), "missing": _("Not created"),
+                 "in shutdown": _("Shutting down…")}.get(
+                     self.status, _("Unavailable") if self.problem else _("Connecting…"))
+        self.badge.set_text("●  " + (_("Working…") if self.busy else badge))
         self.badge.set_css_classes(["caption-heading", "success" if running and not self.busy else "dim-label"])
 
         notice, action = "", None
         if self.busy:
             notice = self.progress
         elif self.problem:
-            notice, action = "Lecture du profil ou de la machine impossible", "Détails"
+            notice, action = _("Could not read the profile or VM status"), _("Details")
         elif incompatible:
-            notice, action = "Éteins la machine pour activer la 3D requise.", "Arrêter"
+            notice, action = _("Shut down the VM to enable the required 3D acceleration."), _("Shut down")
         elif self.changes or self.live.get("accel3d") is False and not missing:
             if self.status == "shut off":
-                notice, action = "Des réglages du profil restent à appliquer", "Appliquer"
+                notice, action = _("Profile changes are ready to apply"), _("Apply")
             else:
-                notice = "Éteins la machine pour appliquer les réglages du profil."
-                action = "Arrêter" if running else None
+                notice = _("Shut down the VM to apply profile changes.")
+                action = _("Shut down") if running else None
         self.notice.set_button_label(action)
         self.notice.set_title(notice)
         self.notice.set_revealed(bool(notice))
@@ -394,7 +401,7 @@ class Window(Adw.ApplicationWindow):
         device = gpu.get("label", "")
         if (device and self.cfg["graphics"]["gpu"] == "auto" and self.live.get("failed_gpus")
                 and device not in self.live["failed_gpus"]):
-            device += " · repli"
+            device = _("{gpu} · fallback").format(gpu=device)
         self.subtitle.set_text(f"Ubuntu 26.04  ·  GNOME{graphics}\n{ip}" + ("\n" + device if device else ""))
         self.subtitle.set_tooltip_text(gpu.get("node"))
         aliases = {u: a for a, u in workspace.aliases(self.profile).items()}
@@ -404,13 +411,15 @@ class Window(Adw.ApplicationWindow):
         cpu = self.live.get("cpu_percent")
         text = f"{self.live.get('cpu') or desired['cpu']} vCPU"
         if cpu is not None:
-            text += f"  ·  {round(cpu)} %"
+            text += "  ·  " + _("{percent}%").format(percent=round(cpu))
         self.cpu.update(text, cpu / 100 if cpu is not None else None)
         for metric, key in ((self.memory, "memory"), (self.disk, "disk")):
             total = self.live.get(key) or desired[key]
             used = self.live.get(key + "_used")
-            metric.update((f"{pretty(used)} / " if used is not None else "") + f"{pretty(total)} Gio",
-                          used / total if used is not None else None)
+            capacity = _("{total} GiB").format(total=pretty(total))
+            if used is not None:
+                capacity = _("{used} / {total} GiB").format(used=pretty(used), total=pretty(total))
+            metric.update(capacity, used / total if used is not None else None)
 
 
 def run(initial_profile=None):
@@ -423,7 +432,7 @@ def run(initial_profile=None):
         if window.profile != profile:
             if window.busy or window.get_visible_dialog():
                 window.present()
-                window.message("Termine l’opération en cours avant de changer de profil.")
+                window.message(_("Finish the current operation before switching profiles."))
                 return 1
             window.select(profile, persist=False)
         window.present()

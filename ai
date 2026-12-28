@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 
+from i18n import _, setup_cli
 import config
 import graphics
 import install
@@ -19,58 +20,61 @@ import workspace as ws
 
 
 def arguments(argv):
-    parser = argparse.ArgumentParser(prog="aibox", description="AI Workspace · Bureau Ubuntu local isolé")
-    parser.add_argument("--profile", metavar="NOM", help="profil à utiliser pour cette commande")
-    actions = parser.add_subparsers(dest="action", metavar="commande")
+    setup_cli()
+    parser = argparse.ArgumentParser(prog="aibox", description=_("AI Workspace · Isolated local Ubuntu desktop"))
+    parser.add_argument("--profile", metavar=_("NAME"), help=_("profile to use for this command"))
+    actions = parser.add_subparsers(dest="action", metavar=_("command"))
     for name, help_text in {
-        "gui": "ouvrir l’application (par défaut)",
-        "install": "installer les raccourcis et les alias SSH des VM initialisées",
-        "templates": "lister les modèles disponibles",
-        "paths": "afficher les emplacements des fichiers et volumes du profil",
-        "create": "créer et démarrer uniquement la VM",
-        "bootstrap": "créer si nécessaire, installer et tester le profil",
-        "setup": "réappliquer la post-installation puis vérifier la VM",
-        "check": "tester la 3D, le bureau, les outils et les navigateurs",
-        "start": "démarrer la VM et appliquer les montages en attente",
-        "stop": "demander un arrêt propre",
-        "status": "afficher les ressources et l’état réels",
-        "desktop": "ouvrir la console graphique locale",
-        "settings": "ouvrir la configuration libvirt dans virt-manager",
-        "password": "révéler le mot de passe initial de dev dans un terminal",
-        "ssh": "ouvrir un terminal dev",
-        "admin": "ouvrir un terminal ops avec accès sudo",
+        "gui": _("open the app (default)"),
+        "install": _("install shortcuts and SSH aliases for initialized VMs"),
+        "templates": _("list available templates"),
+        "paths": _("show the profile’s file and volume locations"),
+        "create": _("create and start the VM without installing tools"),
+        "bootstrap": _("create the VM if needed, install tools and run checks"),
+        "setup": _("repeat the installation steps and check the VM"),
+        "check": _("test 3D acceleration, the desktop, tools and browsers"),
+        "start": _("start the VM and apply pending mounts"),
+        "stop": _("request a clean shutdown"),
+        "status": _("show current VM resources and status"),
+        "desktop": _("open the local graphical console"),
+        "settings": _("open the libvirt settings in virt-manager"),
+        "password": _("show the initial password for dev in a terminal"),
+        "ssh": _("open a terminal as dev"),
+        "admin": _("open a terminal as ops with sudo access"),
     }.items():
         sub = actions.add_parser(name, help=help_text)
         if name in ("create", "bootstrap"):
             sub.add_argument("--allow-home-traversal", action="store_true",
-                             help="autoriser la traversée du dossier personnel par libvirt-qemu si nécessaire")
-    gpu = actions.add_parser("gpu", help="voir ou choisir le GPU 3D").add_subparsers(dest="op", required=True)
+                             help=_("allow libvirt-qemu to traverse the home directory if needed"))
+    gpu = actions.add_parser("gpu", help=_("view or select the GPU for 3D rendering")).add_subparsers(
+        dest="op", required=True)
     gpu.add_parser("list")
-    gpu.add_parser("set").add_argument("mode", help="auto, power-save ou identifiant PCI")
-    gpu.add_parser("retry", help="réessayer les GPU au prochain démarrage")
-    init = actions.add_parser("init", help="enregistrer un nouveau profil YAML")
+    gpu.add_parser("set").add_argument("mode", help=_("auto, power-save or a PCI ID"))
+    gpu.add_parser("retry", help=_("retry GPUs on the next VM start"))
+    init = actions.add_parser("init", help=_("save a new YAML profile"))
     init.add_argument("--template", choices=config.templates(), default=config.DEFAULT_TEMPLATE)
-    profiles = actions.add_parser("profiles", help="gérer les profils").add_subparsers(dest="op", required=True)
+    profiles = actions.add_parser("profiles", help=_("manage profiles")).add_subparsers(dest="op", required=True)
     profiles.add_parser("list")
-    profiles.add_parser("use").add_argument("name")
-    conf = actions.add_parser("config", help="gérer le YAML et le matériel virtuel")
+    profiles.add_parser("use").add_argument("name", metavar=_("NAME"))
+    conf = actions.add_parser("config", help=_("manage YAML settings and virtual hardware"))
     conf.add_argument("op", choices=("path", "show", "edit", "validate", "diff", "apply"))
-    agents = actions.add_parser("agents", help="gérer les agents").add_subparsers(dest="op", required=True)
+    agents = actions.add_parser("agents", help=_("manage agents")).add_subparsers(dest="op", required=True)
     agents.add_parser("list").add_argument("--json", action="store_true")
-    agents.add_parser("sync", help="installer les agents absents et appliquer le calendrier")
-    agents.add_parser("update", help="mettre à jour les agents sélectionnés").add_argument(
+    agents.add_parser("sync", help=_("install missing agents and apply the update schedule"))
+    agents.add_parser("update", help=_("update selected agents")).add_argument(
         "agent", nargs="?", choices=config.AGENTS)
-    actions.add_parser("shares", help="resynchroniser les montages actifs").add_argument("op", choices=("sync",))
-    snapshots = actions.add_parser("snapshot", help="gérer les instantanés à froid").add_subparsers(
+    actions.add_parser("shares", help=_("sync active mounts again")).add_argument("op", choices=("sync",))
+    snapshots = actions.add_parser("snapshot", help=_("manage offline snapshots")).add_subparsers(
         dest="op", required=True)
     snapshots.add_parser("list")
-    note = snapshots.add_parser("note", help="annoter localement un point de restauration")
-    note.add_argument("label")
-    note.add_argument("text")
-    snapshots.add_parser("create").add_argument("label")
+    note = snapshots.add_parser("note", help=_("add a local note to a restore point"))
+    note.add_argument("label", metavar=_("LABEL"))
+    note.add_argument("text", metavar=_("TEXT"))
+    snapshots.add_parser("create").add_argument("label", metavar=_("LABEL"))
     restore = snapshots.add_parser("restore")
-    restore.add_argument("label")
-    restore.add_argument("--yes", action="store_true", help="accepter la perte des modifications ultérieures")
+    restore.add_argument("label", metavar=_("LABEL"))
+    restore.add_argument("--yes", action="store_true",
+                         help=_("accept the loss of changes made after the snapshot"))
     return parser.parse_args(argv)
 
 
@@ -84,9 +88,9 @@ def edit(name):
         subprocess.run([*shlex.split(editor), str(file)], check=True)
         cfg = config.parse(file.read_text())
         if cfg["name"] != name:
-            raise ValueError("Utiliser init pour créer un autre profil.")
+            raise ValueError(_("Use init to create another profile."))
         if (path.read_bytes() if path.exists() else None) != original:
-            raise RuntimeError("Le profil a été modifié pendant l’édition.")
+            raise RuntimeError(_("The profile changed while you were editing it."))
         print(config.save(cfg))
 
 
@@ -100,24 +104,25 @@ def configuration(name, op):
         return print(config.dumps(cfg), end="")
     config.validate(cfg)
     if op == "validate":
-        return print("Profil valide")
+        return print(_("Valid profile"))
     if op == "diff":
         current = machines.inspect(name)
         if current["state"] == "missing":
-            return print("VM à créer avec bootstrap.")
+            return print(_("Run bootstrap to create the VM."))
         changes = machines.diff(cfg, current)
     else:
         state = ws.state_dir(name)
         if not (state / "ssh.conf").is_file():
-            raise RuntimeError("État local absent. Appliquer depuis le compte qui a créé la VM.")
+            raise RuntimeError(
+                _("Local state is missing. Apply the settings from the account that created the VM."))
         changes = machines.apply(cfg)
         for key, task in (("resources.disk", "grow"), ("shared_folders", "shares")):
             if key in changes:
                 (state / task).touch(mode=0o600)
     for key, (before, after) in changes.items():
         print(f"{key}  {before} → {after}")
-    print("Aucun écart matériel." if not changes else
-          "Configuration appliquée." if op == "apply" else "Écarts entre libvirt et le YAML.")
+    print(_("No hardware changes.") if not changes else
+          _("Settings applied.") if op == "apply" else _("The libvirt settings differ from the YAML profile."))
 
 
 def manage_agents(cfg, args):
@@ -127,7 +132,8 @@ def manage_agents(cfg, args):
             print(json.dumps(rows))
         else:
             for row in rows:
-                print(row["name"], row["version"] or "absent", "géré" if row["enabled"] else "non géré")
+                status = _("managed") if row["enabled"] else _("unmanaged")
+                print(row["name"], row["version"] or _("not installed"), status)
     elif args.op == "sync":
         remote.agents(cfg, "install")
     else:
@@ -146,17 +152,17 @@ def main(argv=None):
     if action == "gpu":
         if args.op == "retry":
             graphics.retry()
-            return print("Nouvel essai au prochain démarrage à froid.")
+            return print(_("Aibox will retry the GPUs on the next cold start."))
         cfg = config.load(name)
         if args.op == "set":
             if args.mode not in graphics.MODES:
                 graphics.candidates(args.mode)
             cfg["graphics"]["gpu"] = args.mode
             config.save(cfg)
-            return print("GPU enregistré. Le changement prendra effet au prochain démarrage à froid.")
-        print("Sélection du profil  ", cfg["graphics"]["gpu"])
+            return print(_("GPU selection saved. The change takes effect on the next cold start."))
+        print(_("Profile selection"), cfg["graphics"]["gpu"], sep="  ")
         for card in graphics.devices():
-            status = " · échec 3D avec libvirt" if graphics.failed(card) else ""
+            status = " · " + _("3D initialization failed in libvirt") if graphics.failed(card) else ""
             print(f"{card['id']}  {card['label']}  {card['node']}  {card['driver']}{status}")
         return
     if action == "templates":
@@ -169,13 +175,13 @@ def main(argv=None):
         return
     if action == "init":
         if config.path(name).exists() or (ws.state_dir(name) / "ssh.conf").exists():
-            raise ValueError("Profil existant. Utiliser config edit.")
+            raise ValueError(_("This profile already exists. Use config edit."))
         return print(config.save(config.from_template(args.template, name)))
     if action == "config":
         return configuration(name, args.op)
     if action == "password":
         if not sys.stdout.isatty():
-            raise RuntimeError("Afficher le mot de passe dans un terminal interactif uniquement.")
+            raise RuntimeError(_("The password can only be shown in an interactive terminal."))
         return print((ws.state_dir(name) / "desktop-password").read_text().strip())
     if action == "status":
         return print(json.dumps(machines.inspect(name), ensure_ascii=False, indent=2))
@@ -225,7 +231,7 @@ def main(argv=None):
             return
     if action == "agents" and args.op == "list":
         if machines.inspect(name)["state"] != "running":
-            raise RuntimeError("Démarrer le profil pour relever les versions.")
+            raise RuntimeError(_("Start the VM to check installed versions."))
         return manage_agents(cfg, args)
     remote.start(name, connect=True)
     if action in ("setup", "bootstrap"):
@@ -233,7 +239,7 @@ def main(argv=None):
         if action == "bootstrap":
             install.install_ssh(cfg)
             install.launcher()
-            print(f"Prêt. Lancer aibox --profile {name} desktop ou aibox --profile {name} ssh.")
+            print(_("Ready. Run aibox --profile {name} desktop or aibox --profile {name} ssh.").format(name=name))
     elif action == "agents":
         manage_agents(cfg, args)
     elif action == "shares":

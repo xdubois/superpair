@@ -1,5 +1,9 @@
 #!/bin/bash
 # Shared, side-effect-free validation. No command or package name from configuration.
+aibox_message() {
+    if [[ ${AIBOX_LANG:-en} == fr ]]; then printf '%s\n' "$2"; else printf '%s\n' "$1"; fi
+}
+
 parse_agents() {
     local csv="$1" entry name
     local -a entries
