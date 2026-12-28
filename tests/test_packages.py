@@ -36,6 +36,10 @@ class CatalogTests(unittest.TestCase):
             ("desktop_repositories.claude-desktop.url", "https://downloads.claude.ai.example.org/apt"),
             ("desktop_repositories.chatgpt.packages", ["unrelated"]),
             ("desktop_repositories.claude-desktop.packages", ["claude-desktop", "extra"]),
+            ("desktop_repositories.antigravity-app.url", "https://us-central1-apt.pkg.dev/projects/another"),
+            ("desktop_repositories.antigravity-app.key", "https://us-central1-apt.pkg.dev/other.gpg"),
+            ("desktop_repositories.antigravity-app.suite", "antigravity-debian"),
+            ("desktop_repositories.antigravity-app.packages", ["antigravity"]),
             ("glab.project", "https://gitlab.com/api/v4/projects/42"),
             ("rust.dist_server", "https://example.org"),
             ("rust.channel", "nightly"),
@@ -81,6 +85,20 @@ class CatalogTests(unittest.TestCase):
                     sources.install_repositories(repos, Path(tmp))
                 self.assertEqual(list(Path(tmp).iterdir()), [])
 
+    def test_antigravity_needs_the_app_binary_and_desktop_entry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            usr = Path(tmp)
+            (usr / "bin").mkdir()
+            apps = usr / "share/applications"
+            apps.mkdir(parents=True)
+            (usr / "bin/agy").symlink_to("/usr/bin/false")
+            (apps / "antigravity.desktop").write_text("[Desktop Entry]\n")
+            self.assertFalse(sources.desktop_files_present("antigravity-app", usr))
+            (usr / "bin/antigravity-app").symlink_to("/usr/bin/false")
+            self.assertFalse(sources.desktop_files_present("antigravity-app", usr))
+            (apps / "antigravity-app.desktop").write_text("[Desktop Entry]\n")
+            self.assertTrue(sources.desktop_files_present("antigravity-app", usr))
+
     def test_apt_will_not_substitute_ubuntu_firefox(self):
         data = packages.load()
         origin = SimpleNamespace(trusted=True, site="archive.ubuntu.com")
@@ -105,21 +123,45 @@ class DesktopAppTests(unittest.TestCase):
         self.run = self.enterContext(patch("subprocess.run"))
         self.run.return_value = SimpleNamespace(returncode=0, stdout="installed")
         self.cache = {repo["packages"][0]: SimpleNamespace(candidate=SimpleNamespace(origins=[
-            SimpleNamespace(trusted=True, site=sources.urlsplit(repo["url"]).hostname)]))
+            SimpleNamespace(trusted=True, site=sources.urlsplit(repo["url"]).hostname, archive=repo["suite"])]))
                       for repo in self.repos.values()}
         self.enterContext(patch.dict("sys.modules", apt=SimpleNamespace(Cache=lambda: self.cache)))
 
     def sync(self, *selected, update=False):
         sources.desktop_apps(self.repos, selected, update=update, apt_dir=self.root)
 
-    def test_first_install_fetches_both_selected_apps_together(self):
+    def test_first_install_fetches_all_selected_apps_together(self):
         self.run.return_value = SimpleNamespace(returncode=1, stdout="")
-        self.sync("chatgpt", "claude-desktop")
+        self.sync("chatgpt", "claude-desktop", "antigravity-app")
         command = self.run.call_args.args[0]
-        self.assertEqual(command[-3:], ["install", "chatgpt", "claude-desktop"])
+        self.assertEqual(command[-4:], ["install", "chatgpt", "claude-desktop", "antigravity-app"])
         self.assertIn("--no-remove", command)
         self.assertNotIn("--reinstall", command)
         self.present.assert_not_called()
+
+    def test_antigravity_uses_its_own_suite_and_keeps_the_managed_source(self):
+        self.sync("antigravity-app")
+        command = self.run.call_args.args[0]
+        self.assertEqual(command[-2:], ["install", "antigravity-app"])
+        self.assertIn("Dpkg::Options::=--force-confold", command)
+        source = self.root / "sources.list.d/antigravity-app.list"
+        keyring = self.root / "keyrings/ai-workspace-antigravity-app.asc"
+        pin = self.root / "preferences.d/ai-workspace-antigravity-app"
+        self.assertIn(f"signed-by={keyring}", source.read_text())
+        self.assertIn("antigravity-app-debian main", source.read_text())
+        self.assertIn("Package: antigravity-app\nPin: release a=antigravity-app-debian", pin.read_text())
+        self.assertNotIn("origin us-central1-apt.pkg.dev", pin.read_text())
+        self.sync("chatgpt", update=True)
+        self.assertNotIn("Dpkg::Options::=--force-confold", self.run.call_args.args[0])
+        self.assertTrue(source.exists())
+        self.sync("chatgpt")
+        self.assertFalse(any(path.exists() for path in (source, keyring, pin)))
+
+    def test_rejects_another_google_suite_on_the_same_host(self):
+        self.cache["antigravity-app"].candidate.origins[0].archive = "antigravity-debian"
+        with self.assertRaisesRegex(ValueError, "suite"):
+            self.sync("antigravity-app")
+        self.assertEqual(self.run.call_args.args[0][-1], "update")
 
     def test_selection_scopes_packages_keys_pins_and_updates(self):
         with self.assertRaisesRegex(ValueError, "Unknown desktop app"):

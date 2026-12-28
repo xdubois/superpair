@@ -28,6 +28,7 @@ agents:
   gemini: true
   chatgpt: true
   claude-desktop: true
+  antigravity-app: true
 updates:
   enabled: true
   channel: weekly
