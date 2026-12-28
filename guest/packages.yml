@@ -39,6 +39,7 @@ ubuntu:
     - python3-pip
     - nodejs
     - npm
+    - rustup
     - jq
     - ripgrep
     - unzip
@@ -112,6 +113,18 @@ glab:
   project: https://gitlab.com/api/v4/projects/34675721
   archive: glab_{version}_linux_amd64.tar.gz
   checksums: checksums.txt
+
+# Ubuntu supplies rustup. The minimal stable toolchain includes rustc and Cargo.
+rust:
+  dist_server: https://static.rust-lang.org
+  channel: stable
+  profile: minimal
+
+# Review the GitHub release digest before changing the pinned Linux binary.
+fnm:
+  url: https://github.com/Schniz/fnm/releases/download/v{version}/fnm-linux.zip
+  version: 1.39.0
+  sha256: 7807664f39d39fc518da1c35ba0181e4b3267603c4b1dedeb4b5fc6ae440a224
 
 registries:
   npm: https://registry.npmjs.org

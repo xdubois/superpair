@@ -113,12 +113,15 @@ For live checks, `./ai --machine NAME check` can start the guest.
 Guest scripts run inside the VM only.
 
 For catalog changes, run `./scripts/check-sources.py --online` from the checkout.
-The weekly [source check](.github/workflows/sources.yml) checks public metadata
+The weekly [source check](.github/workflows/sources.yml) checks public metadata and the pinned fnm archive
 separately from offline CI. If a key or URL changes, verify it independently
 with the publisher before changing the catalog and host validation.
 Keep Firefox as the desktop browser. Chromium belongs to Playwright only.
 Setup and scheduled updates resolve stable `glab` releases directly from GitLab
 and check the publisher's SHA-256 before replacing the binary.
+Ubuntu provides `rustup`. Setup installs stable Rust and Cargo as `dev` and the
+timer updates the installed stable toolchain. Keep the Bash hook above Ubuntu's
+non-interactive return so SSH commands can use `fnm` and Cargo-installed tools.
 
 ## Handoff
 

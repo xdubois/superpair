@@ -43,6 +43,7 @@ if [[ "$mode" == scheduled ]]; then
         -o Dpkg::Options::=--force-confold upgrade
     apt clean
     as_dev /usr/bin/python3 -I "$lib/sources.py" update-glab || status=$?
+    as_dev /usr/bin/python3 -I "$lib/sources.py" update-rust || status=$?
     mode=update
 fi
 

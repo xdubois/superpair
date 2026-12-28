@@ -43,7 +43,7 @@ def load():
 
 
 def validate(data):
-    fields(data, ("ubuntu", "repositories", "glab", "registries", "tools", "agents"),
+    fields(data, ("ubuntu", "repositories", "glab", "rust", "fnm", "registries", "tools", "agents"),
            "packages.yml")
     seen = set()
 
@@ -73,6 +73,19 @@ def validate(data):
     require(glab["project"] == "https://gitlab.com/api/v4/projects/34675721", "glab.project")
     match(glab["archive"], r"glab_\{version\}_linux_amd64\.tar\.gz", "glab.archive")
     match(glab["checksums"], r"[a-zA-Z0-9_-]+\.txt", "glab.checksums")
+
+    rust = data["rust"]
+    fields(rust, ("dist_server", "channel", "profile"), "rust")
+    require("rustup" in data["ubuntu"]["development"], "ubuntu.development")
+    require(rust["dist_server"] == "https://static.rust-lang.org", "rust.dist_server")
+    require(rust["channel"] == "stable" and rust["profile"] == "minimal", "rust")
+
+    fnm = data["fnm"]
+    fields(fnm, ("url", "version", "sha256"), "fnm")
+    require(fnm["url"] == "https://github.com/Schniz/fnm/releases/download/v{version}/fnm-linux.zip",
+            "fnm.url")
+    match(fnm["version"], r"[0-9]+\.[0-9]+\.[0-9]+", "fnm.version")
+    match(fnm["sha256"], r"[0-9a-f]{64}", "fnm.sha256")
 
     registries = data["registries"]
     fields(registries, ("npm", "pypi", "antigravity"), "registries")

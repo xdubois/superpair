@@ -11,6 +11,7 @@ import sys
 import tarfile
 import tempfile
 from urllib.parse import urlsplit
+import zipfile
 
 LIB = Path("/usr/local/lib/aibox")
 
@@ -33,6 +34,56 @@ def metadata(url, **options):
         file = Path(tmp) / "metadata"
         fetch(url, file, **options)
         return file.read_bytes()
+
+
+def fnm_binary(cfg):
+    """Verify the entire release before reading the single executable."""
+    url = cfg["url"].format(version=cfg["version"])
+    redirect = r"https://release-assets\.githubusercontent\.com/github-production-release-asset/166045424/[0-9a-f-]+\?\S+"
+    with tempfile.TemporaryDirectory() as tmp:
+        archive = Path(tmp) / "fnm.zip"
+        fetch(url, archive, limit=16 * 1024**2, redirect=redirect)
+        with archive.open("rb") as data:
+            if hashlib.file_digest(data, "sha256").hexdigest() != cfg["sha256"]:
+                raise ValueError("fnm: SHA-256 mismatch")
+        with zipfile.ZipFile(archive) as release:
+            members = [entry for entry in release.infolist() if entry.filename == "fnm"]
+            if len(members) != 1 or not 0 < members[0].file_size <= 64 * 1024**2:
+                raise ValueError("fnm: unexpected archive layout")
+            return release.read(members[0])
+
+
+def install_fnm(cfg, destination):
+    def version(binary):
+        return subprocess.check_output([binary, "--version"], text=True, timeout=10).strip()
+
+    expected = "fnm " + cfg["version"]
+    if destination.is_symlink():
+        raise ValueError(f"Refusing to replace a symbolic link: {destination}")
+    if destination.is_file() and version(destination) == expected:
+        return
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
+        binary = Path(tmp) / "fnm"
+        binary.write_bytes(fnm_binary(cfg))
+        binary.chmod(0o755)
+        if version(binary) != expected:
+            raise ValueError("fnm: installed version differs from the catalog")
+        binary.replace(destination)
+
+
+def install_rust(cfg, *, update_only=False):
+    # Ubuntu owns rustup itself. Keep user-selected defaults and other toolchains.
+    rustup = "/usr/bin/rustup"
+    if update_only:
+        if not Path(rustup).is_file():
+            return
+        installed = subprocess.check_output([rustup, "toolchain", "list"], text=True)
+        if not any(line.startswith(cfg["channel"] + "-") for line in installed.splitlines()):
+            return
+    subprocess.run([rustup, "toolchain", "install", cfg["channel"], "--profile", cfg["profile"],
+                    "--no-self-update"], env={**os.environ, "RUSTUP_DIST_SERVER": cfg["dist_server"]},
+                   check=True)
 
 
 def glab_release(cfg):
@@ -173,7 +224,12 @@ def main(action):
     if catalog.is_symlink() or catalog.stat().st_uid or catalog.stat().st_mode & 0o022:
         raise ValueError("Unsafe packages.json permissions")
     data = json.loads(catalog.read_text())
-    if action in ("glab", "update-glab") and pwd.getpwuid(os.geteuid()).pw_name == "dev":
+    dev = pwd.getpwuid(os.geteuid()).pw_name == "dev"
+    if dev and action == "fnm":
+        install_fnm(data["fnm"], Path.home() / ".local/bin/fnm")
+    elif dev and action in ("rust", "update-rust"):
+        install_rust(data["rust"], update_only=action == "update-rust")
+    elif dev and action in ("glab", "update-glab"):
         install_glab(data["glab"], Path.home() / ".local/bin/glab", update_only=action == "update-glab")
     elif os.geteuid() == 0 and action == "repositories":
         install_repositories(data["repositories"])
@@ -186,5 +242,6 @@ def main(action):
 if __name__ == "__main__":
     try:
         main(sys.argv[1])
-    except (ValueError, LookupError, TypeError, OSError, subprocess.SubprocessError, tarfile.TarError) as error:
+    except (ValueError, LookupError, TypeError, OSError, subprocess.SubprocessError,
+            tarfile.TarError, zipfile.BadZipFile) as error:
         raise SystemExit(f"{sys.argv[1]}: {error}") from error

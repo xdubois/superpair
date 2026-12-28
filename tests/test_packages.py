@@ -9,6 +9,7 @@ import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+import zipfile
 
 from ai_workspace import packages
 from guest import sources
@@ -32,6 +33,11 @@ class CatalogTests(unittest.TestCase):
             ("repositories.mozilla.fingerprint", "12345678"),
             ("repositories.vscode.suite", "stable\ntrusted=yes"),
             ("glab.project", "https://gitlab.com/api/v4/projects/42"),
+            ("rust.dist_server", "https://example.org"),
+            ("rust.channel", "nightly"),
+            ("fnm.url", "https://github.com/example/fnm/releases/download/v{version}/fnm-linux.zip"),
+            ("fnm.version", "latest"),
+            ("fnm.sha256", "abc123"),
             ("agents.codex.package", "git+https://example.org/codex"),
             ("agents.vibe.source", "npm"),
             ("agents.vibe.package", "--extra-index-url"),
@@ -82,6 +88,45 @@ class CatalogTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "firefox"):
                 sources.install_apt(data, "apps")
             run.assert_not_called()
+
+
+class ToolchainTests(unittest.TestCase):
+    def test_rust_minimal_install_and_scheduled_updates(self):
+        cfg = packages.load()["rust"]
+        with patch("subprocess.run") as run, patch("subprocess.check_output") as installed, \
+                patch.object(Path, "is_file", return_value=True):
+            sources.install_rust(cfg)
+            self.assertEqual(run.call_args.args[0], ["/usr/bin/rustup", "toolchain", "install", "stable",
+                                                      "--profile", "minimal", "--no-self-update"])
+            self.assertEqual(run.call_args.kwargs["env"]["RUSTUP_DIST_SERVER"], cfg["dist_server"])
+            installed.return_value = "nightly-x86_64-unknown-linux-gnu (default)\n"
+            sources.install_rust(cfg, update_only=True)
+            self.assertEqual(run.call_count, 1)
+            installed.return_value += "stable-x86_64-unknown-linux-gnu\n"
+            sources.install_rust(cfg, update_only=True)
+            self.assertEqual(run.call_count, 2)
+
+    def test_fnm_verified_before_replacement(self):
+        cfg = packages.load()["fnm"]
+        destination = Path(self.enterContext(tempfile.TemporaryDirectory())) / "fnm"
+        destination.write_text("#!/bin/sh\necho fnm 0.0.1\n")
+        destination.chmod(0o755)
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w") as file:
+            file.writestr("fnm", f'#!/bin/sh\necho fnm {cfg["version"]}\n')
+        data = archive.getvalue()
+        with patch.object(sources, "fetch", side_effect=lambda url, path, **kw: path.write_bytes(data)) as fetch:
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                sources.install_fnm(cfg, destination)
+            cfg["sha256"] = hashlib.sha256(data).hexdigest()
+            with self.assertRaisesRegex(ValueError, "version"):
+                sources.install_fnm(cfg | {"version": "1.0.0"}, destination)
+            self.assertIn("0.0.1", destination.read_text())
+            sources.install_fnm(cfg, destination)
+            self.assertIn(cfg["version"], destination.read_text())
+            fetch.reset_mock()
+            sources.install_fnm(cfg, destination)
+            fetch.assert_not_called()
 
 
 class GitLabTests(unittest.TestCase):

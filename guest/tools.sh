@@ -25,4 +25,6 @@ ln -sfn "$HOME/.local/share/uv-bootstrap/bin/uv" "$HOME/.local/bin/uv"
 ln -sfn "$HOME/.local/share/uv-bootstrap/bin/uvx" "$HOME/.local/bin/uvx"
 playwright install "$browser"
 /usr/bin/python3 -I /usr/local/lib/aibox/sources.py glab
+/usr/bin/python3 -I /usr/local/lib/aibox/sources.py rust
+/usr/bin/python3 -I /usr/local/lib/aibox/sources.py fnm
 df -h /

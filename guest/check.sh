@@ -34,7 +34,7 @@ for name in "${!AGENTS[@]}"; do
     [[ "${AGENTS[$name]}" == latest || "$actual" == "${AGENTS[$name]}" ]]
     echo "$name $actual"
 done
-for cmd in git gh glab python3 uv node npm pnpm tmux docker firefox code playwright; do
+for cmd in git gh glab python3 uv rustc cargo fnm node npm pnpm tmux docker firefox code playwright; do
     printf '%-14s' "$cmd"
     if [[ $cmd == tmux ]]; then tmux -V; else timeout 30 "$cmd" --version | sed -n '1p'; fi
 done
@@ -49,7 +49,7 @@ if grep -q 'CanCreateUserNamespace.*EPERM' "$profile/firefox.log"; then
     exit 1
 fi
 echo 'Firefox OK'
-NODE_PATH="$(npm root -g)" node <<'JS'
+NODE_PATH="$HOME/.local/lib/node_modules" node <<'JS'
 const { chromium } = require('@playwright/test');
 (async () => {
     const browser = await chromium.launch();

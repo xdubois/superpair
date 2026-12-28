@@ -34,9 +34,11 @@ You can change settings, add agents and share folders from the app. To save a re
 | Category | Inside the VM |
 | --- | --- |
 | Desktop | Ubuntu 26.04 LTS, GNOME, Firefox, VS Code |
-| Development | Git, GitHub CLI (`gh`), GitLab CLI (`glab`), SSH, Python, uv, Node.js, npm, pnpm |
+| Development | Git, GitHub CLI (`gh`), GitLab CLI (`glab`), SSH, Python, uv, Rust, Cargo, Node.js, npm, pnpm, fnm |
 | Containers and testing | Rootless Docker, Compose, Playwright with its own Chromium |
 | Optional agents | Codex, Claude Code, Mistral Vibe, OpenCode, Google Antigravity CLI (`agy`) |
+
+In the VM or over SSH, run `fnm install --lts --use` to switch to Node.js LTS or `fnm use system` to return to Ubuntu's version. In a project with a `.nvmrc` or `.node-version`, run `fnm use` to select an installed version.
 
 See the [package list and sources](guest/packages.yml). Run `aibox agents list` while the VM is running to see your installed agent versions.
 

@@ -64,9 +64,48 @@ class GuestScripts(unittest.TestCase):
         script = (GUEST / "post-install.sh").read_text()
         self.assertIn("Persistent=true", script)
         self.assertIn("runuser -u dev -- /usr/bin/env -i", script)
+        self.assertIn('as_dev /usr/bin/python3 -I "$lib/sources.py" update-rust', script)
         self.assertIn("systemctl disable --now aibox-update.timer", script)
         for command in ("npm install", "tool install", "sudo -u", "systemctl reboot"):
             self.assertNotIn(command, script)
+
+    def test_ssh_hook_precedes_early_return_and_clears_node_cache(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            (home / ".local/bin").mkdir(parents=True)
+            (home / ".cargo/bin").mkdir(parents=True)
+            (home / ".bashrc").write_text("return\n")
+            for name, body in {
+                ".local/bin/fnm": """case "$1" in
+    env) echo 'export PATH="$HOME/selected:$PATH"' ;;
+    use) ln -sfn "$HOME/$2" "$HOME/selected" ;;
+    *) exit 1 ;;
+esac""",
+                ".cargo/bin/example": "echo cargo",
+                "system/node": "echo system",
+                "lts/node": "echo lts",
+            }.items():
+                binary = home / name
+                binary.parent.mkdir(exist_ok=True)
+                binary.write_text("#!/bin/bash\n" + body + "\n")
+                binary.chmod(0o755)
+            env = {"HOME": tmp, "PATH": f"{tmp}/system:/usr/bin:/bin"}
+            setup = (GUEST / "path.sh").read_text().split("|| exit 64\n", 1)[1]
+            setup = setup.replace("/usr/local/lib/aibox/bashrc.sh", '"$1"')
+            for _ in range(2):
+                subprocess.run(["bash", "-euc", setup, "setup", GUEST / "bashrc.sh"], env=env, check=True)
+            self.assertEqual((home / ".bashrc").read_text().count("source "), 1)
+            output = subprocess.check_output(["bash", "-euc", """
+                source "$HOME/.bashrc"
+                example
+                node
+                fnm use lts
+                node
+                fnm use system
+                node
+                if fnm invalid; then exit 1; fi
+            """, "ssh", GUEST / "bashrc.sh"], env=env, text=True)
+            self.assertEqual(output, "cargo\nsystem\nlts\nsystem\n")
 
     @unittest.skipIf(os.geteuid() == 0, "Agent hooks intentionally refuse root")
     def test_inventory_does_not_forward_cli_output(self):
