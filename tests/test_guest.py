@@ -47,7 +47,7 @@ class GuestScripts(unittest.TestCase):
         for value in ["", "vibe,vibe", "codex,", ",claude", "none,vibe", "npm:pkg",
                       "codex=1.0", "codex=1.0.0;id", "vibe\nother", "opencode=../dev",
                       "codex=$(id)", "vibe --index x", "other", "codex,,opencode",
-                      "gemini=../agy", "agy", "gemini,gemini", "chatgpt", "claude-desktop"]:
+                      "gemini=../agy", "agy", "gemini,gemini", "chatgpt", "claude-desktop", "antigravity-app"]:
             with self.subTest(value=value):
                 self.assertEqual(self.parse(value).returncode, 64)
 
@@ -126,13 +126,15 @@ esac""",
                               .replace("/usr/share/applications/$launcher", "$HOME/apps/$launcher"))
             (Path(tmp) / "bin").mkdir()
             (Path(tmp) / "apps").mkdir()
-            for package in ("chatgpt", "claude-desktop"):
+            for package in ("chatgpt", "claude-desktop", "antigravity-app"):
                 (Path(tmp) / "bin" / package).symlink_to("/usr/bin/false")
             (Path(tmp) / "apps/chatgpt.desktop").write_text("[Desktop Entry]\n")
+            (Path(tmp) / "apps/antigravity-app.desktop").write_text("[Desktop Entry]\n")
             result = subprocess.check_output(["bash", script], env={"HOME": tmp}, text=True)
             self.assertEqual(json.loads(result),
                              {"codex": "2.12.5", "claude": None, "vibe": None,
-                              "opencode": None, "gemini": "1.6.4", "chatgpt": "26.1.2-1", "claude-desktop": None})
+                              "opencode": None, "gemini": "1.6.4", "chatgpt": "26.1.2-1",
+                              "claude-desktop": None, "antigravity-app": "26.1.2-1"})
 
     @unittest.skipUnless(shutil.which("jq"), "Install jq to simulate Google's release manifest")
     @unittest.skipIf(os.geteuid() == 0, "Agent hooks intentionally refuse root")

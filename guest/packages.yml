@@ -37,6 +37,13 @@ ubuntu:
     - python3-venv
     - python3-apt
     - python3-pip
+    - php-cli
+    - composer
+    - php-curl
+    - php-mbstring
+    - php-xml
+    - php-zip
+    - php-sqlite3
     - nodejs
     - npm
     - rustup
@@ -124,6 +131,13 @@ desktop_repositories:
     key: https://downloads.claude.ai/claude-desktop/key.asc
     fingerprint: 31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE
     packages: [claude-desktop]
+  antigravity-app:
+    url: https://us-central1-apt.pkg.dev/projects/antigravity-auto-updater-dev
+    suite: antigravity-app-debian
+    component: main
+    key: https://us-central1-apt.pkg.dev/doc/repo-signing-key.gpg
+    fingerprint: 35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3
+    packages: [antigravity-app]
 
 # gitlab.com/gitlab-org/cli. Resolve the latest stable release by project ID.
 glab:

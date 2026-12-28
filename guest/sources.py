@@ -172,8 +172,10 @@ def verified_key(repo):
 
 def preferences(repo, priority=990):
     host = urlsplit(repo["url"]).hostname
-    return (f'Package: {" ".join(repo["packages"])}\nPin: origin {host}\nPin-Priority: {priority}\n\n'
-            f"Package: *\nPin: origin {host}\nPin-Priority: -1\n")
+    # Do not block unrelated projects on Google's shared Artifact Registry host.
+    pin = f'release a={repo["suite"]}' if repo["packages"] == ["antigravity-app"] else f"origin {host}"
+    return (f'Package: {" ".join(repo["packages"])}\nPin: {pin}\nPin-Priority: {priority}\n\n'
+            f"Package: *\nPin: {pin}\nPin-Priority: -1\n")
 
 
 def install_repositories(repos, apt_dir=Path("/etc/apt")):
@@ -200,7 +202,9 @@ def desktop_source(repo, apt_dir):
     package, = repo["packages"]
     suffix = ".sources" if package == "chatgpt" else ".list"
     source = apt_dir / "sources.list.d" / (package + suffix)
-    keyring = apt_dir / "keyrings" / ("ai-workspace-" + package + Path(repo["key"]).suffix)
+    # Google serves an ASCII-armored key at a .gpg URL. APT needs the .asc suffix.
+    extension = ".asc" if package == "antigravity-app" else Path(repo["key"]).suffix
+    keyring = apt_dir / "keyrings" / ("ai-workspace-" + package + extension)
     pin = apt_dir / "preferences.d" / ("ai-workspace-" + package)
     if suffix == ".sources":
         entry = (f'Types: deb\nURIs: {repo["url"]}\nSuites: {repo["suite"]}\n'
@@ -211,7 +215,7 @@ def desktop_source(repo, apt_dir):
 
 
 def desktop_files_present(package, usr=Path("/usr")):
-    launcher = "chatgpt.desktop" if package == "chatgpt" else "com.anthropic.Claude.desktop"
+    launcher = "com.anthropic.Claude.desktop" if package == "claude-desktop" else package + ".desktop"
     entry = usr / "share/applications" / launcher
     return os.access(usr / "bin" / package, os.X_OK) and entry.is_file() and entry.stat().st_size > 0
 
@@ -281,6 +285,12 @@ def install_apt(data, group, *, reinstall=False):
                 origins = [origin for origin in candidate.origins if origin.site] if candidate else []
                 if not origins or not all(o.trusted and o.site == host for o in origins):
                     raise ValueError(f"{name}: expected a signed APT candidate from {host}")
+                if name == "antigravity-app":
+                    if not all(o.archive == repo["suite"] for o in origins):
+                        raise ValueError(f"{name}: unexpected Artifact Registry suite")
+                    # The package ships antigravity-app.list as a conffile.
+                    # Keep our signed-by entry on first install and upgrades.
+                    apt_get += ["-o", "Dpkg::Options::=--force-confold"]
                 names.append(name)
     else:
         names = data["ubuntu"][group]

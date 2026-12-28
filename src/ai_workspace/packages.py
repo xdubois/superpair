@@ -10,7 +10,8 @@ from .i18n import _
 CATALOG = ROOT / "guest/packages.yml"
 APT_HOSTS = {"docker": "download.docker.com", "mozilla": "packages.mozilla.org",
              "vscode": "packages.microsoft.com"}
-DESKTOP_HOSTS = {"chatgpt": "persistent.oaistatic.com", "claude-desktop": "downloads.claude.ai"}
+DESKTOP_HOSTS = {"chatgpt": "persistent.oaistatic.com", "claude-desktop": "downloads.claude.ai",
+                 "antigravity-app": "us-central1-apt.pkg.dev"}
 NPM = r"(?:@[a-z0-9][a-z0-9.-]*/)?[a-z0-9][a-z0-9._-]*"
 FINGERPRINT = r"[A-F0-9]{40}"
 
@@ -73,6 +74,12 @@ def validate(data):
         packages(repo["packages"], name + ".packages")
         if name in config.DESKTOP_APPS:
             require(repo["packages"] == [name], name + ".packages")
+        if name == "antigravity-app":
+            # Artifact Registry shares its host and signing key across projects.
+            base = "https://" + hosts[name]
+            require(repo["url"] == base + "/projects/antigravity-auto-updater-dev", name + ".url")
+            require(repo["key"] == base + "/doc/repo-signing-key.gpg", name + ".key")
+            require(repo["suite"] == "antigravity-app-debian", name + ".suite")
 
     glab = data["glab"]
     fields(glab, ("project", "archive", "checksums"), "glab")

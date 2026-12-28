@@ -3,6 +3,7 @@ import datetime
 import json
 import subprocess
 from copy import deepcopy
+from functools import cache
 
 from . import config, graphics, machines, workspace
 from .i18n import _
@@ -10,11 +11,23 @@ from .ui_common import Adw, GLib, Gtk, Sheet, background, button, confirm, icon_
 from gi.repository import GObject
 
 AGENT_LABELS = {"codex": "Codex CLI", "claude": "Claude Code", "vibe": "Mistral Vibe",
-                "opencode": "OpenCode", "gemini": "Antigravity (Gemini)",
-                "chatgpt": "ChatGPT Desktop (Codex)", "claude-desktop": "Claude Desktop"}
+                "opencode": "OpenCode", "gemini": "Antigravity CLI",
+                "chatgpt": "ChatGPT Desktop (Codex)", "claude-desktop": "Claude Desktop",
+                "antigravity-app": "Antigravity App"}
 AGENT_GROUPS = ((_("Command-line agents"), config.CLI_AGENTS), (_("Desktop apps"), config.DESKTOP_APPS))
 RESOURCE_LABELS = {"cpu": _("Virtual CPUs"), "memory": _("Memory (GiB)"), "disk": _("Disk (GiB)")}
 PERIODS = ("off", "daily", "weekly")
+
+
+@cache
+def software_styles(display):
+    # Keep both tool groups and the schedule visible at the default window size.
+    provider = Gtk.CssProvider()
+    provider.load_from_string("""
+        .software-settings row > box.header { min-height: 42px; }
+        .software-settings row > box.header > box.title { margin: 3px 0; border-spacing: 2px; }
+    """)
+    Gtk.StyleContext.add_provider_for_display(display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
 
 def combo(title, items, selected=0):
@@ -102,6 +115,8 @@ def confirm_creation(parent, cfg, action):
 class NewMachine(Sheet):
     def __init__(self, owner, name=""):
         super().__init__(owner, _("New machine"))
+        software_styles(self.get_display())
+        self.body.add_css_class("software-settings")
         cfg = config.from_template()
         self.header.set_title_widget(Adw.WindowTitle(title=self.get_title(), subtitle="Ubuntu Dev · 26.04 LTS"))
         self.body.set_spacing(8)
@@ -430,6 +445,8 @@ class Shares(Editor):
 class Agents(Editor):
     def __init__(self, owner):
         super().__init__(owner, _("Agents, apps and updates"))
+        software_styles(self.get_display())
+        self.body.add_css_class("software-settings")
         self.set_content_height(650)
         self.header.set_title_widget(Adw.WindowTitle(
             title=self.get_title(), subtitle=_("Turning off an agent or app stops updates and keeps its data.")))
