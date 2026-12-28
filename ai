@@ -46,6 +46,9 @@ def arguments(argv):
         if name in ("create", "bootstrap"):
             sub.add_argument("--allow-home-traversal", action="store_true",
                              help=_("allow libvirt-qemu to traverse the home directory if needed"))
+        if name == "bootstrap":
+            sub.add_argument("--new-only", action="store_true",
+                             help=_("stop if a VM with this name already exists"))
     gpu = actions.add_parser("gpu", help=_("view or select the GPU for 3D rendering")).add_subparsers(
         dest="op", required=True)
     gpu.add_parser("list")
@@ -53,6 +56,8 @@ def arguments(argv):
     gpu.add_parser("retry", help=_("retry GPUs on the next VM start"))
     init = actions.add_parser("init", help=_("save a new YAML profile"))
     init.add_argument("--template", choices=config.templates(), default=config.DEFAULT_TEMPLATE)
+    init.add_argument("--agents", metavar=_("LIST"), help=_("agents to install, e.g. codex,claude or none"))
+    init.add_argument("--updates", choices=("off", "daily", "weekly"), help=_("automatic update frequency"))
     profiles = actions.add_parser("profiles", help=_("manage profiles")).add_subparsers(dest="op", required=True)
     profiles.add_parser("list")
     profiles.add_parser("use").add_argument("name", metavar=_("NAME"))
@@ -176,7 +181,18 @@ def main(argv=None):
     if action == "init":
         if config.path(name).exists() or (ws.state_dir(name) / "ssh.conf").exists():
             raise ValueError(_("This profile already exists. Use config edit."))
-        return print(config.save(config.from_template(args.template, name)))
+        cfg = config.from_template(args.template, name)
+        if args.agents is not None:
+            agents = [] if args.agents == "none" else args.agents.split(",")
+            if len(set(agents)) != len(agents) or not set(agents).issubset(config.AGENTS):
+                raise ValueError(_("Choose agents from {agents} without duplicates, or use none.")
+                                 .format(agents=", ".join(config.AGENTS)))
+            cfg["agents"] = {key: key in agents for key in config.AGENTS}
+        if args.updates:
+            cfg["updates"]["enabled"] = args.updates != "off"
+            if args.updates != "off":
+                cfg["updates"]["channel"] = args.updates
+        return print(config.save(cfg, new=True))
     if action == "config":
         return configuration(name, args.op)
     if action == "password":
@@ -225,7 +241,7 @@ def main(argv=None):
     if action in ("create", "bootstrap"):
         if not config.path(name).exists():
             config.save(cfg)
-        if action == "create" or machines.inspect(name)["state"] == "missing":
+        if action == "create" or args.new_only or machines.inspect(name)["state"] == "missing":
             provision.create(cfg, allow_home_traversal=args.allow_home_traversal)
         if action == "create":
             return

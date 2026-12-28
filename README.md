@@ -17,13 +17,13 @@ The trade-off is extra memory, disk space, and a second Ubuntu installation to m
 | [Docker Engine](https://docs.docker.com/learn/content/what-is-a-container/) and Dev Containers | Reproduce a project’s dependencies or run a test suite. Standard Linux containers share their host’s kernel. | A guest kernel and a full desktop for the browser, IDE, and CLI tools. Projects can still use rootless Docker **inside** the VM. |
 | [Docker Sandboxes](https://docs.docker.com/sandboxes/) | Isolate agents in microVMs and control access to projects, credentials, and network destinations. | A persistent GNOME desktop where you can run your own applications and add Linux tools. |
 | [NVIDIA OpenShell](https://docs.nvidia.com/openshell/latest/how-it-works/sandboxes/runtimes) | Manage agent environments through a gateway with multiple runtime options, including microVMs. | A local app that uses the workstation’s libvirt service. The guest handles its own system and agent updates. |
-| [GNOME Boxes](https://apps.gnome.org/Boxes/) or [virt-manager](https://virt-manager.org/) | Install and manage general-purpose VMs. | Templates that set up networking, SSH access, the desktop, and developer tools together. You can still use virt-manager for the console and advanced settings. |
+| [GNOME Boxes](https://apps.gnome.org/Boxes/) or [virt-manager](https://virt-manager.org/) | Install and manage general-purpose VMs. | One template sets up networking, SSH access, the desktop, and developer tools together. You can still use virt-manager for the console and advanced settings. |
 
 ## Quick start
 
 ### If you already have a workspace
 
-1. Open **AI Workspace** from the Ubuntu app menu or run `aibox`. Use the selector at the top to switch profiles.
+1. Open **AI Workspace** from the Ubuntu app menu or run `aibox`. Use the selector at the top to switch machines.
 2. Select **Desktop password** to see the initial password, then **Open desktop**. Sign in as **AI Workspace** (`dev`) using the Swiss French keyboard layout. To change the password, run `passwd` inside the VM. The launcher only stores the original password.
 3. Select **SSH terminal** to work in the same VM from a shell. Both shortcuts start the VM if needed. Closing the console leaves jobs running. To release the VM’s memory, save your work and select **Shut down VM**.
 
@@ -40,7 +40,7 @@ Enable hardware virtualization in your UEFI settings. Your account needs access 
 **Install the local Debian package** if you’ve already [built it from source](#testing-and-packaging). Adjust the path as needed.
 
 ```bash
-sudo apt install ./dist/ai-workspace_1.0.0~rc3_amd64.deb
+sudo apt install ./dist/ai-workspace_1.0.0~rc4_amd64.deb
 kvm-ok
 virsh -c qemu:///system list --all
 ls /dev/dri/renderD*
@@ -61,23 +61,28 @@ sudo apt install python3 python3-yaml python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 \
 
 Run AI Workspace **as your regular user**. If libvirt denies access, check your account permissions and local administration policy. Managing system libvirt gives an account significant privileges. For a source installation, keep the repository in place because the links in `~/.local/bin` and the menu entry point to it. If you have both the package and local shortcuts, run `command -v aibox` to see which one your shell uses.
 
-Select **Create VM** to use the default profile, or **+** to choose a different template. The gear button opens the hardware settings and YAML editor before creation. Keep the window open while the installer downloads several GiB. To follow each step in a terminal, run `aibox bootstrap`.
+### Create a machine
 
-### Choose a template
+Select **Create VM** on first launch, or **+** to add a machine. [Ubuntu Dev](templates/ubuntu-dev.yaml) is the single built-in template. It includes Ubuntu 26.04 LTS, GNOME, 3D acceleration, a private network, and the development tools listed [below](#what-gets-installed).
 
-| Template | vCPUs | RAM | QCOW2 disk | Preinstalled agents | Updates |
-|---|---:|---:|---:|---|---|
-| [ubuntu-dev](templates/ubuntu-dev.yaml) | 8 | 20 GiB | 40 GiB | Codex, Claude Code, Mistral Vibe, OpenCode | Weekly |
-| [ubuntu-minimal](templates/ubuntu-minimal.yaml) | 4 | 8 GiB | 40 GiB | Codex | Weekly |
-| [ubuntu-secure](templates/ubuntu-secure.yaml) | 8 | 20 GiB | 40 GiB | None | Daily |
+1. Give the machine a name using lowercase letters, digits, and hyphens.
+2. Choose any combination of Codex, Claude Code, Mistral Vibe, and OpenCode. All four are selected by default. **Deselect all** leaves you with the desktop and development tools. You can add agents later under **Agents and updates**.
+3. Choose automatic updates (weekly by default) and expand **Resources** to adjust the 8 vCPUs, 20 GiB of RAM, 40 GiB disk, or automatic GPU selection.
+4. Select **Create VM** to review the installation, then **Create and install**. Keep the window open while the installer downloads several GiB. To configure shared folders or edit the YAML first, select **Save settings** and come back to **Create VM** later.
 
-All templates include GNOME, the development tools, and the same initial network policy. With `ubuntu-secure`, you choose your agents later. The disk grows as you use it, up to the configured capacity. Early 20 GiB test profiles keep their original size. Docker images, caches, and snapshots can consume space quickly.
+![New machine dialog with Codex and Mistral Vibe selected](assets/new-machine.png)
 
-The following example creates a profile called `labo`, opens its desktop, then switches the default profile back to `ai-workspace`.
+Each machine gets its own YAML configuration, keys, password, disk, /24 network, filter, and MAC address. The disk grows as you use it, up to its configured capacity. Docker images, caches, and snapshots can consume space quickly.
+
+**Upgrading from a previous version** leaves existing machines and their settings in place, including machines created with the former Minimal and Secure templates. Scripts using those template names need to switch to `ubuntu-dev` or omit `--template`. To reproduce Minimal, choose only Codex and set 4 vCPUs and 8 GiB of RAM. For Secure’s previous defaults, deselect all agents and choose daily updates. Both used the same network and sharing policy as Ubuntu Dev.
+
+### Create a machine from the CLI
+
+The CLI calls a machine’s saved settings a *profile*. Use `--profile` before the command for a one-time selection. The GTK selector and `profiles use` save the active machine.
 
 ```bash
 aibox templates
-aibox --profile labo init --template ubuntu-minimal
+aibox --profile labo init --agents codex,claude --updates weekly
 aibox --profile labo config edit
 aibox --profile labo bootstrap
 aibox profiles list
@@ -86,7 +91,7 @@ aibox desktop
 aibox profiles use ai-workspace
 ```
 
-Place `--profile` before the command to select a profile for that invocation only. The GTK selector and `profiles use` save your choice. Each VM gets its own keys, password, disk, /24 network, filter, and MAC address. Profile names use lowercase letters, digits, and hyphens. Creation stops if a matching machine or local keys already exist.
+`init` only saves the YAML. Omit `--agents` to use the template defaults, pass a comma-separated list of `codex`, `claude`, `vibe`, and `opencode`, or use `--agents none`. The update choices are `off`, `daily`, and `weekly`. Use `bootstrap --new-only` to stop if a VM of the same name already exists.
 
 ## Everyday commands
 
@@ -134,7 +139,7 @@ Open **⚙ Settings → File locations** to view and copy the current profile’
 | Private data for other profiles | `~/.local/share/ai-workspace/profiles/<name>/` |
 | Downloaded Ubuntu image and GPU detection cache | `~/.cache/ai-workspace/` |
 
-`~` is the home directory of the account running AI Workspace. Set `XDG_CONFIG_HOME` and `XDG_CACHE_HOME` to change the configuration and cache directories. The templates in the repository supply defaults when you create a profile. Upgrading the package leaves existing YAML files in place. VM storage directories are excluded from VirtioFS sharing.
+`~` is the home directory of the account running AI Workspace. Set `XDG_CONFIG_HOME` and `XDG_CACHE_HOME` to change the configuration and cache directories. The Ubuntu Dev template supplies the initial settings. Upgrading the package leaves existing YAML files in place. VM storage directories are excluded from VirtioFS sharing.
 
 **Existing VMs** created before RC2 keep their volumes in `/var/lib/libvirt/images/<name>/`. AI Workspace checks the path registered in libvirt and leaves existing disks in place. Renaming directories or moving files by hand can break the absolute paths in domain, storage pool, and snapshot definitions.
 
@@ -290,10 +295,10 @@ sudo apt install libgtk-4-bin jq dpkg python3-babel
 /usr/bin/python3 -m unittest discover -s tests -v
 ./tests/ui.sh
 ./scripts/build-deb.sh
-apt-get -s --no-remove install ./dist/ai-workspace_1.0.0~rc3_amd64.deb
+apt-get -s --no-remove install ./dist/ai-workspace_1.0.0~rc4_amd64.deb
 ```
 
-The GTK test runs in both languages on a private Broadway display with a simulated VM. Run `AI_UI_CAPTURE=assets/launcher.png ./tests/ui.sh` to reproduce the panel screenshot. [CI](.github/workflows/ci.yml) runs the tests that work without a VM and checks the Debian package. The package includes the application, scripts, templates, and launcher. Installing it leaves VM creation to you.
+The GTK test runs in both languages on a private Broadway display with a simulated VM. Run `AI_UI_CAPTURE=assets/launcher.png AI_UI_NEW=assets/new-machine.png ./tests/ui.sh` to reproduce the screenshots. [CI](.github/workflows/ci.yml) runs the tests that work without a VM and checks the Debian package. The package includes the application, scripts, Ubuntu Dev template, and launcher. Installing it leaves VM creation to you.
 
 On a KVM test host, `aibox check` uses a real VM. `/usr/bin/python3 tests/live.py` expects the default profile to be running with its original configuration and no shared folders. It checks both SSH identities and tests whether the guest can reach a temporary listener on the host bridge. The tests need no provider accounts and make no inference API calls.
 
@@ -303,12 +308,12 @@ The host application uses Python’s gettext library. English strings live in th
 
 ## Roadmap
 
-| Milestone | Available in 1.0.0~rc3 |
+| Milestone | Available in 1.0.0~rc4 |
 |---|---|
 | 0.2 · Desktop and configuration | Ubuntu GNOME on Wayland, hardware 3D, validated YAML, and live resource readings from libvirt. |
 | 0.3 · Control panel | YAML editor, hardware and SPICE settings, and VirtioFS folders with read-only access by default. |
 | 0.4 · Maintenance | Installation and inventory for all four agents, individual and scheduled updates, browser and GPU tests. |
-| 0.5 · Profiles | Templates, separate identities and networks, and creation and restoration of cold snapshots. |
+| 0.5 · Machines | Separate identities and networks, configurable agents, and creation and restoration of cold snapshots. |
 | 1.0 · Distribution | First-run wizard, unified CLI, documentation, GTK tests, English and French localization, and a local Debian package. |
 
 Before publication, the project still needs a license, a verified CI run on the remote repository, and testing on Intel and NVIDIA workstations without an AMD GPU. The package installs scripts that fetch tools from their publishers. Each tool remains subject to its own terms of use.

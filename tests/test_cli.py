@@ -36,14 +36,48 @@ class CommandLine(unittest.TestCase):
         return stream.getvalue()
 
     def test_create_and_select(self):
-        self.cli("--profile", "alpha", "init", "--template", "ubuntu-minimal")
-        self.assertEqual(config.load("alpha")["resources"]["memory"], 8)
+        self.assertEqual(self.cli("templates"), "ubuntu-dev\n")
+        self.cli("--profile", "alpha", "init", "--template", "ubuntu-dev")
+        self.assertEqual(config.load("alpha")["resources"]["memory"], 20)
+        self.assertTrue(all(config.load("alpha")["agents"].values()))
         with self.assertRaises(ValueError):
             self.cli("--profile", "alpha", "init")
         self.cli("profiles", "use", "alpha")
         self.assertEqual(self.cli("config", "path").strip(), str(config.path("alpha")))
         self.assertIn("* alpha", self.cli("profiles", "list"))
         self.assertEqual(self.cli("--profile", ws.NAME, "config", "path").strip(), str(config.path()))
+
+    def test_customize_ubuntu_dev(self):
+        for name, selection, schedule in (("empty", "none", "off"), ("pair", "claude,vibe", "daily")):
+            with self.subTest(name=name):
+                self.cli("--profile", name, "init", "--agents", selection, "--updates", schedule)
+                cfg = config.load(name)
+                self.assertEqual(remote.selected(cfg), selection)
+                self.assertEqual(remote.frequency(cfg), schedule)
+                self.assertEqual(cfg["graphics"]["gpu"], "auto")
+                self.assertEqual(cfg["resources"], dict(cpu=8, memory=20, disk=40))
+                with patch.object(remote, "deploy"), patch.object(remote, "run") as run:
+                    remote.agents(cfg, "install")
+                    run.assert_called_once_with(name, "bash", remote.LIB + "/post-install.sh",
+                                                selection, schedule, "install", admin=True)
+        self.assertTrue(all(config.load()["agents"].values()))
+
+    def test_reject_bad_agent_selection_without_saving(self):
+        for selection in ("", "none,claude", "opencode,", "codex,codex", "unknown"):
+            with self.subTest(selection=selection), self.assertRaises(ValueError):
+                self.cli("init", "--agents", selection)
+        self.assertFalse(config.path().exists())
+
+    def test_new_only_cannot_reinstall_an_existing_machine(self):
+        config.save(config.load())
+        with patch.object(machines, "inspect", return_value={"state": "running"}), \
+                patch.object(provision, "preflight", side_effect=RuntimeError("duplicate")) as preflight, \
+                patch.object(remote, "start") as start, patch.object(remote, "setup") as setup:
+            with self.assertRaisesRegex(RuntimeError, "duplicate"):
+                self.cli("bootstrap", "--new-only")
+            preflight.assert_called_once()
+            start.assert_not_called()
+            setup.assert_not_called()
 
     def test_bootstrap_runs_twice_without_recreating(self):
         with patch.object(machines, "inspect", side_effect=[{"state": "missing"}, {"state": "running"}]), \
@@ -114,7 +148,8 @@ class CommandLine(unittest.TestCase):
             self.cli("password")
 
     def test_agents_schedule_and_selection(self):
-        cfg = config.from_template("ubuntu-minimal")
+        cfg = config.from_template()
+        cfg["agents"] = {key: key == "codex" for key in config.AGENTS}
         cfg["updates"]["enabled"] = False
         with patch.object(remote, "deploy"), patch.object(remote, "run") as run:
             remote.agents(cfg, "install")

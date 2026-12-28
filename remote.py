@@ -68,7 +68,7 @@ chmod 0644 {LIB}/*.sh {LIB}/*.py
 def agents(cfg, mode, agent=None):
     name = cfg["name"]
     if agent is not None and (agent not in config.AGENTS or not cfg["agents"][agent]):
-        raise ValueError(_("Select this agent in the profile before updating it."))
+        raise ValueError(_("Select this agent in the machine settings before updating it."))
     deploy(name)
     run(name, "bash", LIB + "/post-install.sh", agent or selected(cfg), frequency(cfg), mode, admin=True)
 

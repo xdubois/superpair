@@ -7,7 +7,7 @@ import workspace
 from i18n import _
 from install import APP_ID
 from ui_common import Adw, GLib, Gtk, Pango, background, button, confirm, icon_button, label, row
-from ui_preferences import Agents, Hardware, NewProfile, Shares, Snapshots
+from ui_preferences import Agents, Hardware, NewMachine, Shares, Snapshots, confirm_creation, sharing_summary
 from gi.repository import Gio
 
 
@@ -47,10 +47,10 @@ class Window(Adw.ApplicationWindow):
         self.toast.set_child(toolbar)
         header = Adw.HeaderBar()
         header.set_title_widget(label("AI Workspace", "heading"))
-        self.settings = icon_button("emblem-system-symbolic", _("Profile settings"),
+        self.settings = icon_button("emblem-system-symbolic", _("Machine settings"),
                                     lambda: self.sheet(Hardware))
         header.pack_start(self.settings)
-        self.add_profile = icon_button("list-add-symbolic", _("New profile"), lambda: self.sheet(NewProfile))
+        self.add_profile = icon_button("list-add-symbolic", _("New machine"), lambda: self.sheet(NewMachine))
         header.pack_start(self.add_profile)
         toolbar.add_top_bar(header)
         self.notice = Adw.Banner(use_markup=False)
@@ -73,7 +73,7 @@ class Window(Adw.ApplicationWindow):
         info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3,
                        valign=Gtk.Align.CENTER, hexpand=True)
         self.choose = Gtk.MenuButton(css_classes=["flat"], halign=Gtk.Align.START,
-                                     tooltip_text=_("Switch profile"))
+                                     tooltip_text=_("Switch machine"))
         self.choose.set_create_popup_func(self.profile_menu)
         self.name = label(self.profile, "title-2", ellipsize=Pango.EllipsizeMode.END, max_width_chars=22)
         self.choose.set_child(self.name)
@@ -145,7 +145,7 @@ class Window(Adw.ApplicationWindow):
                           lambda n=name: (popover.popdown(), self.select(n)), "flat")
             box.append(item)
         box.append(Gtk.Separator())
-        box.append(button(_("New profile…"), lambda: (popover.popdown(), self.sheet(NewProfile)), "flat"))
+        box.append(button(_("New machine…"), lambda: (popover.popdown(), self.sheet(NewMachine)), "flat"))
         menu.set_popover(popover)
         popover.connect("closed", lambda *_args: menu.set_popover(None))
 
@@ -164,10 +164,11 @@ class Window(Adw.ApplicationWindow):
         self.changes = {}
         self.paint()
         self.reload()
+        return True
 
-    def sheet(self, editor):
+    def sheet(self, editor, *args):
         try:
-            editor(self).present(self)
+            editor(self, *args).present(self)
         except (OSError, ValueError, RuntimeError) as exc:
             self.error(str(exc))
 
@@ -208,50 +209,34 @@ class Window(Adw.ApplicationWindow):
 
     def open_desktop(self):
         if self.status == "missing":
-            self.bootstrap()
+            if not config.path(self.profile).exists():
+                self.sheet(NewMachine, self.profile)
+            else:
+                draft = self.cfg
+                confirm_creation(self, draft, lambda: self.create_machine(draft))
         elif self.status == "running":
             self.launch("desktop")
         elif self.status in ("paused", "shut off"):
             self.command(["start"], _("VM started"), then=lambda: self.launch("desktop"))
 
-    def bootstrap(self):
-        spec = self.cfg["resources"]
-        details = [_("Profile {profile} will use {cpu} vCPU, {memory} GiB of RAM and a {disk} GiB disk.")
-                   .format(profile=self.profile, **spec)]
-        if self.cfg["shared_folders"]:
-            details.append(self.sharing_summary())
-        details.append(_("Ubuntu, GNOME and development tools will be downloaded. "
-                         "Volumes will be stored in {path}.").format(path=workspace.pool_path(self.profile)))
-        details.append(_("If needed, libvirt-qemu will get permission to traverse your home folder "
-                         "and the folders leading to the volumes without listing their contents."))
-        details.append(_("Setup will add shortcuts and SSH aliases on the host. Keep this window open."))
-        confirm(self, _("Create VM?"), "\n\n".join(details), _("Create and install"),
-                self.checked_command(["bootstrap", "--allow-home-traversal"], _("VM configured")))
+    def create_machine(self, draft):
+        self.checked_command(draft, ["bootstrap", "--new-only", "--allow-home-traversal"],
+                             _("VM configured"))
 
-    def sharing_summary(self):
-        folders = self.cfg["shared_folders"]
-        writable = sum(not share["readonly"] for share in folders)
-        return _("Shared folders   {total} total, {writable} writable").format(total=len(folders), writable=writable)
-
-    def checked_command(self, args, success):
+    def checked_command(self, draft, args, success):
         """Bind confirmation to the YAML that was shown in the dialog."""
-        draft = self.cfg
-
-        def execute():
-            try:
-                if draft != config.load(self.profile):
-                    return self.error(_("The file has changed. Review the settings before continuing."))
-            except (OSError, ValueError) as exc:
-                return self.error(str(exc))
-            self.command(args, success)
-
-        return execute
+        try:
+            if draft != config.load(self.profile):
+                return self.error(_("The file has changed. Review the settings before continuing."))
+        except (OSError, ValueError) as exc:
+            return self.error(str(exc))
+        self.command(args, success)
 
     def apply(self):
         if self.status != "shut off":
             return self.message(_("Shut down the VM before applying these settings."))
         if any(key.startswith("network.") for key in self.changes):
-            return self.error(_("The profile network differs from the VM network. "
+            return self.error(_("The saved network differs from the VM network. "
                                 "Restore the original network settings."))
         details = []
         for key, title in (("resources.cpu", "vCPU"), ("resources.memory", _("RAM in GiB")),
@@ -270,11 +255,12 @@ class Window(Adw.ApplicationWindow):
             old, new = self.changes["graphics.gpu"]
             details.append(f"GPU   {old or '—'} → {new}")
         if "shared_folders" in self.changes:
-            details.append(self.sharing_summary())
+            details.append(sharing_summary(self.cfg))
         if "resources.disk" in self.changes:
             details.append("\n" + _("Increasing the disk size is irreversible."))
+        draft = self.cfg
         confirm(self, _("Apply settings?"), "\n".join(details), _("Apply"),
-                self.checked_command(["config", "apply"], _("Settings applied")))
+                lambda: self.checked_command(draft, ["config", "apply"], _("Settings applied")))
 
     def notice_action(self, *_args):
         if self.problem:
@@ -376,14 +362,14 @@ class Window(Adw.ApplicationWindow):
         if self.busy:
             notice = self.progress
         elif self.problem:
-            notice, action = _("Could not read the profile or VM status"), _("Details")
+            notice, action = _("Could not read the settings or VM status"), _("Details")
         elif incompatible:
             notice, action = _("Shut down the VM to enable the required 3D acceleration."), _("Shut down")
         elif self.changes or self.live.get("accel3d") is False and not missing:
             if self.status == "shut off":
-                notice, action = _("Profile changes are ready to apply"), _("Apply")
+                notice, action = _("Settings are ready to apply"), _("Apply")
             else:
-                notice = _("Shut down the VM to apply profile changes.")
+                notice = _("Shut down the VM to apply the changes.")
                 action = _("Shut down") if running else None
         self.notice.set_button_label(action)
         self.notice.set_title(notice)
@@ -432,7 +418,7 @@ def run(initial_profile=None):
         if window.profile != profile:
             if window.busy or window.get_visible_dialog():
                 window.present()
-                window.message(_("Finish the current operation before switching profiles."))
+                window.message(_("Finish the current operation before switching machines."))
                 return 1
             window.select(profile, persist=False)
         window.present()

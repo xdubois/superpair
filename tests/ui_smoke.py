@@ -14,7 +14,7 @@ import graphics
 import machines
 import workspace
 from launcher import Adw, GLib, Gtk
-from ui_preferences import Agents, Hardware, Locations, NewProfile, Shares, Snapshots, YamlEditor
+from ui_preferences import Agents, Hardware, Locations, NewMachine, Shares, Snapshots, YamlEditor
 from gi.repository import Gio
 
 
@@ -24,8 +24,8 @@ def spin(delay=120):
     loop.run()
 
 
-def render(window, paint):
-    if target := os.environ.get("AI_UI_CAPTURE"):
+def render(window, paint, key="AI_UI_CAPTURE"):
+    if target := os.environ.get(key):
         snapshot = Gtk.Snapshot()
         paint.snapshot(snapshot, window.get_width(), window.get_height())
         node = snapshot.to_node()
@@ -58,6 +58,20 @@ def check():
         config.save(config.load())
         execute.return_value.returncode = 0
         execute.return_value.stdout = json.dumps([{"name": "codex", "version": "1.2.3"}])
+        # A standalone dialog gets its own first frame on headless Broadway.
+        capture_key = "AI_UI_NEW_FR" if fr else "AI_UI_NEW"
+        if os.environ.get(capture_key):
+            preview = NewMachine(None, "labo")
+            preview.agents["claude"].set_active(False)
+            preview.agents["opencode"].set_active(False)
+            preview.present(None)
+            root_window = preview.get_root()
+            preview_paint = Gtk.WidgetPaintable.new(root_window)
+            spin(650)
+            render(root_window, preview_paint, capture_key)
+            preview.force_close()
+            spin()
+
         window = launcher.Window(app)
         window.cfg = config.load()
         window.live = live
@@ -203,14 +217,34 @@ def check():
                 window.choose.popdown()
                 spin()
 
-            create = open_sheet(NewProfile)
+            assert window.add_profile.get_tooltip_text() == ("Nouvelle machine" if fr else "New machine")
+            create = open_sheet(NewMachine)
+            assert create.get_title() == ("Nouvelle machine" if fr else "New machine")
+            assert all(field.get_active() for field in create.agents.values())
             create.name.set_text("test-gnome")
+            create.toggle.emit("clicked")
+            assert not any(field.get_active() for field in create.agents.values())
+            create.toggle.emit("clicked")
+            assert all(field.get_active() for field in create.agents.values())
+            create.agents["claude"].set_active(False)
+            create.agents["opencode"].set_active(False)
+            create.hardware.set_expanded(True)
+            create.resources["cpu"].set_value(4)
+            create.gpu.set_selected(1)
+            create.period.set_selected(1)
+            assert "4 vCPU" in create.hardware.get_subtitle()
+            spin()
             live.clear()
             live["state"] = "missing"
             create.save()
             spin()
             assert config.active_name() == "test-gnome"
             assert window.profile == "test-gnome"
+            saved = config.load("test-gnome")
+            assert saved["agents"] == dict(codex=True, claude=False, vibe=True, opencode=False)
+            assert saved["resources"]["cpu"] == 4
+            assert saved["graphics"]["gpu"] == "power-save"
+            assert saved["updates"] == dict(enabled=True, channel="daily")
             assert window.status == "missing"
             assert not window.terminal.get_visible()
             assert window.desktop.get_sensitive()
@@ -218,10 +252,60 @@ def check():
             window.desktop.emit("clicked")
             dialog = window.get_visible_dialog()
             assert ("40 Gio" if fr else "40 GiB") in dialog.get_body()
+            assert "Mistral Vibe" in dialog.get_body() and "Claude Code" not in dialog.get_body()
             dialog.emit("response", "yes")
-            assert command.call_args.args[0] == ["bootstrap", "--allow-home-traversal"]
+            bootstrap = ["bootstrap", "--new-only", "--allow-home-traversal"]
+            assert command.call_args.args[0] == bootstrap
             dialog.force_close()
             spin()
+
+            command.reset_mock()
+            window.add_profile.emit("clicked")
+            spin()
+            create = window.get_visible_dialog()
+            assert isinstance(create, NewMachine)
+            create.name.set_text("test-gnome")
+            create.review()
+            assert create.error.get_visible()
+            assert saved == config.load("test-gnome")
+            create.name.set_text("empty")
+            create.period.set_selected(0)
+            create.toggle.emit("clicked")
+            create.review()
+            spin()
+            dialog = window.get_visible_dialog()
+            assert ("Aucun agent" if fr else "No preinstalled agents") in dialog.get_body()
+            dialog.emit("response", "no")
+            dialog.force_close()
+            spin()
+            assert window.get_visible_dialog() == create
+            assert not config.path("empty").exists()
+            command.assert_not_called()
+            create.review()
+            spin()
+            dialog = window.get_visible_dialog()
+            dialog.emit("response", "yes")
+            dialog.force_close()
+            spin()
+            assert command.call_args.args[0] == bootstrap
+            assert window.profile == config.active_name() == "empty"
+            assert not any(config.load("empty")["agents"].values())
+            assert not config.load("empty")["updates"]["enabled"]
+            assert saved == config.load("test-gnome")
+
+            # On a fresh install the main Create VM button also offers the agent choices.
+            with patch.object(config, "BASE", Path(root) / "fresh"):
+                window.select(config.DEFAULT_NAME)
+                spin()
+                window.desktop.emit("clicked")
+                spin()
+                create = window.get_visible_dialog()
+                assert isinstance(create, NewMachine)
+                assert create.name.get_text() == config.DEFAULT_NAME
+                assert create.draft() == config.load()
+                create.force_close()
+                spin()
+                assert not config.path().exists()
         window.close()
         opened = []
 

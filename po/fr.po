@@ -72,8 +72,12 @@ msgid "AI Workspace · Isolated local Ubuntu desktop"
 msgstr "AI Workspace · Bureau Ubuntu local isolé"
 
 #: ui_preferences.py
-msgid "Active profile selection"
-msgstr "Sélection du profil actif"
+msgid "AI agents"
+msgstr "Agents IA"
+
+#: ui_preferences.py
+msgid "Active machine"
+msgstr "Machine active"
 
 #: ui_preferences.py
 msgid "Add…"
@@ -95,6 +99,11 @@ msgstr ""
 "Les agents voient le contenu des dossiers partagés. Un dossier en écriture peut être modifié ou "
 "supprimé depuis la machine. Applique les changements à l’arrêt."
 
+#: ui_preferences.py
+#, python-brace-format
+msgid "Agents to install · {agents}"
+msgstr "Agents à installer · {agents}"
+
 #: ai
 msgid "Aibox will retry the GPUs on the next cold start."
 msgstr "Nouvel essai au prochain démarrage à froid."
@@ -113,8 +122,8 @@ msgid "Another deployment is in progress."
 msgstr "Un autre déploiement est en cours."
 
 #: config.py
-msgid "Another profile already uses this subnet or MAC address."
-msgstr "Ce sous-réseau ou cette adresse MAC appartient à un autre profil."
+msgid "Another machine already uses this subnet or MAC address."
+msgstr "Une autre machine utilise déjà ce sous-réseau ou cette adresse MAC."
 
 #: remote.py
 msgid "Applications"
@@ -185,6 +194,11 @@ msgstr "Vérification de la 3D, du bureau et des outils…"
 msgid "Choose a non-hidden folder in your home directory."
 msgstr "Choisis un dossier personnel non masqué."
 
+#: ai
+#, python-brace-format
+msgid "Choose agents from {agents} without duplicates, or use none."
+msgstr "Choisir parmi {agents} sans doublons, ou utiliser none."
+
 #: config.py
 msgid "Choose an existing, non-hidden folder inside your home directory without symbolic links."
 msgstr "Choisir un sous-dossier existant non masqué du dossier personnel sans lien symbolique."
@@ -227,22 +241,22 @@ msgid "Copy path"
 msgstr "Copier le chemin"
 
 #: launcher.py
-msgid "Could not read the profile or VM status"
-msgstr "Lecture du profil ou de la machine impossible"
+msgid "Could not read the settings or VM status"
+msgstr "Impossible de lire les réglages ou l’état de la machine"
 
-#: launcher.py
+#: ui_preferences.py
 msgid "Create VM?"
 msgstr "Créer la machine ?"
 
-#: launcher.py
+#: launcher.py ui_preferences.py
 msgid "Create VM…"
 msgstr "Créer la machine…"
 
 #: ui_preferences.py
-msgid "Create a new profile to use a different VM name."
-msgstr "Utilise un nouveau profil pour changer le nom de la machine."
+msgid "Create a new machine to use a different name."
+msgstr "Crée une autre machine pour utiliser un nom différent."
 
-#: launcher.py
+#: ui_preferences.py
 msgid "Create and install"
 msgstr "Créer et installer"
 
@@ -270,6 +284,10 @@ msgstr "Topologie CPU personnalisée. Modifier les vCPU dans virt-manager."
 #: ui_preferences.py
 msgid "Daily"
 msgstr "Chaque jour"
+
+#: ui_preferences.py
+msgid "Deselect all"
+msgstr "Tout désélectionner"
 
 #: remote.py
 msgid "Desktop"
@@ -365,16 +383,12 @@ msgid "Files will be created in these locations."
 msgstr "Les fichiers seront créés à ces emplacements."
 
 #: launcher.py
-msgid "Finish the current operation before switching profiles."
-msgstr "Termine l’opération en cours avant de changer de profil."
+msgid "Finish the current operation before switching machines."
+msgstr "Termine l’opération en cours avant de changer de machine."
 
 #: ui_preferences.py
 msgid "Frequency"
 msgstr "Fréquence"
-
-#: ui_preferences.py
-msgid "GNOME desktop, 3D acceleration and a private network."
-msgstr "Bureau GNOME, accélération 3D et réseau privé."
 
 #: ai
 msgid "GPU selection saved. The change takes effect on the next cold start."
@@ -393,7 +407,7 @@ msgstr "Accélération graphique"
 msgid "Hardware changes take effect when the VM is off."
 msgstr "Les changements matériels s’appliquent une fois la machine éteinte."
 
-#: launcher.py
+#: ui_preferences.py
 msgid ""
 "If needed, libvirt-qemu will get permission to traverse your home folder and the folders leading "
 "to the volumes without listing their contents."
@@ -456,6 +470,10 @@ msgstr "Ne mets aucun secret ici. Les commentaires ne sont pas conservés."
 msgid "LABEL"
 msgstr "NOM"
 
+#: ai
+msgid "LIST"
+msgstr "LISTE"
+
 #: provision.py
 #, python-brace-format
 msgid "Local state already exists in {state}. Do not overwrite the keys."
@@ -464,6 +482,19 @@ msgstr "État existant dans {state}. Ne pas écraser les clés."
 #: ai
 msgid "Local state is missing. Apply the settings from the account that created the VM."
 msgstr "État local absent. Appliquer depuis le compte qui a créé la VM."
+
+#: ui_preferences.py
+msgid "Machine name"
+msgstr "Nom de la machine"
+
+#: config.py
+#, python-brace-format
+msgid "Machine not found ({name})."
+msgstr "Machine introuvable ({name})."
+
+#: launcher.py
+msgid "Machine settings"
+msgstr "Paramètres de la machine"
 
 #: ui_preferences.py
 msgid "Maintenance"
@@ -515,12 +546,12 @@ msgid "Network"
 msgstr "Réseau"
 
 #: launcher.py ui_preferences.py
-msgid "New profile"
-msgstr "Nouveau profil"
+msgid "New machine"
+msgstr "Nouvelle machine"
 
 #: launcher.py
-msgid "New profile…"
-msgstr "Nouveau profil…"
+msgid "New machine…"
+msgstr "Nouvelle machine…"
 
 #: ui_preferences.py
 msgid "New snapshot"
@@ -540,8 +571,8 @@ msgid "No hardware changes."
 msgstr "Aucun écart matériel."
 
 #: config.py
-msgid "No more subnets are available for profiles."
-msgstr "Plus de sous-réseaux disponibles pour les profils."
+msgid "No more subnets are available for new machines."
+msgstr "Aucun sous-réseau disponible pour de nouvelles machines."
 
 #: ui_preferences.py
 msgid "No preinstalled agents"
@@ -599,43 +630,9 @@ msgstr "Économie d’énergie"
 msgid "Private credentials"
 msgstr "Accès privés"
 
-#: ui_preferences.py
-msgid "Profile and credentials"
-msgstr "Profil et accès"
-
-#: launcher.py
-msgid "Profile changes are ready to apply"
-msgstr "Des réglages du profil restent à appliquer"
-
-#: ui_preferences.py
-msgid "Profile name"
-msgstr "Nom du profil"
-
-#: config.py
-#, python-brace-format
-msgid "Profile not found ({name})."
-msgstr "Profil introuvable ({name})."
-
-#: ui_preferences.py
-msgid "Profile saved"
-msgstr "Profil enregistré"
-
-#: ui_preferences.py
-msgid "Profile saved. Select “Create VM” to start setup."
-msgstr "Profil enregistré. Choisis « Créer la machine » pour lancer l’installation."
-
 #: ai
 msgid "Profile selection"
 msgstr "Sélection du profil"
-
-#: launcher.py
-msgid "Profile settings"
-msgstr "Configuration du profil"
-
-#: launcher.py
-#, python-brace-format
-msgid "Profile {profile} will use {cpu} vCPU, {memory} GiB of RAM and a {disk} GiB disk."
-msgstr "Le profil {profile} utilisera {cpu} vCPU, {memory} Gio de RAM et un disque de {disk} Gio."
 
 #: launcher.py
 msgid "RAM in GiB"
@@ -659,8 +656,8 @@ msgid "Ready. Run aibox --profile {name} desktop or aibox --profile {name} ssh."
 msgstr "Prêt. Lancer aibox --profile {name} desktop ou aibox --profile {name} ssh."
 
 #: ui_preferences.py
-msgid "Remove from profile"
-msgstr "Retirer du profil"
+msgid "Remove from machine"
+msgstr "Retirer de la machine"
 
 #: launcher.py
 msgid "Requesting shutdown…"
@@ -727,8 +724,8 @@ msgid "Save"
 msgstr "Enregistrer"
 
 #: ui_preferences.py
-msgid "Save profile"
-msgstr "Enregistrer le profil"
+msgid "Save settings"
+msgstr "Enregistrer"
 
 #: ui_preferences.py
 msgid "Save your changes before opening the YAML editor."
@@ -746,9 +743,13 @@ msgstr "Enregistre ton travail. Les sessions SSH seront fermées."
 msgid "Select a folder"
 msgstr "Choisir un dossier"
 
+#: ui_preferences.py
+msgid "Select all"
+msgstr "Tout sélectionner"
+
 #: remote.py
-msgid "Select this agent in the profile before updating it."
-msgstr "Sélectionner cet agent dans le profil avant sa mise à jour."
+msgid "Select this agent in the machine settings before updating it."
+msgstr "Sélectionne cet agent dans les réglages de la machine avant de le mettre à jour."
 
 #: ui_preferences.py
 msgid "Selection and schedule synced"
@@ -762,6 +763,10 @@ msgstr "Prévoir updates.enabled (true/false) et updates.channel (daily ou weekl
 msgid "Settings"
 msgstr "Configuration"
 
+#: ui_preferences.py
+msgid "Settings and credentials"
+msgstr "Réglages et identifiants"
+
 #: launcher.py
 msgid "Settings applied"
 msgstr "Configuration appliquée"
@@ -771,6 +776,18 @@ msgid "Settings applied."
 msgstr "Configuration appliquée."
 
 #: launcher.py
+msgid "Settings are ready to apply"
+msgstr "Les réglages sont prêts à être appliqués"
+
+#: ui_preferences.py
+msgid "Settings saved"
+msgstr "Réglages enregistrés"
+
+#: ui_preferences.py
+msgid "Settings saved. Select “Create VM” to start setup."
+msgstr "Réglages enregistrés. Choisis « Créer la machine » pour lancer l’installation."
+
+#: ui_preferences.py
 msgid "Setup will add shortcuts and SSH aliases on the host. Keep this window open."
 msgstr "L’installation ajoutera les raccourcis et les alias SSH sur le poste. Garde la fenêtre ouverte."
 
@@ -782,7 +799,7 @@ msgstr "Presse-papiers partagé"
 msgid "Shared folders"
 msgstr "Dossiers partagés"
 
-#: launcher.py
+#: ui_preferences.py
 #, python-brace-format
 msgid "Shared folders   {total} total, {writable} writable"
 msgstr "Dossiers partagés   {total} dont {writable} en écriture"
@@ -820,8 +837,8 @@ msgid "Shut down the VM before this operation."
 msgstr "Éteindre la machine avant cette opération."
 
 #: launcher.py
-msgid "Shut down the VM to apply profile changes."
-msgstr "Éteins la machine pour appliquer les réglages du profil."
+msgid "Shut down the VM to apply the changes."
+msgstr "Éteins la machine pour appliquer les changements."
 
 #: graphics.py
 msgid "Shut down the VM to enable 3D acceleration."
@@ -889,8 +906,8 @@ msgid "Subnet {network} overlaps route {dst}."
 msgstr "Le sous-réseau {network} chevauche la route {dst}."
 
 #: launcher.py
-msgid "Switch profile"
-msgstr "Changer de profil"
+msgid "Switch machine"
+msgstr "Changer de machine"
 
 #: ui_preferences.py
 msgid "Sync"
@@ -915,10 +932,6 @@ msgstr "Système"
 #: ai
 msgid "TEXT"
 msgstr "TEXTE"
-
-#: ui_preferences.py
-msgid "Template"
-msgstr "Modèle"
 
 #: machines.py
 msgid "The CPU or memory definition is missing."
@@ -955,6 +968,15 @@ msgstr "Alias existant, configuration préservée ({alias})."
 msgid "The command {command} is already in use."
 msgstr "La commande {command} est déjà utilisée."
 
+#: config.py
+#, python-brace-format
+msgid "The configuration must be a regular YAML file of at most 64 KiB ({file})."
+msgstr "La configuration doit être un fichier YAML ordinaire de 64 Kio au maximum ({file})."
+
+#: config.py
+msgid "The configuration must contain at most 64 KiB of YAML text."
+msgstr "La configuration YAML est limitée à 64 Kio."
+
 #: ui_preferences.py
 msgid "The credentials folder contains private keys and the initial password."
 msgstr "Le dossier des accès contient les clés privées et le mot de passe initial."
@@ -968,7 +990,7 @@ msgstr "Le dossier {pool} existe déjà. Création annulée."
 msgid "The file has changed. Reopen settings before continuing."
 msgstr "Le fichier a changé. Rouvre les réglages avant de poursuivre."
 
-#: launcher.py
+#: launcher.py ui_preferences.py
 msgid "The file has changed. Review the settings before continuing."
 msgstr "Le fichier a changé. Vérifie les réglages avant de continuer."
 
@@ -979,6 +1001,11 @@ msgstr "Écarts entre libvirt et le YAML."
 #: provision.py
 msgid "The libvirt-qemu account is missing. Check libvirt-daemon-system."
 msgstr "Compte libvirt-qemu introuvable. Vérifier libvirt-daemon-system."
+
+#: config.py
+#, python-brace-format
+msgid "The machine name must match the file name ({name})."
+msgstr "Le nom de la machine doit correspondre au nom du fichier ({name})."
 
 #: machines.py
 msgid "The network is fixed when the VM is created. Restore the original settings."
@@ -993,26 +1020,12 @@ msgid "The profile changed while you were editing it."
 msgstr "Le profil a été modifié pendant l’édition."
 
 #: config.py
-#, python-brace-format
-msgid "The profile must be a regular YAML file of at most 64 KiB ({file})."
-msgstr "Le profil doit être un fichier YAML ordinaire de 64 Kio au maximum ({file})."
-
-#: config.py
-msgid "The profile must contain at most 64 KiB of YAML text."
-msgstr "Le profil doit être du texte YAML de 64 Kio au maximum."
-
-#: config.py
-#, python-brace-format
-msgid "The profile name must match the file name ({name})."
-msgstr "Le nom du profil doit être celui du fichier ({name})."
-
-#: launcher.py
-msgid "The profile network differs from the VM network. Restore the original network settings."
-msgstr "Le réseau du profil ne correspond plus à la machine. Rétablis le réseau initial."
-
-#: config.py
 msgid "The readonly field must be true or false."
 msgstr "Le champ readonly doit être true ou false."
+
+#: launcher.py
+msgid "The saved network differs from the VM network. Restore the original network settings."
+msgstr "Le réseau enregistré ne correspond plus à celui de la machine. Rétablis le réseau initial."
 
 #: ui_preferences.py
 msgid "The schedule applies to Ubuntu and selected agents while the VM is running."
@@ -1032,8 +1045,8 @@ msgid "The snapshot and the VM have different shared folders."
 msgstr "Les partages de l’instantané diffèrent de ceux de la machine."
 
 #: machines.py
-msgid "The system volume does not belong to this profile."
-msgstr "Volume système étranger au profil."
+msgid "The system volume does not belong to this machine."
+msgstr "Le volume système n’appartient pas à cette machine."
 
 #: machines.py
 #, python-brace-format
@@ -1060,7 +1073,11 @@ msgstr "Activer ces options ouvre un accès via SPICE."
 msgid "This VM still uses system storage. New VMs use your home folder."
 msgstr "Cette VM utilise le stockage système d’origine. Les nouvelles VM sont dans ton dossier personnel."
 
-#: ui_preferences.py
+#: config.py
+msgid "This machine requires Ubuntu 26.04 GNOME in Swiss French (fr_CH, ch-fr)."
+msgstr "Cette machine nécessite Ubuntu 26.04 GNOME en français de Suisse (fr_CH, ch-fr)."
+
+#: config.py ui_preferences.py
 msgid "This name is already in use. Choose another one."
 msgstr "Ce nom existe déjà. Choisis un autre nom."
 
@@ -1072,15 +1089,15 @@ msgstr "Nom réservé aux alias SSH administrateur."
 msgid "This profile already exists. Use config edit."
 msgstr "Profil existant. Utiliser config edit."
 
-#: config.py
-msgid "This profile requires Ubuntu 26.04 GNOME in Swiss French (fr_CH, ch-fr)."
-msgstr "Ce profil nécessite Ubuntu 26.04 GNOME en français suisse (fr_CH, ch-fr)."
-
 #: ui_preferences.py
 msgid "Turning off an agent stops updates and preserves its data."
 msgstr "Désactiver un agent arrête ses mises à jour et conserve les données."
 
-#: launcher.py
+#: ui_preferences.py
+msgid "Ubuntu 26.04 LTS · GNOME · 3D · Private network"
+msgstr "Ubuntu 26.04 LTS · GNOME · 3D · Réseau privé"
+
+#: ui_preferences.py
 #, python-brace-format
 msgid "Ubuntu, GNOME and development tools will be downloaded. Volumes will be stored in {path}."
 msgstr "Ubuntu, GNOME et les outils de développement seront téléchargés. Les volumes iront dans {path}."
@@ -1240,12 +1257,16 @@ msgid "YAML aliases are not allowed."
 msgstr "Les références YAML ne sont pas autorisées."
 
 #: ui_preferences.py
-msgid "YAML profile"
-msgstr "Profil YAML"
+msgid "YAML configuration"
+msgstr "Configuration YAML"
 
 #: ui_preferences.py
 msgid "YAML saved"
 msgstr "YAML enregistré"
+
+#: ui_preferences.py
+msgid "You can add agents later under “Agents and updates”."
+msgstr "Tu pourras ajouter des agents dans « Agents et mises à jour »."
 
 #: ui_preferences.py
 msgid "You can create and restore snapshots only while the VM is off."
@@ -1284,6 +1305,10 @@ msgid "add a local note to a restore point"
 msgstr "annoter localement un point de restauration"
 
 #: ai
+msgid "agents to install, e.g. codex,claude or none"
+msgstr "agents à installer, par exemple codex,claude ou none"
+
+#: ai
 msgid "allow libvirt-qemu to traverse the home directory if needed"
 msgstr "autoriser la traversée du dossier personnel par libvirt-qemu si nécessaire"
 
@@ -1300,6 +1325,10 @@ msgstr "argument %(argument_name)s : %(message)s"
 #: ai
 msgid "auto, power-save or a PCI ID"
 msgstr "auto, power-save ou identifiant PCI"
+
+#: ai
+msgid "automatic update frequency"
+msgstr "fréquence des mises à jour automatiques"
 
 #: ai
 msgid "command"
@@ -1484,6 +1513,10 @@ msgstr "afficher cette aide et quitter"
 msgid "start the VM and apply pending mounts"
 msgstr "démarrer la VM et appliquer les montages en attente"
 
+#: ai
+msgid "stop if a VM with this name already exists"
+msgstr "arrêter si une machine porte déjà ce nom"
+
 #: argparse
 msgid "subcommands"
 msgstr "sous-commandes"
@@ -1496,14 +1529,14 @@ msgstr "resynchroniser les montages actifs"
 msgid "test 3D acceleration, the desktop, tools and browsers"
 msgstr "tester la 3D, le bureau, les outils et les navigateurs"
 
+#: config.py
+msgid "the configuration"
+msgstr "la configuration"
+
 #: argparse
 #, python-format
 msgid "the following arguments are required: %s"
 msgstr "arguments obligatoires manquants : %s"
-
-#: config.py
-msgid "the profile"
-msgstr "le profil"
 
 #: argparse
 #, python-format
@@ -1536,6 +1569,11 @@ msgstr "voir ou choisir le GPU 3D"
 msgid "virsh {command} failed"
 msgstr "Échec virsh {command}"
 
+#: ui_preferences.py
+#, python-brace-format
+msgid "{cpu} vCPU · {memory} GiB RAM · {disk} GiB disk · GPU {gpu}"
+msgstr "{cpu} vCPU · {memory} Gio RAM · {disk} Gio disque · GPU {gpu}"
+
 #: launcher.py
 #, python-brace-format
 msgid "{feature} disabled"
@@ -1555,6 +1593,11 @@ msgstr "{gpu} · repli"
 #, python-brace-format
 msgid "{name} already exists ({cmd}). Creation canceled."
 msgstr "{name} existe déjà ({cmd}). Création annulée."
+
+#: ui_preferences.py
+#, python-brace-format
+msgid "{name} will use {cpu} vCPU, {memory} GiB of RAM and a {disk} GiB disk."
+msgstr "La machine {name} utilisera {cpu} vCPU, {memory} Gio de RAM et un disque de {disk} Gio."
 
 #: launcher.py
 #, python-brace-format

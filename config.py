@@ -65,7 +65,7 @@ def write_private(file, text):
 
 def set_active(name):
     if valid_name(name) not in profiles():
-        raise ValueError(_("Profile not found ({name}).").format(name=name))
+        raise ValueError(_("Machine not found ({name}).").format(name=name))
     write_private(BASE / "active", name + "\n")
 
 
@@ -150,10 +150,10 @@ def _shares(folders, *, check_sources):
 
 def validate(cfg, *, check_sources=True):
     _fields(cfg, ("name", "system", "resources", "network", "security", "agents", "graphics",
-                  "updates", "shared_folders"), _("the profile"))
+                  "updates", "shared_folders"), _("the configuration"))
     valid_name(cfg["name"])
     if cfg["system"] != SYSTEM:
-        raise ValueError(_("This profile requires Ubuntu 26.04 GNOME in Swiss French (fr_CH, ch-fr)."))
+        raise ValueError(_("This machine requires Ubuntu 26.04 GNOME in Swiss French (fr_CH, ch-fr)."))
     _fields(cfg["resources"], LIMITS, "resources")
     for key, (lo, hi) in LIMITS.items():
         number = cfg["resources"][key]
@@ -180,7 +180,7 @@ def validate(cfg, *, check_sources=True):
 
 def parse(text, *, check_sources=True):
     if not isinstance(text, str) or len(text.encode("utf8")) > _MAX_BYTES:
-        raise ValueError(_("The profile must contain at most 64 KiB of YAML text."))
+        raise ValueError(_("The configuration must contain at most 64 KiB of YAML text."))
     try:
         cfg = yaml.load(text, Loader=_Loader)
     except (RecursionError, yaml.YAMLError, TypeError) as error:
@@ -197,7 +197,7 @@ def dumps(cfg):
 def _read(file):
     if file.is_symlink() or not file.is_file() or file.stat().st_size > _MAX_BYTES:
         raise ValueError(
-            _("The profile must be a regular YAML file of at most 64 KiB ({file}).").format(file=file))
+            _("The configuration must be a regular YAML file of at most 64 KiB ({file}).").format(file=file))
     return parse(file.read_text(encoding="utf8"), check_sources=False)
 
 
@@ -205,7 +205,7 @@ def load(name=DEFAULT_NAME):
     file = path(name)
     if not file.exists():
         if name != DEFAULT_NAME:
-            raise ValueError(_("Profile not found ({name}).").format(name=name))
+            raise ValueError(_("Machine not found ({name}).").format(name=name))
         cfg = from_template(DEFAULT_TEMPLATE, name)
         # Keep the original deployment at 20 GiB until the owner requests a resize.
         if (Path.home() / ".local/share/ai-workspace/ssh.conf").is_file():
@@ -213,7 +213,7 @@ def load(name=DEFAULT_NAME):
         return cfg
     cfg = _read(file)
     if cfg["name"] != name:
-        raise ValueError(_("The profile name must match the file name ({name}).").format(name=name))
+        raise ValueError(_("The machine name must match the file name ({name}).").format(name=name))
     return cfg
 
 
@@ -235,7 +235,7 @@ def from_template(template=DEFAULT_TEMPLATE, name=DEFAULT_NAME):
                 cfg["network"] = {"ip": f"192.168.{subnet}.2", "gateway": gateway, "mac": mac}
                 break
         else:
-            raise ValueError(_("No more subnets are available for profiles."))
+            raise ValueError(_("No more subnets are available for new machines."))
     return validate(cfg)
 
 
@@ -247,14 +247,16 @@ def _save_lock():
         yield
 
 
-def save(cfg):
+def save(cfg, *, new=False):
     validate(cfg)
     text = dumps(cfg)
     with _save_lock():
+        file = path(cfg["name"])
+        if new and (file.exists() or file.is_symlink()):
+            raise ValueError(_("This name is already in use. Choose another one."))
         net = cfg["network"]
         if any(n["mac"] == net["mac"] or n["gateway"] == net["gateway"]
                for n in _networks(cfg["name"])):
-            raise ValueError(_("Another profile already uses this subnet or MAC address."))
-        file = path(cfg["name"])
+            raise ValueError(_("Another machine already uses this subnet or MAC address."))
         write_private(file, text)
     return file

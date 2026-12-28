@@ -269,7 +269,7 @@ def apply(cfg):
             raise ValueError(_("You cannot shrink the disk."))
         actual = domain.find("./devices/disk[@device='disk']/source").get("file")
         if virsh("vol-path", "system.qcow2", "--pool", name) != actual:
-            raise RuntimeError(_("The system volume does not belong to this profile."))
+            raise RuntimeError(_("The system volume does not belong to this machine."))
     redefine = changes.keys() - {"resources.disk"}
     if redefine:
         updated = configure_xml(ET.tostring(domain), cfg)

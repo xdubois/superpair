@@ -21,7 +21,7 @@ def combo(title, items, selected=0):
     return Adw.ComboRow(title=title, model=Gtk.StringList.new(items), selected=selected)
 
 
-def resource_fields(group, resources, disk_min=0):
+def resource_fields(add, resources, disk_min=0):
     fields = {}
     for key, (low, high) in config.LIMITS.items():
         if key == "disk":
@@ -30,7 +30,7 @@ def resource_fields(group, resources, disk_min=0):
         widget.set_title(RESOURCE_LABELS[key])
         widget.set_numeric(True)
         widget.set_value(resources[key])
-        group.add(widget)
+        add(widget)
         fields[key] = widget
     return fields
 
@@ -39,42 +39,137 @@ def values(fields):
     return {key: round(widget.get_value()) for key, widget in fields.items()}
 
 
-class NewProfile(Sheet):
-    def __init__(self, owner):
-        super().__init__(owner, _("New profile"))
-        group = self.group("Ubuntu 26.04 LTS", _("GNOME desktop, 3D acceleration and a private network."))
-        self.name = Adw.EntryRow(title=_("Profile name"))
+def gpu_field(mode):
+    labels = graphics.MODES.copy()
+    for card in graphics.devices():
+        labels[card["id"]] = card["label"] + " · " + card["id"][9:]
+    if mode not in labels:
+        labels[mode] = _("Missing GPU · {mode}").format(mode=mode)
+    ids = list(labels)
+    return ids, combo("GPU", list(labels.values()), ids.index(mode))
+
+
+def update_field(updates, title):
+    selected = PERIODS.index(updates["channel"]) if updates["enabled"] else 0
+    return combo(title, [_("Disabled"), _("Daily"), _("Weekly")], selected)
+
+
+def set_software(cfg, agents, period):
+    cfg["agents"] = {key: field.get_active() for key, field in agents.items()}
+    frequency = PERIODS[period.get_selected()]
+    cfg["updates"]["enabled"] = frequency != "off"
+    if frequency != "off":
+        cfg["updates"]["channel"] = frequency
+
+
+def sharing_summary(cfg):
+    folders = cfg["shared_folders"]
+    writable = sum(not share["readonly"] for share in folders)
+    return _("Shared folders   {total} total, {writable} writable").format(total=len(folders), writable=writable)
+
+
+def confirm_creation(parent, cfg, action):
+    name = cfg["name"]
+    details = [_("{name} will use {cpu} vCPU, {memory} GiB of RAM and a {disk} GiB disk.")
+               .format(name=name, **cfg["resources"])]
+    selected = [title for key, title in AGENT_LABELS.items() if cfg["agents"][key]]
+    details.append(_("Agents to install · {agents}").format(agents=", ".join(selected))
+                   if selected else _("No preinstalled agents"))
+    if cfg["shared_folders"]:
+        details.append(sharing_summary(cfg))
+    details.append(_("Ubuntu, GNOME and development tools will be downloaded. "
+                     "Volumes will be stored in {path}.").format(path=workspace.pool_path(name)))
+    details.append(_("If needed, libvirt-qemu will get permission to traverse your home folder "
+                     "and the folders leading to the volumes without listing their contents."))
+    details.append(_("Setup will add shortcuts and SSH aliases on the host. Keep this window open."))
+    confirm(parent, _("Create VM?"), "\n\n".join(details), _("Create and install"), action)
+
+
+class NewMachine(Sheet):
+    def __init__(self, owner, name=""):
+        super().__init__(owner, _("New machine"))
+        cfg = config.from_template()
+        group = self.group("Ubuntu Dev", _("Ubuntu 26.04 LTS · GNOME · 3D · Private network"))
+        self.name = Adw.EntryRow(title=_("Machine name"), text=name)
         group.add(self.name)
-        self.models = config.templates()
-        self.templates = combo(_("Template"), self.models, self.models.index(config.DEFAULT_TEMPLATE))
-        group.add(self.templates)
-        self.resources = resource_fields(self.group(_("Resources")), config.from_template()["resources"])
-        self.details = label("", "dim-label", wrap=True)
-        self.body.append(self.details)
-        self.templates.connect("notify::selected", self.template_changed)
-        self.template_changed()
-        self.action(_("Save profile"), self.save, True)
 
-    def template_changed(self, *_args):
-        cfg = config.from_template(self.models[self.templates.get_selected()])
-        for key, field in self.resources.items():
-            field.set_value(cfg["resources"][key])
-        active = [AGENT_LABELS[a] for a, enabled in cfg["agents"].items() if enabled]
-        self.details.set_text(" · ".join(active) if active else _("No preinstalled agents"))
+        group = self.group(_("AI agents"), _("You can add agents later under “Agents and updates”."))
+        self.toggle = button("", self.toggle_all, "flat")
+        group.set_header_suffix(self.toggle)
+        grid = Gtk.Grid(column_homogeneous=True, column_spacing=8, row_spacing=2,
+                        margin_start=10, margin_end=10, margin_top=8, margin_bottom=8)
+        self.agents = {}
+        for i, (key, title) in enumerate(AGENT_LABELS.items()):
+            field = Gtk.CheckButton(label=title, active=cfg["agents"][key], height_request=34)
+            self.agents[key] = field
+            field.connect("toggled", self.update_toggle)
+            grid.attach(field, i % 2, i // 2, 1, 1)
+        card = Gtk.Box(css_classes=["card"], orientation=Gtk.Orientation.VERTICAL)
+        card.append(grid)
+        group.add(card)
+        self.update_toggle()
 
-    def save(self):
+        group = self.group()
+        self.period = update_field(cfg["updates"], _("Automatic updates"))
+        group.add(self.period)
+        self.hardware = Adw.ExpanderRow(title=_("Resources"), use_markup=False)
+        group.add(self.hardware)
+        self.resources = resource_fields(self.hardware.add_row, cfg["resources"])
+        self.gpu_ids, self.gpu = gpu_field(cfg["graphics"]["gpu"])
+        self.hardware.add_row(self.gpu)
+        for field in self.resources.values():
+            field.connect("notify::value", self.update_resources)
+        self.gpu.connect("notify::selected", self.update_resources)
+        self.update_resources()
+        self.action(_("Save settings"), self.save)
+        self.action(_("Create VM…"), self.review, True)
+
+    def update_resources(self, *_args):
+        gpu = self.gpu.get_selected_item().get_string()
+        self.hardware.set_subtitle(_("{cpu} vCPU · {memory} GiB RAM · {disk} GiB disk · GPU {gpu}")
+                                   .format(**values(self.resources), gpu=gpu))
+
+    def update_toggle(self, *_args):
+        active = all(field.get_active() for field in self.agents.values())
+        self.toggle.set_label(_("Deselect all") if active else _("Select all"))
+
+    def toggle_all(self):
+        active = not all(field.get_active() for field in self.agents.values())
+        for field in self.agents.values():
+            field.set_active(active)
+
+    def draft(self):
+        name = config.valid_name(self.name.get_text().strip())
+        if config.path(name).exists() or (workspace.state_dir(name) / "ssh.conf").exists():
+            raise ValueError(_("This name is already in use. Choose another one."))
+        cfg = config.from_template(name=name)
+        cfg["resources"] = values(self.resources)
+        cfg["graphics"]["gpu"] = self.gpu_ids[self.gpu.get_selected()]
+        set_software(cfg, self.agents, self.period)
+        return config.validate(cfg)
+
+    def review(self):
         try:
-            name = config.valid_name(self.name.get_text().strip())
-            if name in config.profiles() or (workspace.state_dir(name) / "ssh.conf").exists():
-                raise ValueError(_("This name is already in use. Choose another one."))
-            cfg = config.from_template(self.models[self.templates.get_selected()], name)
-            cfg["resources"] = values(self.resources)
-            config.save(cfg)
+            draft = self.draft()
+        except (ValueError, OSError, RuntimeError) as error:
+            return self.fail(error)
+        confirm_creation(self, draft, lambda: self.save(draft))
+
+    def save(self, approved=None):
+        try:
+            cfg = self.draft()
+            if approved is not None and approved != cfg:
+                return self.fail(_("The file has changed. Review the settings before continuing."))
+            config.save(cfg, new=True)
         except (ValueError, OSError, RuntimeError) as error:
             return self.fail(error)
         self.close()
-        self.owner.select(name)
-        self.owner.message(_("Profile saved. Select “Create VM” to start setup."))
+        if not self.owner.select(cfg["name"]):
+            return
+        if approved is not None:
+            self.owner.create_machine(cfg)
+        else:
+            self.owner.message(_("Settings saved. Select “Create VM” to start setup."))
 
 
 class Editor(Sheet):
@@ -82,12 +177,12 @@ class Editor(Sheet):
         super().__init__(owner, title)
         self.original = deepcopy(owner.cfg)
 
-    def save(self, cfg, message=_("Profile saved")):
+    def save(self, cfg, message=_("Settings saved")):
         try:
             if self.owner.status == "unknown":
                 raise ValueError(_("VM status unknown. Try again when connected."))
             if cfg["name"] != self.owner.profile:
-                raise ValueError(_("Create a new profile to use a different VM name."))
+                raise ValueError(_("Create a new machine to use a different name."))
             if self.owner.status != "missing":
                 if cfg["network"] != self.original["network"]:
                     raise ValueError(_("You can’t change an existing VM’s network."))
@@ -117,11 +212,11 @@ class Locations(Sheet):
             _("The volumes are in your home folder.") if local else
             _("This VM still uses system storage. New VMs use your home folder."))
         volumes = self.group(_("Virtual machine"), description)
-        personal = self.group(_("Profile and credentials"),
+        personal = self.group(_("Settings and credentials"),
                               _("The credentials folder contains private keys and the initial password."))
         for key, title in (("disk", _("Disk and internal snapshots")), ("seed", _("Cloud-init drive")),
-                           ("libvirt", _("libvirt connection")), ("config", _("YAML profile")),
-                           ("active", _("Active profile selection")), ("state", _("Private credentials")),
+                           ("libvirt", _("libvirt connection")), ("config", _("YAML configuration")),
+                           ("active", _("Active machine")), ("state", _("Private credentials")),
                            ("cache", _("Downloaded images and GPU cache"))):
             if files[key]:
                 item = Adw.ActionRow(title=title, subtitle=files[key], use_markup=False,
@@ -137,20 +232,12 @@ class Hardware(Editor):
         super().__init__(owner, _("Settings"))
         group = self.group(_("Resources"), _("Hardware changes take effect when the VM is off."))
         current = self.current = owner.live
-        self.resources = resource_fields(group, self.original["resources"], current.get("disk") or 0)
+        self.resources = resource_fields(group.add, self.original["resources"], current.get("disk") or 0)
         if all(current.get(k) for k in self.resources) and any(
                 current[k] != self.original["resources"][k] for k in self.resources):
             group.set_header_suffix(button(_("Read from VM"), self.import_resources, "flat"))
             group.set_description(_("“Read from VM” fills in the current values from libvirt."))
-        mode = self.original["graphics"]["gpu"]
-        cards = graphics.devices()
-        labels = graphics.MODES.copy()
-        for card in cards:
-            labels[card["id"]] = card["label"] + " · " + card["id"][9:]
-        if mode not in labels:
-            labels[mode] = _("Missing GPU · {mode}").format(mode=mode)
-        self.gpu_ids = list(labels)
-        self.gpu = combo("GPU", list(labels.values()), self.gpu_ids.index(mode))
+        self.gpu_ids, self.gpu = gpu_field(self.original["graphics"]["gpu"])
         actual = current.get("gpu") or {}
         info = _("3D is required. Automatic mode prefers a compatible dedicated GPU.")
         if actual:
@@ -258,7 +345,7 @@ class Shares(Editor):
             widget = Adw.ActionRow(title=f"{share['target']}  ·  {mode}", subtitle=share["source"],
                                    use_markup=False, subtitle_lines=2)
             widget.add_suffix(icon_button("document-edit-symbolic", _("Edit"), lambda i=index: self.edit(i)))
-            widget.add_suffix(icon_button("edit-delete-symbolic", _("Remove from profile"),
+            widget.add_suffix(icon_button("edit-delete-symbolic", _("Remove from machine"),
                                           lambda i=index: self.remove(i)))
             self.items.add(widget)
             self.rows.append(widget)
@@ -340,9 +427,7 @@ class Agents(Editor):
 
         group = self.group(_("Automatic updates"),
                            _("The schedule applies to Ubuntu and selected agents while the VM is running."))
-        updates = self.original["updates"]
-        selected = PERIODS.index(updates["channel"]) if updates["enabled"] else 0
-        self.period = combo(_("Frequency"), [_("Disabled"), _("Daily"), _("Weekly")], selected)
+        self.period = update_field(self.original["updates"], _("Frequency"))
         group.add(self.period)
         if owner.status == "missing":
             self.action(_("Save"), self.submit, True)
@@ -359,11 +444,7 @@ class Agents(Editor):
 
     def read_form(self):
         cfg = deepcopy(self.original)
-        cfg["agents"] = {key: field.get_active() for key, field in self.agents.items()}
-        period = PERIODS[self.period.get_selected()]
-        cfg["updates"]["enabled"] = period != "off"
-        if period != "off":
-            cfg["updates"]["channel"] = period
+        set_software(cfg, self.agents, self.period)
         return cfg
 
     def update(self, agent=None):

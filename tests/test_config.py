@@ -48,6 +48,18 @@ class Profiles(unittest.TestCase):
             config.set_active("missing")
         self.assertEqual(config.active_name(), "dev")
 
+    def test_existing_machine_is_independent_of_its_original_template(self):
+        cfg = config.from_template(name="existing")
+        cfg["agents"] = dict.fromkeys(config.AGENTS, False)
+        cfg["updates"]["channel"] = "daily"
+        cfg["resources"].update(cpu=4, memory=8)
+        config.save(cfg)
+        with patch.object(config, "TEMPLATES", self.home / "no-templates"):
+            self.assertEqual(config.load("existing"), cfg)
+        with self.assertRaises(ValueError):
+            config.save(config.from_template(name="existing"), new=True)
+        self.assertEqual(config.load("existing"), cfg)
+
     def test_network_collisions(self):
         a = config.from_template(name="a")
         b = config.from_template(name="b")

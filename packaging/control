@@ -1,5 +1,5 @@
 Package: ai-workspace
-Version: 1.0.0~rc3
+Version: 1.0.0~rc4
 Architecture: amd64
 Section: devel
 Priority: optional
