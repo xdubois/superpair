@@ -18,6 +18,7 @@ class ManagedDomain(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.home = Path(directory.name)
         self.enterContext(patch.object(config, "BASE", self.home / "settings"))
+        self.enterContext(patch.object(workspace, "STATE", self.home / "state"))
         self.enterContext(patch.dict("os.environ", HOME=directory.name))
         self.enterContext(patch.object(machines, "_samples", {}))
         self.enterContext(patch.object(machines, "virsh", side_effect=self.virsh))
@@ -40,7 +41,7 @@ class ManagedDomain(unittest.TestCase):
             "domblkinfo": "Capacity: 21474836480\nAllocation: 8589934592",
             "domstats": "Domain: 'ai-workspace'\n  cpu.time=12000000000\n  balloon.rss=4194304\n",
             "vol-path": machines._disk_path(self.name), "vol-resize": "",
-            "snapshot-list": "base-ready\ntest", "snapshot-create-as": "", "snapshot-revert": "",
+            "snapshot-list": "base-ready\ntest", "snapshot-create-as": "", "snapshot-revert": "", "snapshot-delete": "",
             "snapshot-dumpxml": f"<domainsnapshot><state>shutoff</state>{self.xml}</domainsnapshot>"}
         return values[command]
 
@@ -76,7 +77,8 @@ class ManagedDomain(unittest.TestCase):
 
     def test_hardware_update_preserves_existing_devices(self):
         self.cfg["resources"].update(cpu=4, memory=12, disk=35)
-        self.cfg["security"]["clipboard"] = True
+        self.cfg["security"]["clipboard"] = False
+        self.cfg["security"]["file_transfer"] = False
         changes = machines.apply(self.cfg)
         self.assertEqual(changes["resources.disk"], (20, 35))
         self.assertIn(("vol-resize", "system.qcow2", "35GiB", "--pool", self.name), self.calls)
@@ -84,13 +86,14 @@ class ManagedDomain(unittest.TestCase):
         result = ET.fromstring(self.xml)
         self.assertEqual(result.findtext("vcpu"), "4")
         self.assertEqual(result.findtext("memory"), "12")
-        self.assertIsNotNone(result.find("./devices/graphics/clipboard[@copypaste='yes']"))
+        self.assertIsNotNone(result.find("./devices/graphics/clipboard[@copypaste='no']"))
         self.assertIsNotNone(result.find("./devices/graphics/filetransfer[@enable='no']"))
 
     def test_no_changes_while_running(self):
         self.state = "running"
         for action in (lambda: machines.apply(self.cfg),
                        lambda: machines.snapshot_create(self.name, "unsafe"),
+                       lambda: machines.snapshot_delete(self.name, "test", confirm=True),
                        lambda: machines.snapshot_restore(self.name, "unsafe", confirm=True)):
             with self.assertRaises(RuntimeError):
                 action()
@@ -183,3 +186,25 @@ class ManagedDomain(unittest.TestCase):
         self.assertEqual(self.calls[-1], ("snapshot-create-as", self.name, "--name", "checkpoint-2", "--atomic"))
         machines.snapshot_restore(self.name, "test", confirm=True)
         self.assertEqual(self.calls[-1], ("snapshot-revert", self.name, "test"))
+
+    def test_snapshot_deletion_requires_one_confirmed_offline_snapshot(self):
+        for label, confirmed in (("test", False), ("test", 1), ("missing", True), ("--children", True)):
+            with self.subTest(label=label), self.assertRaises(ValueError):
+                machines.snapshot_delete(self.name, label, confirm=confirmed)
+        self.assertNotIn("snapshot-delete", {c[0] for c in self.calls})
+        machines.snapshot_note(self.name, "base-ready", "parent")
+        machines.snapshot_note(self.name, "test", "child")
+        machines.snapshot_delete(self.name, "base-ready", confirm=True)
+        self.assertEqual(self.calls[-1], ("snapshot-delete", self.name, "--snapshotname", "base-ready"))
+        self.assertEqual(machines.snapshot_note(self.name, "base-ready"), "")
+        self.assertEqual(machines.snapshot_note(self.name, "test"), "child")
+
+    def test_failed_deletion_preserves_local_note(self):
+        machines.snapshot_note(self.name, "test", "keep")
+        def fail(cmd, *args):
+            if cmd == "snapshot-delete":
+                raise RuntimeError("disk error")
+            return self.virsh(cmd, *args)
+        with patch.object(machines, "virsh", side_effect=fail), self.assertRaisesRegex(RuntimeError, "disk error"):
+            machines.snapshot_delete(self.name, "test", confirm=True)
+        self.assertEqual(machines.snapshot_note(self.name, "test"), "keep")

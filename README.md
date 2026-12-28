@@ -24,8 +24,12 @@ The trade-off is extra memory, disk space, and a second Ubuntu installation to m
 ### If you already have a workspace
 
 1. Open **AI Workspace** from the Ubuntu app menu or run `aibox`. Use the selector at the top to switch machines.
-2. Select **Desktop password** to see the initial password, then **Open desktop**. Sign in as **AI Workspace** (`dev`) using the Swiss French keyboard layout. To change the password, run `passwd` inside the VM. The launcher only stores the original password.
+2. Select **Open desktop** and choose **AI Workspace** (`dev`) on the Ubuntu sign-in screen. Click the empty password field. In the host panel, choose **Desktop password → Type in VM** and confirm. Return to the console and press Enter. The launcher stores only the initial password. If you changed it with `passwd` in the VM, enter the new password yourself.
 3. Select **SSH terminal** to work in the same VM from a shell. Both shortcuts start the VM if needed. Closing the console leaves jobs running. To release the VM’s memory, save your work and select **Shut down VM**.
+
+**Type in VM** checks that the VM is at the sign-in screen over SSH and types the generated password through libvirt’s virtual keyboard. It cannot check the focused field. Keep the empty password field selected and Caps Lock off. For manual entry, **Copy password** puts the initial password on the host clipboard. The app clears its own copy after 30 seconds if you haven’t copied anything else. Clipboard managers and connected guests may retain copies.
+
+The **ⓘ** button opens **About AI Workspace** with the version and links to the [project on GitHub](https://github.com/xdubois/ai-workspace), documentation, and issues. Run `aibox --version` in a terminal to check the CLI version.
 
 The GTK app and CLI follow the **host system language**. They support English and French and fall back to English for other languages. The guest has its own Swiss French locale and keyboard layout.
 
@@ -40,7 +44,7 @@ Enable hardware virtualization in your UEFI settings. Your account needs access 
 **Install the local Debian package** if you’ve already [built it from source](#testing-and-packaging). Adjust the path as needed.
 
 ```bash
-sudo apt install ./dist/ai-workspace_1.0.0~rc5_amd64.deb
+sudo apt install ./dist/ai-workspace_1.0.0~rc6_amd64.deb
 kvm-ok
 virsh -c qemu:///system list --all
 ls /dev/dri/renderD*
@@ -50,7 +54,7 @@ aibox
 **Run from source** by installing the dependencies and setting up the user shortcuts from the repository root.
 
 ```bash
-sudo apt install python3 python3-yaml python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 \
+sudo apt install python3 python3-yaml python3-gi python3-libvirt gir1.2-gtk-4.0 gir1.2-adw-1 \
   ptyxis virt-manager libvirt-clients libvirt-daemon-system qemu-system-x86 \
   qemu-system-modules-opengl qemu-system-modules-spice qemu-utils virtiofsd \
   cpu-checker iproute2 cloud-init-base genisoimage ubuntu-keyring ca-certificates \
@@ -68,7 +72,8 @@ Select **Create VM** on first launch, or **+** to add a machine. [Ubuntu Dev](te
 1. Give the machine a name using lowercase letters, digits, and hyphens.
 2. Choose any combination of Codex, Claude Code, Mistral Vibe, and OpenCode. All four are selected by default. **Deselect all** leaves you with the desktop and development tools. You can add agents later under **Agents and updates**.
 3. Choose automatic updates (weekly by default) and expand **Resources** to adjust the 8 vCPUs, 20 GiB of RAM, 40 GiB disk, or automatic GPU selection.
-4. Select **Create VM** to review the installation, then **Create and install**. Keep the window open while the installer downloads several GiB. To configure shared folders or edit the YAML first, select **Save settings** and come back to **Create VM** later.
+4. Expand **Sharing with the host** to review clipboard and file transfer access. Both are enabled by default. You can turn either off.
+5. Select **Create VM** to review the installation, then **Create and install**. Keep the window open while the installer downloads several GiB. To configure shared folders or edit the YAML first, select **Save settings** and come back to **Create VM** later.
 
 ![New machine dialog with Codex and Mistral Vibe selected](assets/new-machine.png)
 
@@ -102,6 +107,10 @@ aibox machines use ai-workspace
 | Open an administrative shell with sudo inside the guest | `aibox admin` or `ssh ai-admin` if already running |
 | Connect to another running machine, such as `labo` | `ssh ai-labo`, `ssh ai-labo-admin` |
 | Test 3D rendering, the desktop, and installed tools | `aibox check` |
+
+### Two accounts inside each VM
+
+Use **dev** for the desktop, editor, terminal, Docker, and AI agents. This account has no sudo access. An agent running as `dev` can access that user’s files, browser session, and shared data. Use **Administration** (`ops`) only for system maintenance. It has passwordless sudo inside the guest and a separate SSH key on the host. Setup uses `ops` for Ubuntu packages and system services, while agents are installed and run as `dev`. Keep the administrator key out of the guest.
 
 ### Work with repositories and SSH keys
 
@@ -191,6 +200,18 @@ aibox start
 
 Power the machine off before applying changes to vCPUs, RAM, disk size, SPICE settings, or shared folders. **Growing a disk is permanent.** At the next startup through AI Workspace, the launcher finishes growing the ext4 root partition and applies mounts over SSH. Failed steps remain pending for the next attempt. Agent selection and scheduling sync separately.
 
+### Clipboard and file transfers
+
+The two [SPICE settings](https://libvirt.org/formatdomain.html#graphical-framebuffers) are independent. In **Settings → Sharing with the host**, turn each feature on or off. Save, shut down the VM, apply the changes, then reopen the desktop. In YAML, the defaults are
+
+```yaml
+security:
+  clipboard: true
+  file_transfer: true
+```
+
+Use Ctrl+V in a graphical editor or Ctrl+Shift+V in a terminal. At the Ubuntu sign-in screen, use **Type in VM** if paste is unavailable. For a one-time file transfer, drag a file into the signed-in desktop from a supported SPICE client or use `scp`. File transfer never mounts a host directory. For untrusted tasks, turn off clipboard sharing before copying secrets on the host.
+
 ### Share a specific folder
 
 Open **Shared folders** and start with read-only access. This YAML excerpt shares an existing directory owned by your host account.
@@ -247,7 +268,7 @@ To check the next run and the log, open `aibox admin` and run `systemctl list-ti
 
 - **Hardware 3D is required.** [VirtIO-GPU with VirGL](https://www.qemu.org/docs/master/system/devices/virtio/virtio-gpu.html) uses a DRM render node on the host. The [SPICE console](https://libvirt.org/formatdomain.html#graphics-devices) is local and exposes no public port. `aibox check` draws into an EGL/GLES framebuffer, reads the color back, and rejects known software renderers. The desktop has been tested with Radeon and Mesa. Rendering uses host drivers. The VM receives no PCI passthrough, CUDA access, or dedicated VRAM.
 - **Each machine has its own NAT network.** The default machine uses bridge `virbr-ai` at `192.168.241.1` and guest address `192.168.241.2`. The [libvirt filter](workspace.py) allows SSH from this gateway, DNS to it, and outbound public connections over TCP 22/80/443 and UDP 123. It blocks specified private and local address ranges. HTTPS can carry data out of the VM. Public addresses reachable through a VPN may still be accessible. The filter does not restrict destinations by domain name.
-- **Host integration is opt-in.** By default the VM has no host directory mounts, forwarded SSH agent, shared clipboard, SPICE file transfers, or host Docker socket. Processes running as `dev` may read that account’s browser profile and secrets. Use separate identities and limit their permissions on remote services.
+- **Clipboard sharing is bidirectional.** By default, SPICE clipboard sharing and file transfers are enabled. The guest may receive sensitive data you copy on the host. Host directory mounts, SSH agent forwarding, and the host Docker socket are excluded by default. Use separate identities and limit their permissions on remote services.
 - **Protect the access files.** AI Workspace stores both SSH private keys and the initial plaintext password under `~/.local/share/ai-workspace/machines/<name>/`. The private directory uses mode 0700 and credentials use 0600. Never share it. The `ops` account has passwordless sudo in the guest. SSH records the server key on first connection. Investigate unexpected changes. Installation adds an `Include` to `~/.ssh/config` and saves any previous content in `ssh-config.before`.
 - **Data persists after uninstall.** Use `aibox paths` to locate the disk and cloud-init seed. Disks and snapshots may contain credentials. Use host disk encryption and keep separate backups. Removing the package leaves VMs and their settings in place.
 
@@ -261,7 +282,9 @@ aibox snapshot create before-upgrade
 aibox snapshot note before-upgrade "Desktop verified before upgrade"
 ```
 
-Only run the following commands if you have backed up your work and want to restore that snapshot.
+In **Snapshots**, the actions become available when the VM is fully off. Select the trash icon to permanently delete one snapshot and its local note. Review the name and confirm. The equivalent CLI command is `aibox snapshot delete before-upgrade --yes`. The current VM disk and any child snapshots are preserved. Deleting a snapshot removes the ability to restore that point.
+
+Only run the following command if you have backed up your work and want to restore a snapshot you kept.
 
 ```bash
 aibox snapshot restore before-upgrade --yes
@@ -290,7 +313,7 @@ sudo apt install libgtk-4-bin jq dpkg python3-babel
 /usr/bin/python3 -m unittest discover -s tests -v
 ./tests/ui.sh
 ./scripts/build-deb.sh
-apt-get -s --no-remove install ./dist/ai-workspace_1.0.0~rc5_amd64.deb
+apt-get -s --no-remove install ./dist/ai-workspace_1.0.0~rc6_amd64.deb
 ```
 
 The GTK test runs in both languages on a private Broadway display with a simulated VM. Run `AI_UI_CAPTURE=assets/launcher.png AI_UI_NEW=assets/new-machine.png ./tests/ui.sh` to reproduce the screenshots. [CI](.github/workflows/ci.yml) runs the tests that work without a VM and checks the Debian package. The package includes the application, scripts, Ubuntu Dev template, and launcher. Installing it leaves VM creation to you.
@@ -303,12 +326,12 @@ The host application uses Python’s gettext library. English strings live in th
 
 ## Roadmap
 
-| Milestone | Available in 1.0.0~rc5 |
+| Milestone | Available in 1.0.0~rc6 |
 |---|---|
 | 0.2 · Desktop and configuration | Ubuntu GNOME on Wayland, hardware 3D, validated YAML, and live resource readings from libvirt. |
 | 0.3 · Control panel | YAML editor, hardware and SPICE settings, and VirtioFS folders with read-only access by default. |
 | 0.4 · Maintenance | Installation and inventory for all four agents, individual and scheduled updates, browser and GPU tests. |
-| 0.5 · Machines | Separate identities and networks, configurable agents, and creation and restoration of cold snapshots. |
+| 0.5 · Machines | Separate identities and networks, configurable agents, and creation, restoration, and deletion of cold snapshots. |
 | 1.0 · Distribution | First-run wizard, unified CLI, documentation, GTK tests, English and French localization, and a local Debian package. |
 
 Before publication, the project still needs a license, a verified CI run on the remote repository, and testing on Intel and NVIDIA workstations without an AMD GPU. The package installs scripts that fetch tools from their publishers. Each tool remains subject to its own terms of use.

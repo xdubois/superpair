@@ -307,9 +307,7 @@ def snapshot_create(name, label):
     return virsh("snapshot-create-as", name, "--name", label, "--atomic")
 
 
-def snapshot_restore(name, label, *, confirm=False):
-    if confirm is not True:
-        raise ValueError(_("You must explicitly confirm the restore."))
+def _offline_snapshot(name, label):
     _snapshot_label(label)
     current = _require_off(name)
     if label not in snapshot_list(name):
@@ -321,6 +319,26 @@ def snapshot_restore(name, label, *, confirm=False):
             or previous.findtext("uuid") != current.findtext("uuid")):
         raise RuntimeError(_("Incompatible snapshot definition."))
     verify_domain(name, previous)
+    return current, previous
+
+
+def snapshot_restore(name, label, *, confirm=False):
+    if confirm is not True:
+        raise ValueError(_("You must explicitly confirm the restore."))
+    current, previous = _offline_snapshot(name, label)
     if _shares(previous) != _shares(current):
         raise RuntimeError(_("The snapshot and the VM have different shared folders."))
     return virsh("snapshot-revert", name, label)
+
+
+def snapshot_delete(name, label, *, confirm=False):
+    if confirm is not True:
+        raise ValueError(_("Confirm deletion with --yes."))
+    _offline_snapshot(name, label)
+    # Only remove the selected internal snapshot. Libvirt keeps its children.
+    result = virsh("snapshot-delete", name, "--snapshotname", label)
+    try:
+        (state_dir(name) / "snapshot-notes" / label).unlink(missing_ok=True)
+    except OSError as error:
+        raise RuntimeError(_("Snapshot deleted, but its local note could not be removed.")) from error
+    return result

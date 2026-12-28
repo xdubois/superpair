@@ -2,6 +2,7 @@
 import subprocess
 
 import config
+import login
 import machines
 import workspace
 from i18n import _
@@ -9,6 +10,19 @@ from install import APP_ID
 from ui_common import Adw, GLib, Gtk, Pango, background, button, confirm, icon_button, label, row
 from ui_preferences import Agents, Hardware, NewMachine, Shares, Snapshots, confirm_creation, sharing_summary
 from gi.repository import Gio
+
+
+def copy_password(clipboard, secret):
+    clipboard.set(secret)
+    provider = clipboard.get_content()
+
+    def expire():
+        # Leave anything the user copied in the meantime untouched.
+        if provider is not None and clipboard.get_content() == provider:
+            clipboard.set_content(None)
+        return GLib.SOURCE_REMOVE
+
+    GLib.timeout_add_seconds(30, expire)
 
 
 class Metric(Gtk.Box):
@@ -52,6 +66,8 @@ class Window(Adw.ApplicationWindow):
         header.pack_start(self.settings)
         self.add_machine = icon_button("list-add-symbolic", _("New machine"), lambda: self.sheet(NewMachine))
         header.pack_start(self.add_machine)
+        self.about_button = icon_button("help-about-symbolic", _("About AI Workspace"), self.about)
+        header.pack_end(self.about_button)
         toolbar.add_top_bar(header)
         self.notice = Adw.Banner(use_markup=False)
         self.notice.connect("button-clicked", self.notice_action)
@@ -172,14 +188,49 @@ class Window(Adw.ApplicationWindow):
         except (OSError, ValueError, RuntimeError) as exc:
             self.error(str(exc))
 
+    def about(self):
+        icons = Gtk.IconTheme.get_for_display(self.get_display())
+        if not icons.has_icon(APP_ID):
+            icons.add_search_path(str(workspace.ROOT / "assets"))
+        dialog = Adw.AboutDialog(
+            application_name="AI Workspace", application_icon=APP_ID if icons.has_icon(APP_ID) else "workspace",
+            developer_name="xdubois", version=workspace.VERSION,
+            comments=_("A local Ubuntu desktop for coding with AI agents. Choose the tools, files and "
+                       "resources available to each virtual machine."),
+            issue_url=workspace.HOMEPAGE + "/issues")
+        dialog.add_link(_("Project on GitHub"), workspace.HOMEPAGE)
+        dialog.add_link(_("Documentation"), workspace.HOMEPAGE + "#readme")
+        dialog.present(self)
+
     def reveal(self):
+        machine = self.machine
         try:
-            secret = (workspace.state_dir(self.machine) / "desktop-password").read_text().strip()
+            secret = (workspace.state_dir(machine) / "desktop-password").read_text().strip()
         except OSError as exc:
             return self.error(str(exc))
         dialog = Adw.AlertDialog(heading=_("dev account"), body=_("Initial desktop password"))
         dialog.set_extra_child(label(secret, "monospace", "title-3", selectable=True, halign=Gtk.Align.CENTER))
         dialog.add_response("close", _("Close"))
+        if self.status == "running":
+            dialog.add_response("type", _("Type in VM…"))
+        dialog.add_response("copy", _("Copy password"))
+        dialog.set_response_appearance("copy", Adw.ResponseAppearance.SUGGESTED)
+        dialog.set_close_response("close")
+        dialog.set_default_response("close")
+
+        def respond(_dialog, choice):
+            if choice == "copy":
+                copy_password(self.get_clipboard(), secret)
+                self.message(_("Password copied. The host clipboard will clear in 30 seconds."))
+            elif choice == "type":
+                confirm(self, _("Type the password in {machine}?").format(machine=machine),
+                        _("Select dev on the Ubuntu sign-in screen and click the empty password field. "
+                          "The VM will receive keystrokes in the focused field. Press Enter yourself."),
+                        _("Type password"),
+                        lambda: background(lambda: login.type_password(machine, secret),
+                                           lambda _result: self.message(_("Password typed. Press Enter in the VM.")),
+                                           self.error))
+        dialog.connect("response", respond)
         dialog.present(self)
 
     def confirm_shutdown(self):
@@ -275,13 +326,15 @@ class Window(Adw.ApplicationWindow):
             return
         argv = self.cli(*args)
         self.busy = True
+        operation = args[1] if len(args) > 1 else None
         self.progress = {
             "bootstrap": _("Installing Ubuntu and tools. Keep this window open."),
             "check": _("Checking 3D, desktop and tools…"),
             "agents": _("Updating agents…") if args[1:2] == ["update"]
                       else _("Syncing agents and schedule…"),
             "config": _("Applying settings…"),
-            "snapshot": _("Restoring snapshot…") if args[1:2] == ["restore"] else _("Creating snapshot…"),
+            "snapshot": {"restore": _("Restoring snapshot…"), "delete": _("Deleting snapshot…")}
+                        .get(operation, _("Creating snapshot…")),
             "start": _("Starting VM…"),
             "stop": _("Requesting shutdown…"),
         }[args[0]]
@@ -329,6 +382,9 @@ class Window(Adw.ApplicationWindow):
         return GLib.SOURCE_CONTINUE
 
     def paint(self):
+        dialog = self.get_visible_dialog()
+        if isinstance(dialog, Snapshots):
+            dialog.refresh_actions()
         running = self.status == "running"
         missing = self.status == "missing"
         ready = not self.busy and self.status in ("shut off", "running", "paused")

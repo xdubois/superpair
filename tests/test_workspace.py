@@ -39,8 +39,12 @@ class ConfigTests(unittest.TestCase):
         self.assertFalse(domain.findall(".//filesystem"))
         self.assertFalse(domain.findall(".//hostdev"))
         self.assertEqual(domain.find(".//graphics/listen").get("type"), "none")
-        self.assertEqual(domain.find(".//clipboard").get("copypaste"), "no")
-        self.assertEqual(domain.find(".//filetransfer").get("enable"), "no")
+        self.assertEqual(domain.find(".//clipboard").get("copypaste"), "yes")
+        self.assertEqual(domain.find(".//filetransfer").get("enable"), "yes")
+        self.cfg["security"]["clipboard"] = False
+        private = ET.fromstring(vm.domain_xml(self.cfg))
+        self.assertEqual(private.find(".//clipboard").get("copypaste"), "no")
+        self.assertEqual(private.find(".//filetransfer").get("enable"), "yes")
 
     def test_network(self):
         domain = ET.fromstring(vm.domain_xml())

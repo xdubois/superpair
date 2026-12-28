@@ -155,6 +155,14 @@ class CommandLine(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.cli("password")
 
+    def test_delete_cli_requires_confirmation(self):
+        with patch.object(machines, "snapshot_delete", return_value="OK") as delete:
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                self.cli("snapshot", "delete", "example")
+            delete.assert_not_called()
+            self.assertEqual(self.cli("snapshot", "delete", "example", "--yes"), "OK\n")
+            delete.assert_called_once_with(ws.NAME, "example", confirm=True)
+
     def test_agents_schedule_and_selection(self):
         cfg = config.from_template()
         cfg["agents"] = {key: key == "codex" for key in config.AGENTS}

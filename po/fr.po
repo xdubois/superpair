@@ -67,6 +67,14 @@ msgstr "3D obligatoire. Le mode automatique privilégie une carte dédiée compa
 msgid "A local SPICE console without a network port is required."
 msgstr "Une console SPICE locale sans port réseau est requise."
 
+#: launcher.py
+msgid ""
+"A local Ubuntu desktop for coding with AI agents. Choose the tools, files and resources available"
+" to each virtual machine."
+msgstr ""
+"Un bureau Ubuntu local pour coder avec des agents IA. Choisis les outils, les fichiers et les "
+"ressources accessibles à chaque machine virtuelle."
+
 #: ai
 msgid "AI Workspace · Isolated local Ubuntu desktop"
 msgstr "AI Workspace · Bureau Ubuntu local isolé"
@@ -74,6 +82,10 @@ msgstr "AI Workspace · Bureau Ubuntu local isolé"
 #: ui_preferences.py
 msgid "AI agents"
 msgstr "Agents IA"
+
+#: launcher.py
+msgid "About AI Workspace"
+msgstr "À propos d’AI Workspace"
 
 #: ui_preferences.py
 msgid "Active machine"
@@ -107,6 +119,10 @@ msgstr "Agents à installer · {agents}"
 #: ai
 msgid "Aibox will retry the GPUs on the next cold start."
 msgstr "Nouvel essai au prochain démarrage à froid."
+
+#: ui_preferences.py
+msgid "Allow files to be dropped into the VM through SPICE."
+msgstr "Autoriser le dépôt de fichiers dans la machine via SPICE."
 
 #: config.py
 msgid "Another machine already uses this subnet or MAC address."
@@ -194,6 +210,10 @@ msgstr "Choisir un sous-dossier existant non masqué du dossier personnel sans l
 msgid "Clipboard"
 msgstr "Presse-papiers"
 
+#: ui_preferences.py
+msgid "Clipboard sharing is on. Agents may read text you copy on the host."
+msgstr "Presse-papiers partagé. Les agents peuvent lire le texte copié sur l’hôte."
+
 #: launcher.py ui_preferences.py
 msgid "Close"
 msgstr "Fermer"
@@ -219,6 +239,10 @@ msgstr "Configuré · {gpu}."
 msgid "Confirm"
 msgstr "Confirmer"
 
+#: machines.py
+msgid "Confirm deletion with --yes."
+msgstr "Confirmer la suppression avec --yes."
+
 #: install.py
 msgid "Connect with aibox ssh for the first time before installing the shortcuts."
 msgstr "Établir la première connexion avec aibox ssh avant l’installation."
@@ -227,6 +251,10 @@ msgstr "Établir la première connexion avec aibox ssh avant l’installation."
 msgid "Connecting…"
 msgstr "Connexion…"
 
+#: launcher.py
+msgid "Copy password"
+msgstr "Copier le mot de passe"
+
 #: ui_preferences.py
 msgid "Copy path"
 msgstr "Copier le chemin"
@@ -234,6 +262,10 @@ msgstr "Copier le chemin"
 #: launcher.py
 msgid "Could not read the settings or VM status"
 msgstr "Impossible de lire les réglages ou l’état de la machine"
+
+#: login.py
+msgid "Could not type the password. Clear the password field before retrying."
+msgstr "Échec de la saisie. Vide le champ du mot de passe avant de réessayer."
 
 #: ui_preferences.py
 msgid "Create VM?"
@@ -266,6 +298,24 @@ msgstr "Topologie CPU personnalisée. Modifier les vCPU dans virt-manager."
 #: ui_preferences.py
 msgid "Daily"
 msgstr "Chaque jour"
+
+#: ui_preferences.py
+msgid "Delete"
+msgstr "Supprimer"
+
+#: ui_preferences.py
+#, python-brace-format
+msgid "Delete snapshot {name}"
+msgstr "Supprimer l’instantané {name}"
+
+#: ui_preferences.py
+#, python-brace-format
+msgid "Delete snapshot “{name}”?"
+msgstr "Supprimer l’instantané « {name} » ?"
+
+#: launcher.py
+msgid "Deleting snapshot…"
+msgstr "Suppression de l’instantané…"
 
 #: ui_preferences.py
 msgid "Deselect all"
@@ -310,6 +360,10 @@ msgstr "Disque et instantanés internes"
 #: launcher.py
 msgid "Disk in GiB"
 msgstr "Disque en Gio"
+
+#: launcher.py
+msgid "Documentation"
+msgstr "Documentation"
 
 #: ui_preferences.py
 msgid "Downloaded images and GPU cache"
@@ -575,6 +629,10 @@ msgstr "Instantané à froid introuvable."
 msgid "On the host"
 msgstr "Sur le poste"
 
+#: login.py
+msgid "Only the generated initial password can be typed automatically."
+msgstr "La saisie automatique est réservée au mot de passe initial généré."
+
 #: launcher.py
 msgid "Open desktop"
 msgstr "Ouvrir le bureau"
@@ -588,6 +646,14 @@ msgid "Operation failed"
 msgstr "Opération impossible"
 
 #: launcher.py
+msgid "Password copied. The host clipboard will clear in 30 seconds."
+msgstr "Mot de passe copié. Effacement du presse-papiers de l’hôte dans 30 secondes."
+
+#: launcher.py
+msgid "Password typed. Press Enter in the VM."
+msgstr "Mot de passe saisi. Appuie sur Entrée dans la VM."
+
+#: launcher.py
 msgid "Paused"
 msgstr "En pause"
 
@@ -598,6 +664,10 @@ msgstr "Économie d’énergie"
 #: ui_preferences.py
 msgid "Private credentials"
 msgstr "Accès privés"
+
+#: launcher.py
+msgid "Project on GitHub"
+msgstr "Projet sur GitHub"
 
 #: launcher.py
 msgid "RAM in GiB"
@@ -712,6 +782,14 @@ msgstr "Choisir un dossier"
 msgid "Select all"
 msgstr "Tout sélectionner"
 
+#: launcher.py
+msgid ""
+"Select dev on the Ubuntu sign-in screen and click the empty password field. The VM will receive "
+"keystrokes in the focused field. Press Enter yourself."
+msgstr ""
+"Sur l’écran de connexion Ubuntu, choisis dev et clique dans le champ vide du mot de passe. La "
+"saisie se fera dans le champ actif de la VM. Tu devras ensuite appuyer sur Entrée."
+
 #: remote.py
 msgid "Select this agent in the machine settings before updating it."
 msgstr "Sélectionne cet agent dans les réglages de la machine avant de le mettre à jour."
@@ -801,9 +879,17 @@ msgstr "Arrêter la VM avant d’activer VirGL."
 msgid "Shut down the VM before this operation."
 msgstr "Éteindre la machine avant cette opération."
 
+#: ui_preferences.py
+msgid "Shut down the VM to apply SPICE changes."
+msgstr "Éteins la machine pour appliquer les changements SPICE."
+
 #: launcher.py
 msgid "Shut down the VM to apply the changes."
 msgstr "Éteins la machine pour appliquer les changements."
+
+#: ui_preferences.py
+msgid "Shut down the VM to create, restore or delete snapshots."
+msgstr "Éteins la machine pour créer, restaurer ou supprimer des instantanés."
 
 #: graphics.py
 msgid "Shut down the VM to enable 3D acceleration."
@@ -832,6 +918,14 @@ msgstr ""
 #: ui_preferences.py
 msgid "Snapshot created"
 msgstr "Instantané créé"
+
+#: ui_preferences.py
+msgid "Snapshot deleted"
+msgstr "Instantané supprimé"
+
+#: machines.py
+msgid "Snapshot deleted, but its local note could not be removed."
+msgstr "Instantané supprimé. Impossible de supprimer sa note locale."
 
 #: ui_preferences.py
 msgid "Snapshot name"
@@ -909,6 +1003,14 @@ msgstr "La MAC doit correspondre à 52:54:00:xx:xx:xx en minuscules."
 #: install.py
 msgid "The SSH config is a symbolic link. Add the following lines manually."
 msgstr "La configuration SSH est un lien symbolique. Ajouter les lignes suivantes manuellement."
+
+#: ui_preferences.py
+msgid "The VM and host can read each other’s copied text."
+msgstr "Le texte copié est accessible à la fois sur la machine et sur l’hôte."
+
+#: login.py
+msgid "The VM must be at the Ubuntu sign-in screen with SSH available."
+msgstr "La machine doit afficher l’écran de connexion Ubuntu et être accessible en SSH."
 
 #: machines.py
 msgid "The VM state changed. Operation canceled."
@@ -1012,10 +1114,6 @@ msgstr "Ces opérations démarrent la machine si elle est éteinte."
 msgid "These actions start the VM."
 msgstr "Ces opérations démarrent la machine."
 
-#: ui_preferences.py
-msgid "These options allow sharing over SPICE."
-msgstr "Activer ces options ouvre un accès via SPICE."
-
 #: ai
 msgid "This machine already exists. Use config edit."
 msgstr "Cette machine existe déjà. Utiliser config edit."
@@ -1033,8 +1131,30 @@ msgid "This name is reserved for administrator SSH aliases."
 msgstr "Nom réservé aux alias SSH administrateur."
 
 #: ui_preferences.py
+#, python-brace-format
+msgid ""
+"This permanently removes this restore point and its note from {machine}. The current disk and "
+"other snapshots are kept."
+msgstr ""
+"Ce point de restauration et sa note seront définitivement supprimés de {machine}. Le disque "
+"actuel et les autres instantanés seront conservés."
+
+#: ui_preferences.py
 msgid "Turning off an agent stops updates and preserves its data."
 msgstr "Désactiver un agent arrête ses mises à jour et conserve les données."
+
+#: launcher.py
+msgid "Type in VM…"
+msgstr "Saisir dans la VM…"
+
+#: launcher.py
+msgid "Type password"
+msgstr "Saisir le mot de passe"
+
+#: launcher.py
+#, python-brace-format
+msgid "Type the password in {machine}?"
+msgstr "Saisir le mot de passe dans {machine} ?"
 
 #: ui_preferences.py
 msgid "Ubuntu 26.04 LTS · GNOME · 3D · Private network"
@@ -1083,6 +1203,10 @@ msgstr "Point de montage non géré."
 #, python-brace-format
 msgid "Unrecognized VM ({name}). Check the disk and network in libvirt."
 msgstr "Machine non reconnue ({name}). Vérifier le disque et le réseau dans libvirt."
+
+#: ui_preferences.py
+msgid "Unsupported snapshot name"
+msgstr "Nom d’instantané non pris en charge"
 
 #: ui_preferences.py
 msgid "Update"
@@ -1196,10 +1320,6 @@ msgstr "YAML enregistré"
 msgid "You can add agents later under “Agents and updates”."
 msgstr "Tu pourras ajouter des agents dans « Agents et mises à jour »."
 
-#: ui_preferences.py
-msgid "You can create and restore snapshots only while the VM is off."
-msgstr "Création et restauration uniquement lorsque la VM est éteinte."
-
 #: config.py
 msgid "You can mount up to 16 folders."
 msgstr "Il est possible de monter jusqu’à 16 dossiers."
@@ -1257,6 +1377,10 @@ msgstr "fréquence des mises à jour automatiques"
 #: ai
 msgid "command"
 msgstr "commande"
+
+#: ai
+msgid "confirm snapshot deletion"
+msgstr "confirmer la suppression de l’instantané"
 
 #: ai
 msgid "create and start the VM without installing tools"
@@ -1379,6 +1503,10 @@ msgstr "arguments facultatifs"
 msgid "options"
 msgstr "options"
 
+#: ai
+msgid "permanently delete one snapshot while the VM is off"
+msgstr "supprimer définitivement un instantané quand la machine est éteinte"
+
 #: argparse
 msgid "positional arguments"
 msgstr "arguments positionnels"
@@ -1407,6 +1535,10 @@ msgstr "enregistrer les réglages d’une nouvelle machine"
 #: ai
 msgid "show current VM resources and status"
 msgstr "afficher les ressources et l’état réels"
+
+#: ai
+msgid "show the application version"
+msgstr "afficher la version de l’application"
 
 #: ai
 msgid "show the initial password for dev in a terminal"

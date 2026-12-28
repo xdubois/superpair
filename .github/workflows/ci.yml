@@ -18,7 +18,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             python3-yaml python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 libgtk-4-bin \
-            desktop-file-utils libvirt-clients openssh-client cloud-init-base jq python3-babel
+            desktop-file-utils libvirt-clients python3-libvirt openssh-client cloud-init-base jq python3-babel
       - name: Test without KVM or a live VM
         run: |
           for file in scripts/*.sh guest/*.sh tests/*.sh update.sh; do bash -n "$file"; done

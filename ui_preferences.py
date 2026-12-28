@@ -54,6 +54,17 @@ def update_field(updates, title):
     return combo(title, [_("Disabled"), _("Daily"), _("Weekly")], selected)
 
 
+def sharing_fields(add, security):
+    fields = {}
+    for key, title, hint in (
+            ("clipboard", _("Shared clipboard"), _("The VM and host can read each other’s copied text.")),
+            ("file_transfer", _("File transfer"), _("Allow files to be dropped into the VM through SPICE."))):
+        widget = Adw.SwitchRow(title=title, subtitle=hint, active=security[key])
+        add(widget)
+        fields[key] = widget
+    return fields
+
+
 def set_software(cfg, agents, period):
     cfg["agents"] = {key: field.get_active() for key, field in agents.items()}
     frequency = PERIODS[period.get_selected()]
@@ -75,6 +86,8 @@ def confirm_creation(parent, cfg, action):
     selected = [title for key, title in AGENT_LABELS.items() if cfg["agents"][key]]
     details.append(_("Agents to install · {agents}").format(agents=", ".join(selected))
                    if selected else _("No preinstalled agents"))
+    if cfg["security"]["clipboard"]:
+        details.append(_("Clipboard sharing is on. Agents may read text you copy on the host."))
     if cfg["shared_folders"]:
         details.append(sharing_summary(cfg))
     details.append(_("Ubuntu, GNOME and development tools will be downloaded. "
@@ -119,6 +132,13 @@ class NewMachine(Sheet):
             field.connect("notify::value", self.update_resources)
         self.gpu.connect("notify::selected", self.update_resources)
         self.update_resources()
+        self.sharing = Adw.ExpanderRow(title=_("Sharing with the host"))
+        group.add(self.sharing)
+        self.switches = sharing_fields(self.sharing.add_row, cfg["security"])
+        for field in self.switches.values():
+            field.connect("notify::active", self.update_sharing)
+        self.update_sharing()
+        self.set_content_height(600)
         self.action(_("Save settings"), self.save)
         self.action(_("Create VM…"), self.review, True)
 
@@ -130,6 +150,10 @@ class NewMachine(Sheet):
     def update_toggle(self, *_args):
         active = all(field.get_active() for field in self.agents.values())
         self.toggle.set_label(_("Deselect all") if active else _("Select all"))
+
+    def update_sharing(self, *_args):
+        enabled = [field.get_title() for field in self.switches.values() if field.get_active()]
+        self.sharing.set_subtitle(" · ".join(enabled) or _("Disabled"))
 
     def toggle_all(self):
         active = not all(field.get_active() for field in self.agents.values())
@@ -143,6 +167,7 @@ class NewMachine(Sheet):
         cfg = config.from_template(name=name)
         cfg["resources"] = values(self.resources)
         cfg["graphics"]["gpu"] = self.gpu_ids[self.gpu.get_selected()]
+        cfg["security"] = {key: widget.get_active() for key, widget in self.switches.items()}
         set_software(cfg, self.agents, self.period)
         return config.validate(cfg)
 
@@ -243,12 +268,8 @@ class Hardware(Editor):
             info += " " + _("3D failed in libvirt · {gpus}.").format(gpus=", ".join(failed))
         video = self.group(_("Graphics acceleration"), info)
         video.add(self.gpu)
-        security = self.group(_("Sharing with the host"), _("These options allow sharing over SPICE."))
-        self.switches = {}
-        for field, title in (("clipboard", _("Shared clipboard")), ("file_transfer", _("File transfer"))):
-            widget = Adw.SwitchRow(title=title, active=self.original["security"][field])
-            security.add(widget)
-            self.switches[field] = widget
+        security = self.group(_("Sharing with the host"), _("Shut down the VM to apply SPICE changes."))
+        self.switches = sharing_fields(security.add, self.original["security"])
         advanced = self.group()
         row(advanced, _("File locations"), "folder-open-symbolic",
             lambda: Locations(owner).present(self), workspace.locations(owner.machine)["disk"])
@@ -466,10 +487,11 @@ class Snapshots(Sheet):
         super().__init__(owner, _("Snapshots"))
         self.name = Adw.EntryRow(title=_("Snapshot name"),
                                  text=datetime.datetime.now().strftime("base-%Y%m%d-%H%M%S"))
-        self.group(_("New snapshot"),
-                   _("You can create and restore snapshots only while the VM is off.")).add(self.name)
+        self.actions = []
+        self.settings = self.group(_("New snapshot"))
+        self.settings.add(self.name)
         self.create = self.action(_("Create snapshot"), self.new, True)
-        self.create.set_sensitive(owner.status == "shut off")
+        self.refresh_actions()
         self.items = self.group(_("Available snapshots"))
         machine = owner.machine
         background(lambda: machines.snapshot_list(machine), self.populate, self.fail)
@@ -478,14 +500,41 @@ class Snapshots(Sheet):
         if not snapshots:
             self.items.add(Adw.ActionRow(title=_("No saved snapshots")))
         for name in snapshots:
+            try:
+                note = machines.snapshot_note(self.owner.machine, name)
+            except ValueError:
+                self.items.add(Adw.ActionRow(title=name, subtitle=_("Unsupported snapshot name"), use_markup=False))
+                continue
             widget = Adw.ActionRow(title=name, use_markup=False)
-            note = machines.snapshot_note(self.owner.machine, name)
             if note:
                 widget.set_subtitle(note)
             restore = button(_("Restore…"), lambda n=name: self.restore(n), valign=Gtk.Align.CENTER)
-            restore.set_sensitive(self.owner.status == "shut off")
             widget.add_suffix(restore)
+            delete = icon_button("user-trash-symbolic", _("Delete snapshot {name}").format(name=name),
+                                 lambda n=name: self.delete(n))
+            delete.add_css_class("flat")
+            delete.add_css_class("error")
+            widget.add_suffix(delete)
+            self.actions.extend((restore, delete))
             self.items.add(widget)
+        self.refresh_actions()
+
+    def refresh_actions(self):
+        off = self.owner.status == "shut off" and not self.owner.busy
+        self.settings.set_description("" if off else
+            _("Shut down the VM to create, restore or delete snapshots."))
+        for widget in (self.name, self.create, *self.actions):
+            widget.set_sensitive(off)
+
+    def delete(self, name):
+        def execute():
+            self.close()
+            self.owner.command(["snapshot", "delete", name, "--yes"], _("Snapshot deleted"))
+
+        confirm(self, _("Delete snapshot “{name}”?").format(name=name),
+                _("This permanently removes this restore point and its note from {machine}. "
+                  "The current disk and other snapshots are kept.").format(machine=self.owner.machine),
+                _("Delete"), execute, destructive=True)
 
     def new(self):
         name = self.name.get_text().strip()

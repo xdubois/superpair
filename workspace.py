@@ -1,5 +1,6 @@
 """Local machine definition. No credentials in the project directory."""
 import os
+from email.parser import Parser
 from pathlib import Path
 import subprocess
 import time
@@ -11,6 +12,10 @@ import config
 NAME = config.DEFAULT_NAME
 URI = "qemu:///system"
 ROOT = Path(__file__).resolve().parent
+with (ROOT / "packaging/control").open(encoding="utf-8") as _control:
+    _metadata = Parser().parse(_control)
+VERSION = _metadata["Version"]
+HOMEPAGE = _metadata["Homepage"]
 STATE = Path.home() / ".local/share/ai-workspace"
 
 
@@ -150,6 +155,8 @@ def domain_xml(cfg=None):
     name = cfg["name"]
     resources = cfg["resources"]
     network = cfg["network"]
+    clipboard = "yes" if cfg["security"]["clipboard"] else "no"
+    file_transfer = "yes" if cfg["security"]["file_transfer"] else "no"
     pool = pool_path(name)
     return f"""<domain type="kvm">
   <name>{name}</name>
@@ -176,7 +183,7 @@ def domain_xml(cfg=None):
       <filterref filter="{name}"><parameter name="IP" value="{network["ip"]}"/></filterref>
     </interface>
     <graphics type="spice">
-      <listen type="none"/><clipboard copypaste="no"/><filetransfer enable="no"/>
+      <listen type="none"/><clipboard copypaste="{clipboard}"/><filetransfer enable="{file_transfer}"/>
     </graphics>
     <video><model type="virtio" heads="1" primary="yes"/></video>
     <input type="tablet" bus="usb"/>

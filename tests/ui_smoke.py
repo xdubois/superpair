@@ -45,7 +45,7 @@ def check():
                driver="amdgpu", kind="integrated", vram=2147483648)
     live = {"gpu": gpu, "state": "running", "cpu": 8, "memory": 20, "disk": 40,
             "cpu_percent": 18, "memory_used": 5.9, "disk_used": 19.6,
-            "shared_folders": [], "accel3d": True, "file_transfer": False, "clipboard": False,
+            "shared_folders": [], "accel3d": True, "file_transfer": True, "clipboard": True,
             "ip": "192.168.241.2", "mac": "52:54:00:af:41:02"}
     with tempfile.TemporaryDirectory() as root, patch.object(config, "BASE", Path(root)), \
             patch.dict(os.environ, HOME=root), \
@@ -106,11 +106,48 @@ def check():
         assert spawn.call_args.args[0][-1] == "admin"
         workspace.state_dir().mkdir(parents=True)
         (workspace.state_dir() / "desktop-password").write_text("test-only")
+        window.about_button.emit("clicked")
+        spin()
+        dialog = window.get_visible_dialog()
+        assert isinstance(dialog, Adw.AboutDialog)
+        assert dialog.get_application_name() == "AI Workspace"
+        assert dialog.get_version() == workspace.VERSION
+        assert dialog.get_issue_url() == "https://github.com/xdubois/ai-workspace/issues"
+        dialog.force_close()
+        spin()
         window.reveal()
         dialog = window.get_visible_dialog()
         assert dialog.get_extra_child().get_text() == "test-only"
+        assert dialog.get_response_label("copy") == ("Copier le mot de passe" if fr else "Copy password")
+        assert dialog.has_response("type")
+        clipboard = window.get_clipboard()
+        with patch.object(GLib, "timeout_add_seconds") as timer:
+            dialog.emit("response", "copy")
+            timer.assert_called_once()
+            seconds, expire = timer.call_args.args
+            assert seconds == 30
+            assert clipboard.get_content() is not None
+            clipboard.set("another value")
+            provider = clipboard.get_content()
+            assert not expire() and clipboard.get_content() == provider
+            launcher.copy_password(clipboard, "test-only")
+            timer.call_args.args[1]()
+            assert clipboard.get_content() is None
         dialog.force_close()
         spin()
+        with patch.object(launcher.login, "type_password") as type_password:
+            window.reveal()
+            dialog = window.get_visible_dialog()
+            dialog.emit("response", "type")
+            dialog.force_close()
+            spin()
+            prompt = window.get_visible_dialog()
+            assert prompt.get_default_response() == "no"
+            type_password.assert_not_called()
+            prompt.emit("response", "yes")
+            prompt.force_close()
+            spin()
+            type_password.assert_called_once_with("ai-workspace", "test-only")
         live["accel3d"] = False
         window.paint()
         assert window.notice.get_revealed() and not window.desktop.get_sensitive()
@@ -146,10 +183,25 @@ def check():
 
             snap = open_sheet(Snapshots)
             assert not snap.create.get_sensitive()
-            snap.force_close()
-            spin()
+            assert len(snap.actions) == 2 and all(not w.get_sensitive() for w in snap.actions)
             live["state"] = "shut off"
             window.paint()
+            assert snap.create.get_sensitive() and all(w.get_sensitive() for w in snap.actions)
+            command.reset_mock()
+            snap.actions[-1].emit("clicked")
+            dialog = window.get_visible_dialog()
+            assert "base-ready" in dialog.get_heading() and dialog.get_default_response() == "no"
+            dialog.emit("response", "no")
+            dialog.force_close()
+            spin()
+            command.assert_not_called()
+            snap.actions[-1].emit("clicked")
+            dialog = window.get_visible_dialog()
+            dialog.emit("response", "yes")
+            assert command.call_args.args[0] == ["snapshot", "delete", "base-ready", "--yes"]
+            dialog.force_close()
+            snap.force_close()
+            spin()
             assert not window.power.get_sensitive() and window.desktop.get_sensitive()
             window.desktop.emit("clicked")
             assert command.call_args.args[0] == ["start"]
@@ -171,6 +223,10 @@ def check():
             locations.force_close()
             spin()
             settings = open_sheet(Hardware)
+            assert all(w.get_active() for w in settings.switches.values())
+            settings.switches["file_transfer"].set_active(False)
+            assert settings.read_form()["security"] == {"clipboard": True, "file_transfer": False}
+            settings.switches["file_transfer"].set_active(True)
             settings.gpu.set_selected(2)
             assert settings.read_form()["graphics"]["gpu"] == gpu["id"]
             settings.gpu.set_selected(1)
@@ -220,6 +276,8 @@ def check():
 
             assert window.add_machine.get_tooltip_text() == ("Nouvelle machine" if fr else "New machine")
             create = open_sheet(NewMachine)
+            assert all(w.get_active() for w in create.switches.values())
+            create.switches["clipboard"].set_active(False)
             assert create.get_title() == ("Nouvelle machine" if fr else "New machine")
             assert all(field.get_active() for field in create.agents.values())
             create.name.set_text("test-gnome")
@@ -242,6 +300,7 @@ def check():
             assert config.active_name() == "test-gnome"
             assert window.machine == "test-gnome"
             saved = config.load("test-gnome")
+            assert saved["security"] == {"clipboard": False, "file_transfer": True}
             assert saved["agents"] == dict(codex=True, claude=False, vibe=True, opencode=False)
             assert saved["resources"]["cpu"] == 4
             assert saved["graphics"]["gpu"] == "power-save"

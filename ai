@@ -22,6 +22,8 @@ import workspace as ws
 def arguments(argv):
     setup_cli()
     parser = argparse.ArgumentParser(prog="aibox", description=_("AI Workspace · Isolated local Ubuntu desktop"))
+    parser.add_argument("--version", action="version", version=f"AI Workspace {ws.VERSION}",
+                        help=_("show the application version"))
     parser.add_argument("--machine", metavar=_("NAME"), help=_("machine to use for this command"))
     actions = parser.add_subparsers(dest="action", metavar=_("command"))
     for name, help_text in {
@@ -77,6 +79,9 @@ def arguments(argv):
     restore.add_argument("label", metavar=_("LABEL"))
     restore.add_argument("--yes", action="store_true",
                          help=_("accept the loss of changes made after the snapshot"))
+    delete = snapshots.add_parser("delete", help=_("permanently delete one snapshot while the VM is off"))
+    delete.add_argument("label", metavar=_("LABEL"))
+    delete.add_argument("--yes", action="store_true", required=True, help=_("confirm snapshot deletion"))
     return parser.parse_args(argv)
 
 
@@ -212,6 +217,8 @@ def main(argv=None):
             print(machines.snapshot_note(name, args.label, args.text))
         elif args.op == "create":
             print(machines.snapshot_create(name, args.label))
+        elif args.op == "delete":
+            print(machines.snapshot_delete(name, args.label, confirm=args.yes))
         else:
             print(machines.snapshot_restore(name, args.label, confirm=args.yes))
         return
