@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: AI Workspace 1.0\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-28 23:45+0100\n"
+"POT-Creation-Date: 2026-12-29 00:51+0100\n"
 "PO-Revision-Date: 2026-12-28 19:13+0000\n"
 "Last-Translator: AI Workspace contributors\n"
 "Language: fr\n"
@@ -59,6 +59,10 @@ msgstr "Échec 3D avec {gpu} (GPU imposé). {error}"
 msgid "3D initialization failed on {gpu}. Trying {next_gpu}."
 msgstr "Échec 3D avec {gpu}. Essai avec {next_gpu}."
 
+#: src/ai_workspace/history.py
+msgid "A file already exists. Choose a new file name."
+msgstr "Un fichier existe déjà. Choisissez un autre nom."
+
 #: src/ai_workspace/machines.py
 msgid "A local SPICE console without a network port is required."
 msgstr "Une console SPICE locale sans port réseau est requise."
@@ -106,6 +110,10 @@ msgstr "L’accès administrateur se définit à la création de la VM. Rétabli
 msgid "Advanced"
 msgstr "Avancé"
 
+#: src/ai_workspace/launcher.py src/ai_workspace/ui_preferences.py
+msgid "Agent history"
+msgstr "Historique des agents"
+
 #: src/ai_workspace/ui_preferences.py
 msgid "Agents can read shared files. Write access also lets them change or delete files on this computer."
 msgstr ""
@@ -131,6 +139,10 @@ msgstr "Un bureau Ubuntu pour développer avec des agents IA."
 #: src/ai_workspace/config.py
 msgid "Another machine already uses this subnet or MAC address."
 msgstr "Une autre machine utilise déjà ce sous-réseau ou cette adresse MAC."
+
+#: src/ai_workspace/history.py
+msgid "Antigravity is experimental. Restored chats may not appear in its picker."
+msgstr "Antigravity est expérimental. Les conversations restaurées peuvent être absentes de la liste."
 
 #: src/ai_workspace/remote.py
 msgid "Applications"
@@ -210,6 +222,10 @@ msgstr "Vérifiez l’accès à qemu:///system. {error}"
 msgid "Check spice-vdagentd in the VM."
 msgstr "Vérifiez le service spice-vdagentd dans la VM."
 
+#: src/ai_workspace/history.py
+msgid "Check that OpenCode v2 is installed or deselect OpenCode and retry."
+msgstr "Vérifiez qu’OpenCode v2 est installé ou désélectionnez OpenCode et réessayez."
+
 #: src/ai_workspace/diagnostics.py
 msgid "Check the VM name and SSH identity."
 msgstr "Vérifiez le nom de la VM et l’identité SSH."
@@ -238,6 +254,10 @@ msgstr "Vérification de la 3D, du bureau et des outils…"
 msgid "Checking host requirements"
 msgstr "Vérification du poste"
 
+#: src/ai_workspace/ui_preferences.py
+msgid "Choose a local file."
+msgstr "Choisissez un fichier local."
+
 #: src/ai_workspace/cli.py
 #, python-brace-format
 msgid "Choose agents from {agents} without duplicates, or use none."
@@ -255,15 +275,21 @@ msgstr "Choisissez entre 1 et 500 lignes."
 msgid "Clipboard"
 msgstr "Presse-papiers"
 
-#: src/ai_workspace/launcher.py
+#: src/ai_workspace/launcher.py src/ai_workspace/ui_preferences.py
 msgid "Close"
 msgstr "Fermer"
+
+#: src/ai_workspace/ui_preferences.py
+msgid "Close the agents first. ZIP files are not encrypted and may contain sensitive conversations."
+msgstr ""
+"Fermez d’abord les agents. Les archives ZIP ne sont pas chiffrées et peuvent contenir des "
+"conversations sensibles."
 
 #: src/ai_workspace/ui_preferences.py
 msgid "Cloud-init drive"
 msgstr "Support cloud-init"
 
-#: src/ai_workspace/launcher.py
+#: src/ai_workspace/launcher.py src/ai_workspace/ui_preferences.py
 msgid "Command failed"
 msgstr "Commande impossible"
 
@@ -398,6 +424,11 @@ msgstr "Partage avec le bureau"
 msgid "Desktop, 3D and tools verified"
 msgstr "Bureau, 3D et outils vérifiés"
 
+#: src/ai_workspace/ui_preferences.py
+#, python-brace-format
+msgid "Destination: {target}"
+msgstr "Destination : {target}"
+
 #: src/ai_workspace/launcher.py
 msgid "Details"
 msgstr "Détails"
@@ -466,14 +497,34 @@ msgstr "Utiliser une ligne de 1 à 200 caractères pour la note."
 msgid "Enter a snapshot name."
 msgstr "Indique un nom pour l’instantané."
 
+#: src/ai_workspace/ui_preferences.py
+msgid "Environment"
+msgstr "Environnement"
+
 #: src/ai_workspace/ui_diagnostics.py
 msgid "Error"
 msgstr "Erreur"
+
+#: src/ai_workspace/ui_preferences.py
+msgid "Existing conversations on this PC are kept."
+msgstr "Les conversations déjà présentes sur ce PC sont conservées."
 
 #: src/ai_workspace/config.py
 #, python-brace-format
 msgid "Expected fields for {name} — {fields}."
 msgstr "Champs attendus pour {name} — {fields}."
+
+#: src/ai_workspace/ui_preferences.py
+msgid "Experimental · The picker may not list restored chats."
+msgstr "Expérimental · Les conversations restaurées peuvent être absentes de la liste."
+
+#: src/ai_workspace/ui_preferences.py
+msgid "Export conversations"
+msgstr "Exporter les conversations"
+
+#: src/ai_workspace/ui_preferences.py
+msgid "Export…"
+msgstr "Exporter…"
 
 #: src/ai_workspace/machines.py
 msgid "External CD drive detected. Check the volumes in libvirt."
@@ -482,6 +533,10 @@ msgstr "Lecteur de CD externe. Vérifier les volumes dans libvirt."
 #: src/ai_workspace/machines.py
 msgid "External share detected. Manage it in virt-manager."
 msgstr "Partage externe détecté. Le gérer dans virt-manager."
+
+#: src/ai_workspace/history.py
+msgid "FILE"
+msgstr "FICHIER"
 
 #: src/ai_workspace/ui_preferences.py
 msgid "File locations"
@@ -536,12 +591,32 @@ msgid "Host tools"
 msgstr "Outils du poste"
 
 #: src/ai_workspace/ui_preferences.py
+msgid "Import"
+msgstr "Importer"
+
+#: src/ai_workspace/ui_preferences.py
+msgid "Import conversations"
+msgstr "Importer les conversations"
+
+#: src/ai_workspace/ui_preferences.py
+msgid "Importing can overwrite matching conversation files in this VM."
+msgstr "L’importation peut écraser les fichiers des conversations correspondantes dans cette VM."
+
+#: src/ai_workspace/ui_preferences.py
+msgid "Import…"
+msgstr "Importer…"
+
+#: src/ai_workspace/ui_preferences.py
 msgid "In the VM"
 msgstr "Dans la machine"
 
 #: src/ai_workspace/diagnostics.py
 msgid "Inactive. Check the service in virt-manager."
 msgstr "Service inactif. Vérifiez-le dans virt-manager."
+
+#: src/ai_workspace/ui_preferences.py
+msgid "Include conversations from"
+msgstr "Inclure les conversations de"
 
 #: src/ai_workspace/machines.py
 msgid "Incompatible snapshot definition."
@@ -703,6 +778,10 @@ msgstr "Aucun GPU compatible avec libvirt. {error}"
 msgid "No PCI DRM GPU detected in /dev/dri. 3D acceleration is required."
 msgstr "Aucun GPU DRM PCI détecté dans /dev/dri. La 3D est obligatoire."
 
+#: src/ai_workspace/history.py
+msgid "No conversations found for the selected agents."
+msgstr "Aucune conversation trouvée pour les agents sélectionnés."
+
 #: src/ai_workspace/diagnostics.py src/ai_workspace/ui_diagnostics.py
 msgid "No events yet."
 msgstr "Aucun événement pour le moment."
@@ -758,6 +837,12 @@ msgstr "Instantané à froid introuvable."
 #: src/ai_workspace/ui_preferences.py
 msgid "On this computer"
 msgstr "Sur ce poste"
+
+#: src/ai_workspace/ui_preferences.py
+msgid "Only import a trusted ZIP. It may contain secrets, tool output and Vibe plugins."
+msgstr ""
+"Importez uniquement un ZIP de confiance. Il peut contenir des secrets, des résultats d’outils et "
+"des extensions Vibe."
 
 #: src/ai_workspace/login.py
 msgid "Only the generated initial password can be typed automatically."
@@ -948,6 +1033,10 @@ msgstr "Choisir un dossier"
 msgid "Select all"
 msgstr "Tout sélectionner"
 
+#: src/ai_workspace/ui_preferences.py
+msgid "Select at least one agent."
+msgstr "Sélectionnez au moins un agent."
+
 #: src/ai_workspace/launcher.py
 msgid "Select dev in Ubuntu and click the empty password field. The password goes to the focused field."
 msgstr ""
@@ -1125,6 +1214,14 @@ msgstr "Allocation du disque QCOW2 sur l’hôte"
 msgid "Start VM"
 msgstr "Démarrer la VM"
 
+#: src/ai_workspace/history.py
+msgid "Start the VM before transferring conversations."
+msgstr "Démarrez la VM avant de transférer des conversations."
+
+#: src/ai_workspace/ui_preferences.py
+msgid "Start the VM or select this PC."
+msgstr "Démarrez la VM ou sélectionnez ce PC."
+
 #: src/ai_workspace/cli.py
 msgid "Start the VM to check installed versions."
 msgstr "Démarrer le profil pour relever les versions."
@@ -1280,6 +1377,10 @@ msgstr "Le volume système n’appartient pas à cette machine."
 msgid "These actions start the VM."
 msgstr "Ces opérations démarrent la machine."
 
+#: src/ai_workspace/ui_preferences.py
+msgid "This PC"
+msgstr "Ce PC"
+
 #: src/ai_workspace/cli.py
 msgid "This machine already exists. Use config edit."
 msgstr "Cette machine existe déjà. Utiliser config edit."
@@ -1304,6 +1405,18 @@ msgid ""
 msgstr ""
 "Ce point de restauration et sa note seront définitivement supprimés de {machine}. Le disque "
 "actuel et les autres instantanés seront conservés."
+
+#: src/ai_workspace/history.py
+msgid ""
+"Transfer failed. Close the agents and check the ZIP, disk space and SSH access. Some files may "
+"already have been copied."
+msgstr ""
+"Échec du transfert. Fermez les agents et vérifiez le ZIP, l’espace disque et l’accès SSH. "
+"Certains fichiers ont peut-être déjà été copiés."
+
+#: src/ai_workspace/ui_preferences.py
+msgid "Transferring conversations…"
+msgstr "Transfert des conversations…"
 
 #: src/ai_workspace/ui_preferences.py
 msgid "Turning off an agent or app stops updates and keeps its data."
@@ -1407,6 +1520,16 @@ msgstr "Mettre à jour {agent} ?"
 msgid "Updating agents and apps…"
 msgstr "Mise à jour des agents et applications…"
 
+#: src/ai_workspace/history.py
+msgid "Use --yes to confirm. Importing can overwrite conversation files in the VM."
+msgstr "Confirmez avec --yes. L’importation peut écraser des fichiers de conversation dans la VM."
+
+#: src/ai_workspace/history.py
+msgid "Use --yes to import a trusted archive on this PC. Existing sessions are kept."
+msgstr ""
+"Utilisez --yes pour importer une archive de confiance sur ce PC. Les sessions existantes sont "
+"conservées."
+
 #: src/ai_workspace/config.py
 msgid "Use /mnt/<name> with a name of up to 32 letters, digits, underscores or hyphens."
 msgstr "Cible attendue sous /mnt/<nom>, 32 caractères simples au maximum."
@@ -1444,6 +1567,11 @@ msgstr "VM démarrée. Installation des logiciels avec aibox --machine {name} se
 #: src/ai_workspace/ui_preferences.py
 msgid "VM status unknown. Try again when connected."
 msgstr "État de la machine inconnu. Réessaie une fois la connexion rétablie."
+
+#: src/ai_workspace/ui_preferences.py
+#, python-brace-format
+msgid "VM · {name}"
+msgstr "VM · {name}"
 
 #: src/ai_workspace/cli.py
 msgid "Valid configuration"
@@ -1563,6 +1691,12 @@ msgstr "fréquence des mises à jour automatiques"
 msgid "command"
 msgstr "commande"
 
+#: src/ai_workspace/history.py
+msgid "confirm import. Matching conversation files in the VM may be overwritten."
+msgstr ""
+"confirmer l’importation. Les fichiers des conversations correspondantes dans la VM peuvent être "
+"écrasés."
+
 #: src/ai_workspace/cli.py
 msgid "confirm snapshot deletion"
 msgstr "confirmer la suppression de l’instantané"
@@ -1599,6 +1733,10 @@ msgstr "un argument au maximum attendu"
 msgid "expected one argument"
 msgstr "un argument attendu"
 
+#: src/ai_workspace/history.py
+msgid "export conversations to a new ZIP file"
+msgstr "exporter les conversations dans un nouveau fichier ZIP"
+
 #: src/ai_workspace/cli.py
 msgid "give dev and its agents passwordless sudo in the new VM"
 msgstr "autoriser dev et ses agents à utiliser sudo sans mot de passe dans la nouvelle VM"
@@ -1607,6 +1745,10 @@ msgstr "autoriser dev et ses agents à utiliser sudo sans mot de passe dans la n
 #, python-format
 msgid "ignored explicit argument %r"
 msgstr "argument explicite %r ignoré"
+
+#: src/ai_workspace/history.py
+msgid "import conversations from a trusted ZIP file"
+msgstr "importer les conversations depuis un fichier ZIP de confiance"
 
 #: src/ai_workspace/cli.py
 msgid "install shortcuts and SSH aliases for initialized VMs"
@@ -1738,6 +1880,10 @@ msgstr "enregistrer les réglages d’une nouvelle machine"
 msgid "select CLI agents and desktop apps from {agents}, or none (default: all)"
 msgstr "choisir les agents et applications parmi {agents}, ou none (tous par défaut)"
 
+#: src/ai_workspace/history.py
+msgid "select an agent, repeat to select more (default: all)"
+msgstr "sélectionner un agent, option répétable (tous par défaut)"
+
 #: src/ai_workspace/cli.py
 msgid "show current VM resources and status"
 msgstr "afficher les ressources et l’état réels"
@@ -1795,6 +1941,10 @@ msgstr "la configuration"
 msgid "the following arguments are required: %s"
 msgstr "arguments obligatoires manquants : %s"
 
+#: src/ai_workspace/history.py
+msgid "transfer local agent conversations"
+msgstr "transférer les conversations locales des agents"
+
 #: argparse
 #, python-format
 msgid "unknown parser %(parser_name)r (choices: %(choices)s)"
@@ -1817,6 +1967,10 @@ msgstr "mettre à jour les agents et applications sélectionnés"
 msgid "usage: "
 msgstr "utilisation : "
 
+#: src/ai_workspace/history.py
+msgid "use this PC instead of the VM"
+msgstr "utiliser ce PC au lieu de la VM"
+
 #: src/ai_workspace/cli.py
 msgid "view or select the GPU for 3D rendering"
 msgstr "voir ou choisir le GPU 3D"
@@ -1825,6 +1979,16 @@ msgstr "voir ou choisir le GPU 3D"
 #, python-brace-format
 msgid "virsh {command} failed"
 msgstr "Échec virsh {command}"
+
+#: src/ai_workspace/history.py
+#, python-brace-format
+msgid "{agent} · exported {count}"
+msgstr "{agent} · conversations exportées : {count}"
+
+#: src/ai_workspace/history.py
+#, python-brace-format
+msgid "{agent} · imported {count} · skipped {skipped}"
+msgstr "{agent} · {count} importées · {skipped} ignorées"
 
 #: src/ai_workspace/ui_preferences.py
 #, python-brace-format

@@ -117,6 +117,33 @@ Run `./vendor/bin/sail up -d` and open <http://127.0.0.1:8080> in the VM's brows
 
 **Tested with** Ubuntu 26.04.1, QEMU 10.2.1, libvirt 12.0.0 and GNOME 50.1.
 
+## Move your conversations
+
+Close the agents first. In **Agent history**, choose the VM or **This PC**, select the agents and click **Export…** to save a ZIP on this PC. Choose the destination environment and click **Import…** to open that ZIP. Start the VM only if you are transferring its conversations.
+
+**Only use ZIP files you trust.** They are unencrypted and can contain secrets, code, tool output and Vibe plugins. Importing into a VM can overwrite matching conversation files. On this PC, existing conversations are kept. Project files, accounts and settings stay separate.
+
+<details>
+<summary>CLI and supported agents</summary>
+
+```bash
+aibox --machine work history export ~/work.zip
+aibox --machine new-work history import ~/work.zip --yes
+aibox history export ~/pc.zip --pc --agent codex --agent claude
+aibox history import ~/work.zip --pc --yes
+```
+
+Use `--pc` for this computer and repeat `--agent` to select specific agents. The default is all five CLI agents. Import uses each agent’s standard local history directory.
+
+- **Codex and Claude Code** use their native transcripts. Home paths and active VM shares are matched automatically.
+- **Mistral Vibe** uses its session files, including compressed chunks and saved plugin data.
+- **OpenCode** requires its v2 CLI. A missing project directory falls back to the destination user’s home.
+- **Antigravity CLI** (`gemini`) uses per-conversation database snapshots or legacy files. This is experimental. Check that the conversations appear before retiring the source VM.
+
+The VM keeps existing OpenCode and Antigravity conversations and sessions already stored at a different path. An interrupted import may have copied some files. The original ZIP stays intact.
+
+</details>
+
 ## Update or uninstall
 
 To update the host app, repeat the installation with a newer [release](https://github.com/xdubois/ai-workspace/releases). The VM's automatic updates cover guest software only.

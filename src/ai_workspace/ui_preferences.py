@@ -517,6 +517,110 @@ class Agents(Editor):
             self.owner.command(["agents", "sync"], _("Selection and schedule synced"))
 
 
+class History(Sheet):
+    """Transfer a selection of native stores without displaying conversation text."""
+    def __init__(self, owner):
+        super().__init__(owner, _("Agent history"))
+        self.machine = owner.machine
+        self.environment = combo(_("Environment"), [_("VM · {name}").format(name=self.machine), _("This PC")])
+        self.group().add(self.environment)
+        self.agents = {}
+        group = self.group(_("Include conversations from"))
+        for key in config.CLI_AGENTS:
+            widget = Adw.SwitchRow(title=AGENT_LABELS[key], active=True, use_markup=False)
+            if key == "gemini":
+                widget.set_subtitle(_("Experimental · The picker may not list restored chats."))
+            group.add(widget)
+            self.agents[key] = widget
+        self.info = label("", "dim-label", "caption", wrap=True)
+        self.body.append(self.info)
+        self.export_button = self.action(_("Export…"), lambda: self.choose("export"))
+        self.import_button = self.action(_("Import…"), lambda: self.choose("import"))
+        self.environment.connect("notify::selected", self.refresh)
+        self.refresh()
+
+    def refresh(self, *_args):
+        self.status = self.owner.status
+        ready = self.environment.get_selected() == 1 or self.status == "running"
+        self.error.set_visible(False)
+        self.info.set_text(
+            _("Close the agents first. ZIP files are not encrypted and may contain sensitive conversations.")
+            if ready else _("Start the VM or select this PC."))
+        self.buttons.set_sensitive(ready and not self.owner.busy)
+
+    def choose(self, op):
+        agents = [key for key, toggle in self.agents.items() if toggle.get_active()]
+        if not agents:
+            return self.fail(_("Select at least one agent."))
+        pc = self.environment.get_selected() == 1
+        exporting = op == "export"
+        chooser = Gtk.FileDialog(title=_("Export conversations") if exporting else _("Import conversations"))
+
+        def selected(dialog, result):
+            try:
+                file = dialog.save_finish(result) if exporting else dialog.open_finish(result)
+            except GLib.Error:
+                return
+            if not file or not file.get_path():
+                return self.fail(_("Choose a local file."))
+            self.review(op, file.get_path(), pc, agents)
+
+        if exporting:
+            stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+            chooser.set_initial_name(f"{'pc' if pc else self.machine}-{stamp}.zip")
+            chooser.save(self.owner, None, selected)
+        else:
+            chooser.open(self.owner, None, selected)
+
+    def review(self, op, path, pc, agents):
+        args = ["history", op, path]
+        if pc:
+            args.append("--pc")
+        for key in agents:
+            args.extend(["--agent", key])
+        if op == "export":
+            return self.execute(args)
+        target = _("This PC") if pc else self.machine
+        warning = (_("Existing conversations on this PC are kept.") if pc else
+                   _("Importing can overwrite matching conversation files in this VM."))
+        text = "\n".join((_("Destination: {target}").format(target=target), path,
+                          ", ".join(AGENT_LABELS[key] for key in agents), "", warning,
+                          _("Only import a trusted ZIP. It may contain secrets, tool output and Vibe plugins.")))
+        confirm(self, _("Import conversations"), text, _("Import"),
+                lambda: self.execute([*args, "--yes"]), destructive=not pc)
+
+    def execute(self, args):
+        argv = self.owner.cli(*args)
+        self.set_can_close(False)
+        self.owner.busy = True
+        self.owner.progress = _("Transferring conversations…")
+        self.owner.paint()
+        self.body.set_sensitive(False)
+        self.error.set_visible(False)
+        self.buttons.set_sensitive(False)
+        self.info.set_text(self.owner.progress)
+
+        def work():
+            result = subprocess.run(argv, capture_output=True, text=True, errors="replace")
+            if result.returncode:
+                raise RuntimeError(result.stderr.strip() or _("Command failed"))
+            return result.stdout.strip()
+
+        def complete(text, failed=False):
+            self.owner.busy = False
+            self.owner.paint()
+            self.set_can_close(True)
+            self.body.set_sensitive(True)
+            self.refresh()
+            if failed:
+                return self.fail(text)
+            dialog = Adw.AlertDialog(heading=_("Agent history"), body=text, body_use_markup=False)
+            dialog.add_response("close", _("Close"))
+            dialog.present(self)
+
+        background(work, complete, lambda reason: complete(reason, True))
+
+
 class Snapshots(Sheet):
     def __init__(self, owner):
         super().__init__(owner, _("Snapshots"))

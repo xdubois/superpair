@@ -17,7 +17,7 @@ install -Dm644 assets/launcher.png "$stage/usr/share/doc/ai-workspace/assets/lau
 install -Dm755 ai "$app/ai"
 install -Dm755 scripts/image.sh "$app/scripts/image.sh"
 # Keep this list explicit so local scripts, keys and build products stay out.
-for module in __init__ activity cli config diagnostics graphics i18n install launcher login \
+for module in __init__ activity cli config diagnostics graphics history history_store i18n install launcher login \
               machines packages provision remote ui_common ui_diagnostics ui_preferences workspace; do
     install -Dm644 "src/ai_workspace/$module.py" "$app/src/ai_workspace/$module.py"
 done
