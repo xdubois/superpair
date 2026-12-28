@@ -42,9 +42,13 @@ for app in "${@:3}"; do
     fi
     echo "$app $version"
 done
-for cmd in git gh glab python3 uv rustc cargo fnm node npm pnpm tmux docker firefox code playwright; do
+for cmd in git gh glab python3 uv php composer rustc cargo fnm node npm pnpm tmux docker firefox code playwright; do
     printf '%-14s' "$cmd"
-    if [[ $cmd == tmux ]]; then tmux -V; else timeout 30 "$cmd" --version | sed -n '1p'; fi
+    case "$cmd" in
+        tmux) tmux -V ;;
+        composer) timeout 30 composer --no-plugins --no-scripts --version 2>&1 | sed -n '1p' ;;
+        *) timeout 30 "$cmd" --version | sed -n '1p' ;;
+    esac
 done
 docker compose version
 profile=$(mktemp -d)

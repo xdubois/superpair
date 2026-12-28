@@ -81,6 +81,15 @@ class CatalogTests(unittest.TestCase):
                     sources.install_repositories(repos, Path(tmp))
                 self.assertEqual(list(Path(tmp).iterdir()), [])
 
+    def test_php_and_composer_install_from_ubuntu_with_development_tools(self):
+        with patch("subprocess.run") as run:
+            sources.install_apt(packages.load(), "system")
+        command = run.call_args.args[0]
+        self.assertIn("Dir::Etc::sourceparts=-", command)
+        installed = command[command.index("install") + 1:]
+        for package in ("php-cli", "composer", "php-curl", "php-mbstring", "php-xml", "php-zip", "php-sqlite3"):
+            self.assertIn(package, installed)
+
     def test_apt_will_not_substitute_ubuntu_firefox(self):
         data = packages.load()
         origin = SimpleNamespace(trusted=True, site="archive.ubuntu.com")
