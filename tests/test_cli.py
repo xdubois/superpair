@@ -141,10 +141,16 @@ class CommandLine(unittest.TestCase):
     def test_inventory_is_read_only(self):
         info = {k: None for k in config.AGENTS}
         info["codex"] = "1.2.3"
+        info.update({"chatgpt": "26.1218.102019", "claude-desktop": None})
         with patch.object(remote, "start") as start, patch.object(machines, "inspect",
                 side_effect=[{"state": "running"}, {"state": "shut off"}]), \
                 patch("subprocess.check_output", return_value=json.dumps(info)):
-            self.assertEqual(json.loads(self.cli("agents", "list", "--json"))[0]["version"], "1.2.3")
+            rows = json.loads(self.cli("agents", "list", "--json"))
+            self.assertEqual(rows[0]["version"], "1.2.3")
+            self.assertEqual(rows[0]["desktop_package"], "chatgpt")
+            self.assertEqual(rows[0]["desktop_version"], "26.1218.102019")
+            self.assertIsNone(rows[1]["desktop_version"])
+            self.assertNotIn("desktop_package", rows[2])
             with self.assertRaises(RuntimeError):
                 self.cli("agents", "list", "--json")
             start.assert_not_called()

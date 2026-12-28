@@ -53,7 +53,8 @@ def check():
             patch.object(launcher.subprocess, "Popen") as spawn:
         config.save(config.load())
         execute.return_value.returncode = 0
-        execute.return_value.stdout = json.dumps([{"name": "codex", "version": "1.2.3"}])
+        execute.return_value.stdout = json.dumps([{"name": "codex", "version": "1.2.3",
+                                                   "desktop_package": "chatgpt", "desktop_version": "26.1218.1"}])
         # A standalone dialog gets its own first frame on headless Broadway.
         capture_key = "AI_UI_NEW_FR" if fr else "AI_UI_NEW"
         if os.environ.get(capture_key):
@@ -224,7 +225,8 @@ def check():
             dialog.force_close()
             spin()
             agent = open_sheet(Agents)
-            assert agent.agents["codex"].get_subtitle() == "1.2.3"
+            assert agent.agents["codex"].get_subtitle() == (
+                "CLI 1.2.3 · Application 26.1218.1" if fr else "CLI 1.2.3 · Desktop 26.1218.1")
             assert "gemini" in agent.agents
             agent.update("codex")
             dialog = window.get_visible_dialog()
@@ -353,6 +355,8 @@ def check():
             create.switches["clipboard"].set_active(False)
             assert create.get_title() == ("Nouvelle machine" if fr else "New machine")
             assert all(field.get_active() for field in create.agents.values())
+            assert "ChatGPT" in create.agents["codex"].get_label()
+            assert "Desktop" in create.agents["claude"].get_label()
             create.name.set_text("test-gnome")
             create.toggle.emit("clicked")
             assert not any(field.get_active() for field in create.agents.values())

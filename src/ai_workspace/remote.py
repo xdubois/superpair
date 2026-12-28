@@ -82,14 +82,23 @@ def inventory(cfg):
     raw = subprocess.check_output(command(cfg["name"], "bash", "/dev/stdin"), input=script,
                                   timeout=25 * len(config.AGENTS) + 10, text=True)
     info = json.loads(raw)
-    if not isinstance(info, dict) or set(info) != set(config.AGENTS):
+    expected = set(config.AGENTS) | set(packages.DESKTOP_PACKAGES.values())
+    if not isinstance(info, dict) or set(info) != expected:
         raise RuntimeError(_("Unexpected agent inventory response."))
     result = []
     for key in config.AGENTS:
         version = info[key]
         if version is not None and not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", str(version)):
             raise RuntimeError(_("Unknown version."))
-        result.append(dict(name=key, installed=bool(version), version=version, enabled=cfg["agents"][key]))
+        row = dict(name=key, installed=bool(version), version=version, enabled=cfg["agents"][key])
+        if key in packages.DESKTOP_PACKAGES:
+            package = packages.DESKTOP_PACKAGES[key]
+            desktop = info[package]
+            if desktop is not None and (not isinstance(desktop, str)
+                                        or not re.fullmatch(r"[0-9][a-zA-Z0-9.+:~-]{0,79}", desktop)):
+                raise RuntimeError(_("Unknown version."))
+            row.update(desktop_package=package, desktop_version=desktop)
+        result.append(row)
     return result
 
 

@@ -107,7 +107,11 @@ for name in "${agent_names[@]}"; do
     echo "$name $actual"
     if [[ "$mode" == install ]]; then
         label=$name
-        if [[ "$name" == gemini ]]; then label="Google Antigravity CLI"; fi
+        case "$name" in
+            codex) label="Codex CLI" ;;
+            claude) label="Claude Code CLI" ;;
+            gemini) label="Google Antigravity CLI" ;;
+        esac
         cat > "$shortcut" <<DESKTOP
 [Desktop Entry]
 Type=Application

@@ -80,6 +80,8 @@ class Diagnostics(unittest.TestCase):
         self.assertEqual(checks["free"], "warning")
         self.assertNotIn("sudo", self.ssh.call_args.args[0][-1])
         self.ssh.return_value += "agy\n"
+        self.assertEqual(self.keys()["agents"], "warning")
+        self.ssh.return_value += "chatgpt\nclaude-desktop\n"
         self.assertEqual(self.keys()["agents"], "ok")
         self.ssh.side_effect = subprocess.TimeoutExpired("ssh", 5)
         self.assertEqual(self.keys()["ssh"], "error")

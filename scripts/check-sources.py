@@ -24,9 +24,18 @@ def repository(repo):
         keyring = Path(tmp) / "publisher.gpg"
         subprocess.run(["gpg", "--no-options", "--homedir", tmp, "--batch", "--dearmor",
                         "--output", keyring], input=key, check=True)
-        release = sources.metadata(f'{repo["url"]}/dists/{repo["suite"]}/InRelease')
-        subprocess.run(["gpgv", "--homedir", tmp, "--keyring", keyring, "-"],
-                       input=release, check=True)
+        base = f'{repo["url"]}/dists/{repo["suite"]}'
+        verify = ["gpgv", "--homedir", tmp, "--keyring", keyring]
+        if repo["packages"] == ["claude-desktop"]:
+            # Anthropic uses a binary signature inside InRelease. Unlike APT,
+            # standalone gpgv expects a text signature for inline verification.
+            release = sources.metadata(base + "/Release")
+            signature = Path(tmp) / "Release.gpg"
+            signature.write_bytes(sources.metadata(base + "/Release.gpg"))
+            verify.append(signature)
+        else:
+            release = sources.metadata(base + "/InRelease")
+        subprocess.run([*verify, "-"], input=release, check=True)
         target = f'{repo["component"]}/binary-amd64/Packages'
         if not re.search(rb" " + re.escape(target.encode()) + rb"(\.[a-z0-9]+)?$", release, re.M):
             raise ValueError(f"Missing {target}")
@@ -94,6 +103,8 @@ def main():
 
     for name, repo in data["repositories"].items():
         check(name, repository, repo)
+    for repo in data["desktop_repositories"].values():
+        check(repo["packages"][0], repository, repo)
     check("glab", lambda: sources.glab_release(data["glab"])[0])
     check("rust", rust_toolchain, data["rust"])
     check("fnm", fnm_release, data["fnm"])

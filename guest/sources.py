@@ -170,6 +170,12 @@ def verified_key(repo):
     return key
 
 
+def preferences(repo, priority=990):
+    host = urlsplit(repo["url"]).hostname
+    return (f'Package: {" ".join(repo["packages"])}\nPin: origin {host}\nPin-Priority: {priority}\n\n'
+            f"Package: *\nPin: origin {host}\nPin-Priority: -1\n")
+
+
 def install_repositories(repos, apt_dir=Path("/etc/apt")):
     # Check the complete set before replacing the first key on disk.
     keys = {name: verified_key(repo) for name, repo in repos.items()}
@@ -180,20 +186,89 @@ def install_repositories(repos, apt_dir=Path("/etc/apt")):
         keyring.chmod(0o644)
         source = f'deb [arch=amd64 signed-by={keyring}] {repo["url"]} {repo["suite"]} {repo["component"]}\n'
         (apt_dir / f"sources.list.d/{name}.list").write_text(source)
-        host = urlsplit(repo["url"]).hostname
         # Keep Ubuntu's transitional Firefox package ineligible even if Mozilla
         # drops a package between setup and a scheduled system upgrade.
         if name == "mozilla":
             pins.append('Package: firefox\nPin: release o=Ubuntu\nPin-Priority: -1\n')
-        priority = 1001 if name == "mozilla" else 990
-        pins.append(f'Package: {" ".join(repo["packages"])}\nPin: origin {host}\nPin-Priority: {priority}\n')
-        pins.append(f"Package: *\nPin: origin {host}\nPin-Priority: -1\n")
+        pins.append(preferences(repo, 1001 if name == "mozilla" else 990))
     (apt_dir / "preferences.d/ai-workspace").write_text("\n".join(pins))
 
 
-def install_apt(data, group):
+def desktop_source(repo, apt_dir):
+    # Use the filenames the packages check in postinst, so they leave our
+    # Signed-By entries alone instead of registering a conflicting second key.
+    package, = repo["packages"]
+    suffix = ".sources" if package == "chatgpt" else ".list"
+    source = apt_dir / "sources.list.d" / (package + suffix)
+    keyring = apt_dir / "keyrings" / ("ai-workspace-" + package + Path(repo["key"]).suffix)
+    pin = apt_dir / "preferences.d" / ("ai-workspace-" + package)
+    if suffix == ".sources":
+        entry = (f'Types: deb\nURIs: {repo["url"]}\nSuites: {repo["suite"]}\n'
+                 f'Components: {repo["component"]}\nArchitectures: amd64\nSigned-By: {keyring}\n')
+    else:
+        entry = f'deb [arch=amd64 signed-by={keyring}] {repo["url"]} {repo["suite"]} {repo["component"]}\n'
+    return source, "# Managed by AI Workspace\n" + entry, keyring, pin
+
+
+def desktop_files_present(package, usr=Path("/usr")):
+    launcher = "chatgpt.desktop" if package == "chatgpt" else "com.anthropic.Claude.desktop"
+    entry = usr / "share/applications" / launcher
+    return os.access(usr / "bin" / package, os.X_OK) and entry.is_file() and entry.stat().st_size > 0
+
+
+def desktop_apps(repos, selected, *, update=False, apt_dir=Path("/etc/apt")):
+    """Sync the optional APT sources. A one-off update owns only its targets."""
+    pending = {}
+    disabled = []
+    repairs = []
+    for agent, repo in repos.items():
+        if update and agent not in selected:
+            continue
+        source, entry, keyring, pin = desktop_source(repo, apt_dir)
+        managed = source.is_file() and source.read_text() == entry
+        if agent not in selected:
+            if managed:
+                disabled.append((source, keyring, pin))
+            continue
+        package, = repo["packages"]
+        if source.exists() and not managed:
+            raise ValueError(f"{package}: refusing to overwrite {source}")
+        # A normal sync installs missing tools without upgrading an existing
+        # selection or making network access mandatory for a schedule change.
+        status = subprocess.run(["dpkg-query", "-W", "-f=${db:Status-Status}", package],
+                                capture_output=True, text=True)
+        if status.returncode == 0 and status.stdout == "installed":
+            if not desktop_files_present(package):
+                repairs.append(agent)
+            elif not update and managed and keyring.is_file() and pin.is_file():
+                continue
+        pending[agent] = (source, entry, keyring, pin, verified_key(repo))
+
+    for files in disabled:
+        for path in files:
+            path.unlink(missing_ok=True)
+    if not pending:
+        return
+    for agent, (source, entry, keyring, pin, key) in pending.items():
+        keyring.write_bytes(key)
+        keyring.chmod(0o644)
+        pin.write_text(preferences(repos[agent]))
+        source.write_text(entry)
+    subprocess.run(["apt-get", "-o", "Acquire::Retries=3", "-o", "APT::Update::Error-Mode=any",
+                    "update"], check=True)
+    # Only force a re-download for damaged installations.
+    for reinstall in (False, True):
+        targets = {key: repos[key] for key in pending if (key in repairs) == reinstall}
+        if targets:
+            install_apt({"repositories": targets}, "apps", reinstall=reinstall)
+
+
+def install_apt(data, group, *, reinstall=False):
     apt_get = ["apt-get", "-o", "Acquire::Retries=3", "-o", "DPkg::Lock::Timeout=180"]
     if group == "apps":
+        apt_get += ["-o", "APT::Keep-Downloaded-Packages=false"]
+        if reinstall:
+            apt_get.append("--reinstall")
         # python3-apt is present in Ubuntu cloud images and explicitly installed in system.
         import apt
         cache = apt.Cache()
@@ -217,7 +292,7 @@ def install_apt(data, group):
                    check=True)
 
 
-def main(action):
+def main(action, *agents):
     if not Path("/etc/aibox-guest").is_file() or not Path("/dev/vda").is_block_device():
         raise SystemExit(64)
     catalog = LIB / "packages.json"
@@ -233,6 +308,8 @@ def main(action):
         install_glab(data["glab"], Path.home() / ".local/bin/glab", update_only=action == "update-glab")
     elif os.geteuid() == 0 and action == "repositories":
         install_repositories(data["repositories"])
+    elif os.geteuid() == 0 and action in ("install-desktop-apps", "update-desktop-apps"):
+        desktop_apps(data["desktop_repositories"], agents, update=action == "update-desktop-apps")
     elif os.geteuid() == 0 and action in ("system", "desktop", "apps"):
         install_apt(data, action)
     else:
@@ -241,7 +318,7 @@ def main(action):
 
 if __name__ == "__main__":
     try:
-        main(sys.argv[1])
+        main(*sys.argv[1:])
     except (ValueError, LookupError, TypeError, OSError, subprocess.SubprocessError,
             tarfile.TarError, zipfile.BadZipFile) as error:
         raise SystemExit(f"{sys.argv[1]}: {error}") from error

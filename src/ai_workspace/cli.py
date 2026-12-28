@@ -57,7 +57,8 @@ def arguments(argv):
     init.add_argument("--template", choices=config.templates(), default=config.DEFAULT_TEMPLATE)
     init.add_argument("--dev-sudo", action="store_true",
                       help=_("give dev and its agents passwordless sudo in the new VM"))
-    init.add_argument("--agents", metavar=_("LIST"), help=_("agents to install, e.g. codex,claude or none"))
+    init.add_argument("--agents", metavar=_("LIST"),
+                      help=_("agents to install, e.g. codex,claude or none. Codex and Claude include desktop apps."))
     init.add_argument("--updates", choices=("off", "daily", "weekly"), help=_("automatic update frequency"))
     selection = actions.add_parser("machines", help=_("list and select machines")).add_subparsers(dest="op", required=True)
     selection.add_parser("list")
@@ -143,6 +144,8 @@ def manage_agents(cfg, args):
             for row in rows:
                 status = _("managed") if row["enabled"] else _("unmanaged")
                 print(row["name"], row["version"] or _("not installed"), status)
+                if "desktop_package" in row:
+                    print(" ", row["desktop_package"], row["desktop_version"] or _("not installed"))
     elif args.op == "sync":
         remote.agents(cfg, "install")
     else:

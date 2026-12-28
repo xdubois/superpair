@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: AI Workspace 1.0\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-28 22:18+0100\n"
+"POT-Creation-Date: 2026-12-28 23:24+0100\n"
 "PO-Revision-Date: 2026-12-28 19:13+0000\n"
 "Last-Translator: AI Workspace contributors\n"
 "Language: fr\n"
@@ -183,6 +183,11 @@ msgstr "Activité moyenne des processeurs virtuels"
 #: src/ai_workspace/ui_preferences.py
 msgid "Browse"
 msgstr "Parcourir"
+
+#: src/ai_workspace/ui_preferences.py
+#, python-brace-format
+msgid "CLI {cli} · Desktop {app}"
+msgstr "CLI {cli} · Application {app}"
 
 #: src/ai_workspace/launcher.py
 msgid "CPU"
@@ -1536,8 +1541,8 @@ msgid "add a local note to a restore point"
 msgstr "annoter localement un point de restauration"
 
 #: src/ai_workspace/cli.py
-msgid "agents to install, e.g. codex,claude or none"
-msgstr "agents à installer, par exemple codex,claude ou none"
+msgid "agents to install, e.g. codex,claude or none. Codex and Claude include desktop apps."
+msgstr "agents à installer, par exemple codex,claude ou none. Codex et Claude incluent les applications graphiques."
 
 #: argparse
 #, python-format
@@ -1993,6 +1998,9 @@ msgstr "{used} / {total} Gio"
 
 #~ msgid "You can add agents later under “Agents and updates”."
 #~ msgstr "Tu pourras ajouter des agents dans « Agents et mises à jour »."
+
+#~ msgid "agents to install, e.g. codex,claude or none"
+#~ msgstr "agents à installer, par exemple codex,claude ou none"
 
 #~ msgid "{cpu} vCPU · {memory} GiB RAM · {disk} GiB disk · GPU {gpu}"
 #~ msgstr "{cpu} vCPU · {memory} Gio RAM · {disk} Gio disque · GPU {gpu}"

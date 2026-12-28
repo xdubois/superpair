@@ -33,6 +33,17 @@ for name in "${!AGENTS[@]}"; do
     actual=$(agent_version "$name")
     [[ "${AGENTS[$name]}" == latest || "$actual" == "${AGENTS[$name]}" ]]
     echo "$name $actual"
+    case "$name" in
+        codex) app=chatgpt ;;
+        claude) app=claude-desktop ;;
+        *) continue ;;
+    esac
+    if ! declare -F desktop_version >/dev/null || ! version=$(desktop_version "$app"); then
+        check_message "Check $app and its launcher. Run aibox agents sync." \
+            "Vérifiez $app et son lanceur. Exécutez aibox agents sync." >&2
+        exit 1
+    fi
+    echo "$app $version"
 done
 for cmd in git gh glab python3 uv rustc cargo fnm node npm pnpm tmux docker firefox code playwright; do
     printf '%-14s' "$cmd"

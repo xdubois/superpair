@@ -9,8 +9,8 @@ from .i18n import _
 from .ui_common import Adw, GLib, Gtk, Sheet, background, button, confirm, icon_button, label, row
 from gi.repository import GObject
 
-AGENT_LABELS = {"codex": "Codex", "claude": "Claude Code", "vibe": "Mistral Vibe", "opencode": "OpenCode",
-                "gemini": "Antigravity (Gemini)"}
+AGENT_LABELS = {"codex": "Codex CLI + ChatGPT", "claude": "Claude Code + Claude Desktop",
+                "vibe": "Mistral Vibe", "opencode": "OpenCode", "gemini": "Antigravity (Gemini)"}
 RESOURCE_LABELS = {"cpu": _("Virtual CPUs"), "memory": _("Memory (GiB)"), "disk": _("Disk (GiB)")}
 PERIODS = ("off", "daily", "weekly")
 
@@ -459,7 +459,11 @@ class Agents(Editor):
     def versions(self, versions):
         for entry in versions:
             if entry["name"] in self.agents:
-                self.agents[entry["name"]].set_subtitle(str(entry.get("version") or _("Not installed")))
+                version = entry.get("version") or _("Not installed")
+                if "desktop_package" in entry:
+                    version = _("CLI {cli} · Desktop {app}").format(
+                        cli=version, app=entry["desktop_version"] or _("Not installed"))
+                self.agents[entry["name"]].set_subtitle(version)
 
     def read_form(self):
         cfg = deepcopy(self.original)

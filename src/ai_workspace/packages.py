@@ -10,6 +10,8 @@ from .i18n import _
 CATALOG = ROOT / "guest/packages.yml"
 APT_HOSTS = {"docker": "download.docker.com", "mozilla": "packages.mozilla.org",
              "vscode": "packages.microsoft.com"}
+DESKTOP_HOSTS = {"codex": "persistent.oaistatic.com", "claude": "downloads.claude.ai"}
+DESKTOP_PACKAGES = {"codex": "chatgpt", "claude": "claude-desktop"}
 NPM = r"(?:@[a-z0-9][a-z0-9.-]*/)?[a-z0-9][a-z0-9._-]*"
 FINGERPRINT = r"[A-F0-9]{40}"
 
@@ -43,7 +45,8 @@ def load():
 
 
 def validate(data):
-    fields(data, ("ubuntu", "repositories", "glab", "rust", "fnm", "registries", "tools", "agents"),
+    fields(data, ("ubuntu", "repositories", "desktop_repositories", "glab", "rust", "fnm",
+                  "registries", "tools", "agents"),
            "packages.yml")
     seen = set()
 
@@ -59,14 +62,18 @@ def validate(data):
     for group, values in data["ubuntu"].items():
         packages(values, "ubuntu." + group)
     fields(data["repositories"], APT_HOSTS, "repositories")
-    for name, repo in data["repositories"].items():
+    fields(data["desktop_repositories"], DESKTOP_HOSTS, "desktop_repositories")
+    hosts = APT_HOSTS | DESKTOP_HOSTS
+    for name, repo in (data["repositories"] | data["desktop_repositories"]).items():
         fields(repo, ("key", "fingerprint", "url", "suite", "component", "packages"), name)
         for key in ("key", "url"):
-            url(repo[key], APT_HOSTS[name], name + "." + key)
+            url(repo[key], hosts[name], name + "." + key)
         match(repo["fingerprint"], FINGERPRINT, name + ".fingerprint")
         for key in ("suite", "component"):
             match(repo[key], r"[a-z][a-z0-9.-]*", name + "." + key)
         packages(repo["packages"], name + ".packages")
+        if name in DESKTOP_PACKAGES:
+            require(repo["packages"] == [DESKTOP_PACKAGES[name]], name + ".packages")
 
     glab = data["glab"]
     fields(glab, ("project", "archive", "checksums"), "glab")
