@@ -53,9 +53,9 @@ def check():
             patch.object(launcher.subprocess, "Popen") as spawn:
         config.save(config.load())
         execute.return_value.returncode = 0
-        execute.return_value.stdout = json.dumps([{"name": "codex", "version": "1.2.3"},
-                                                  {"name": "chatgpt", "version": "26.1218.1"},
-                                                  {"name": "claude-desktop", "version": None}])
+        versions = {"codex": "1.2.3", "chatgpt": "26.1218.1", "antigravity-app": "2.43.1"}
+        execute.return_value.stdout = json.dumps([{"name": key, "version": versions.get(key)}
+                                                 for key in config.AGENTS])
         # A standalone dialog gets its own first frame on headless Broadway.
         capture_key = "AI_UI_NEW_FR" if fr else "AI_UI_NEW"
         if os.environ.get(capture_key):
@@ -229,7 +229,8 @@ def check():
             assert agent.agents["codex"].get_subtitle() == "1.2.3"
             assert agent.agents["chatgpt"].get_subtitle() == "26.1218.1"
             assert agent.agents["claude-desktop"].get_subtitle() == _("Not installed")
-            assert "gemini" in agent.agents
+            assert agent.agents["antigravity-app"].get_subtitle() == "2.43.1"
+            assert agent.agents["gemini"].get_title() == "Antigravity CLI"
             agent.update("codex")
             dialog = window.get_visible_dialog()
             dialog.emit("response", "yes")
@@ -237,17 +238,19 @@ def check():
             dialog.force_close()
             agent.force_close()
             spin()
-            agent = open_sheet(Agents)
-            agent.update("chatgpt")
-            dialog = window.get_visible_dialog()
-            dialog.emit("response", "yes")
-            assert command.call_args.args[0] == ["agents", "update", "chatgpt"]
-            dialog.force_close()
-            agent.force_close()
-            spin()
+            for name in ("chatgpt", "antigravity-app"):
+                agent = open_sheet(Agents)
+                agent.update(name)
+                dialog = window.get_visible_dialog()
+                dialog.emit("response", "yes")
+                assert command.call_args.args[0] == ["agents", "update", name]
+                dialog.force_close()
+                agent.force_close()
+                spin()
             agent = open_sheet(Agents)
             agent.agents["claude"].set_active(False)
             agent.agents["chatgpt"].set_active(False)
+            agent.agents["antigravity-app"].set_active(False)
             agent.submit()
             command.assert_called_with(["agents", "sync"], "Sélection et calendrier synchronisés" if fr else "Selection and schedule synced")
             spin()
@@ -255,6 +258,7 @@ def check():
             assert config.load()["agents"]["claude-desktop"]
             assert config.load()["agents"]["codex"]
             assert not config.load()["agents"]["chatgpt"]
+            assert config.load()["agents"]["gemini"] and not config.load()["agents"]["antigravity-app"]
 
             snap = open_sheet(Snapshots)
             assert not snap.create.get_sensitive()
@@ -372,6 +376,7 @@ def check():
             assert create.agents["codex"].get_label() == "Codex CLI"
             assert "ChatGPT" in create.agents["chatgpt"].get_label()
             assert create.agents["claude-desktop"].get_label() == "Claude Desktop"
+            assert create.agents["antigravity-app"].get_label() == "Antigravity App"
             create.name.set_text("test-gnome")
             create.toggles[config.CLI_AGENTS].emit("clicked")
             assert all(create.agents[key].get_active() for key in config.DESKTOP_APPS)
@@ -383,6 +388,7 @@ def check():
             assert all(field.get_active() for field in create.agents.values())
             create.agents["claude"].set_active(False)
             create.agents["chatgpt"].set_active(False)
+            create.agents["gemini"].set_active(False)
             create.agents["opencode"].set_active(False)
             create.hardware.set_expanded(True)
             create.resources["cpu"].set_value(4)
@@ -400,7 +406,7 @@ def check():
             saved = config.load("test-gnome")
             assert saved["security"] == {"clipboard": False, "file_transfer": True, "dev_sudo": True}
             assert {key for key, active in saved["agents"].items() if active} == {
-                "codex", "claude-desktop", "vibe", "gemini"}
+                "codex", "claude-desktop", "vibe", "antigravity-app"}
             assert saved["resources"]["cpu"] == 4
             assert saved["graphics"]["gpu"] == "power-save"
             assert saved["updates"] == dict(enabled=True, channel="daily")
@@ -413,7 +419,8 @@ def check():
             assert ("40 Gio" if fr else "40 GiB") in dialog.get_body()
             assert "Mistral Vibe" in dialog.get_body() and "Claude Code" not in dialog.get_body()
             assert "Claude Desktop" in dialog.get_body() and "ChatGPT" not in dialog.get_body()
-            assert "Antigravity" in dialog.get_body() and "dev" in dialog.get_body()
+            assert "Antigravity App" in dialog.get_body() and "Antigravity CLI" not in dialog.get_body()
+            assert "dev" in dialog.get_body()
             assert dialog.get_response_appearance("yes") == Adw.ResponseAppearance.DESTRUCTIVE
             dialog.emit("response", "yes")
             bootstrap = ["bootstrap", "--new-only"]

@@ -43,6 +43,11 @@ for app in "${@:3}"; do
     echo "$app $version"
 done
 for cmd in git gh glab python3 uv php composer rustc cargo fnm node npm pnpm tmux docker firefox code playwright; do
+    if ! command -v "$cmd" >/dev/null; then
+        check_message "$cmd is missing. Run aibox setup on the host." \
+            "$cmd est introuvable. Exécutez aibox setup sur l’hôte." >&2
+        exit 1
+    fi
     printf '%-14s' "$cmd"
     case "$cmd" in
         tmux) tmux -V ;;

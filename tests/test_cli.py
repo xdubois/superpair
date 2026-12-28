@@ -80,7 +80,7 @@ class CommandLine(unittest.TestCase):
                 remote.check(cfg)
                 self.assertEqual(run.call_args.args,
                                  (ws.NAME, "bash", "-se", "--", ",".join(config.CLI_AGENTS),
-                                  access, "chatgpt", "claude-desktop"))
+                                  access, "chatgpt", "claude-desktop", "antigravity-app"))
                 self.assertFalse(run.call_args.kwargs.get("admin"))
 
     def test_customize_ubuntu_dev(self):
@@ -103,6 +103,9 @@ class CommandLine(unittest.TestCase):
             ("cli", "codex,claude", "codex,claude", []),
             ("desktop", "chatgpt,claude-desktop", "none", ["chatgpt", "claude-desktop"]),
             ("mixed", "claude-desktop,codex", "codex", ["claude-desktop"]),
+            ("google-app", "antigravity-app", "none", ["antigravity-app"]),
+            ("google-cli", "gemini", "gemini", []),
+            ("google-both", "gemini,antigravity-app", "gemini", ["antigravity-app"]),
         ]:
             with self.subTest(name=name), patch.object(remote, "deploy"), patch.object(remote, "sync_shares"), \
                     patch.object(remote, "run") as run:
@@ -118,10 +121,11 @@ class CommandLine(unittest.TestCase):
     def test_targeted_updates_never_update_the_other_client(self):
         cfg = config.from_template()
         with patch.object(remote, "deploy"), patch.object(remote, "run") as run:
-            remote.agents(cfg, "update", "claude-desktop")
-            run.assert_called_once_with(ws.NAME, "bash", remote.LIB + "/post-install.sh",
-                                        "none", "weekly", "update", "claude-desktop", admin=True)
-            run.reset_mock()
+            for app in config.DESKTOP_APPS:
+                remote.agents(cfg, "update", app)
+                run.assert_called_once_with(ws.NAME, "bash", remote.LIB + "/post-install.sh",
+                                            "none", "weekly", "update", app, admin=True)
+                run.reset_mock()
             remote.agents(cfg, "update", "codex")
             run.assert_called_once_with(ws.NAME, "bash", remote.LIB + "/post-install.sh",
                                         "codex", "weekly", "update", admin=True)
@@ -173,17 +177,17 @@ class CommandLine(unittest.TestCase):
     def test_inventory_is_read_only(self):
         info = {k: None for k in config.AGENTS}
         info["codex"] = "1.2.3"
-        info.update({"chatgpt": "26.1218.102019", "claude-desktop": None})
+        info.update({"chatgpt": "26.1218.102019", "antigravity-app": "2.43.1"})
         with patch.object(remote, "start") as start, patch.object(machines, "inspect",
                 side_effect=[{"state": "running"}, {"state": "shut off"}]), \
                 patch("subprocess.check_output", return_value=json.dumps(info)):
             rows = json.loads(self.cli("agents", "list", "--json"))
             self.assertEqual(rows[0]["version"], "1.2.3")
             self.assertEqual([row["name"] for row in rows], list(config.AGENTS))
-            self.assertEqual(rows[-2]["version"], "26.1218.102019")
-            self.assertTrue(rows[-2]["installed"])
-            self.assertIsNone(rows[-1]["version"])
-            self.assertFalse(rows[-1]["installed"])
+            for row in rows:
+                version = info[row["name"]]
+                self.assertEqual(row["version"], version)
+                self.assertEqual(row["installed"], version is not None)
             with self.assertRaises(RuntimeError):
                 self.cli("agents", "list", "--json")
             start.assert_not_called()

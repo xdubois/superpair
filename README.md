@@ -66,20 +66,20 @@ You can change settings, add agents and share folders from the app. To save a re
 | Development | Git, GitHub CLI (`gh`), GitLab CLI (`glab`), SSH, Python, uv, PHP CLI, Composer, Rust, Cargo, Node.js, npm, pnpm, fnm |
 | Containers and testing | Rootless Docker, Compose, Playwright with its own Chromium |
 | Command-line agents | Codex CLI (`codex`), Claude Code (`claude`), Mistral Vibe (`vibe`), OpenCode (`opencode`), Google Antigravity CLI (select `gemini`, run `agy`) |
-| Desktop apps | ChatGPT Desktop (`chatgpt`, includes Codex), Claude Desktop (`claude-desktop`) |
+| Desktop apps | ChatGPT Desktop (`chatgpt`, includes Codex), Claude Desktop (`claude-desktop`), [Antigravity App](https://antigravity.google/download/?os=linux) (`antigravity-app`) |
 
-New VMs start with all seven options selected. You can select each tool independently. To use Codex on the desktop, open **ChatGPT** in GNOME and select **Codex** in the sidebar. Open **Claude** for Claude Desktop. Sign in inside the VM.
+New VMs start with all eight options selected. You can select each tool independently. To use Codex on the desktop, open **ChatGPT** in GNOME and select **Codex** in the sidebar. Open **Claude** for Claude Desktop or **Antigravity App** for Google's desktop client. Antigravity App works independently of Antigravity CLI (`agy`) and Antigravity IDE. Sign in inside the VM.
 
-Existing VMs keep their CLI selections. To add either desktop app, open **Agents, apps and updates**, select it and click **Apply changes**. Each app uses its publisher’s signed APT repository. Deselecting an app and applying the change stops managed updates and keeps the installed app and its data.
+Existing VMs keep their selections. To add a desktop app, open **Agents, apps and updates**, select it and click **Apply changes**. Each app uses its publisher’s signed APT repository. Deselecting an app and applying the change stops managed updates and keeps the installed app and its data.
 
-In the CLI, `--agents` takes the complete selection. Use `--agents none` to skip both groups. For example, create settings for a VM with only the two desktop apps, or with Codex CLI and Claude Desktop.
+In the CLI, `--agents` takes the complete selection. Use `--agents none` to skip both groups. For example, create settings for a VM with only the three desktop apps, or with Codex CLI and Claude Desktop.
 
 ```bash
-aibox --machine desktop-only init --agents chatgpt,claude-desktop
+aibox --machine desktop-only init --agents chatgpt,claude-desktop,antigravity-app
 aibox --machine mixed init --agents codex,claude-desktop
 ```
 
-After editing the `agents` section of an existing VM's YAML file, run `aibox --machine NAME agents sync`. To update one selected app, run `aibox --machine NAME agents update chatgpt` or `aibox --machine NAME agents update claude-desktop`.
+After editing the `agents` section of an existing VM's YAML file, run `aibox --machine NAME agents sync`. Use `aibox --machine NAME agents update antigravity-app` to update the desktop app alone, or `aibox --machine NAME agents update gemini` to update just the CLI.
 
 In the VM or over SSH, run `fnm install --lts --use` to switch to Node.js LTS or `fnm use system` to return to Ubuntu's version. In a project with a `.nvmrc` or `.node-version`, run `fnm use` to select an installed version.
 
@@ -87,6 +87,8 @@ See the [package list and sources](guest/packages.yml). Run `aibox agents list` 
 
 <details>
 <summary>Run Laravel Sail with rootless Docker</summary>
+
+Setup installs PHP CLI and Composer. If either is missing, run `aibox --machine NAME setup` on the host.
 
 In the VM, run `composer install` in a project that already uses [Laravel Sail](https://laravel.com/docs/sail). Sail uses the VM's Docker daemon directly. The first image build needs several gigabytes of free space.
 

@@ -43,7 +43,7 @@ agent_version() {
 desktop_version() {
     local package="$1" launcher version
     case "$package" in
-        chatgpt) launcher=chatgpt.desktop ;;
+        chatgpt|antigravity-app) launcher=$package.desktop ;;
         claude-desktop) launcher=com.anthropic.Claude.desktop ;;
         *) return 1 ;;
     esac
@@ -59,10 +59,10 @@ if [[ "${BASH_SOURCE[0]:-$0}" == "$0" ]]; then
     export PATH="/usr/bin:/bin:$HOME/.local/bin"
     sep=
     printf '{'
-    for agent in "${agent_names[@]}" chatgpt claude-desktop; do
+    for agent in "${agent_names[@]}" chatgpt claude-desktop antigravity-app; do
         printf '%s"%s":' "$sep" "$agent"
-        probe=agent_version
-        if [[ "$agent" == chatgpt || "$agent" == claude-desktop ]]; then probe=desktop_version; fi
+        probe=desktop_version
+        if [[ ",$default_agents," == *",$agent,"* ]]; then probe=agent_version; fi
         if version=$("$probe" "$agent"); then
             printf '"%s"' "$version"
         else

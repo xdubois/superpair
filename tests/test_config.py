@@ -51,7 +51,9 @@ class Machines(unittest.TestCase):
     def test_desktop_apps_default_on_only_for_new_machines(self):
         cfg = config.from_template()
         self.assertTrue(all(cfg["agents"][app] for app in config.DESKTOP_APPS))
-        original = config.dumps(cfg).replace("  chatgpt: true\n", "").replace("  claude-desktop: true\n", "")
+        original = config.dumps(cfg)
+        for app in config.DESKTOP_APPS:
+            original = original.replace(f"  {app}: true\n", "")
         config.write_private(config.path(), original)
         cfg = config.load()
         self.assertTrue(cfg["agents"]["codex"] and cfg["agents"]["claude"])
@@ -60,6 +62,14 @@ class Machines(unittest.TestCase):
         cfg["agents"].update(chatgpt=True, codex=False)
         config.save(cfg)
         self.assertEqual(config.load(), cfg)
+
+    def test_existing_google_cli_selection_does_not_enable_antigravity_app(self):
+        original = config.dumps(config.from_template()).replace("  antigravity-app: true\n", "")
+        config.write_private(config.path(), original)
+        agents = config.load()["agents"]
+        self.assertTrue(agents["gemini"] and agents["claude-desktop"] and agents["chatgpt"])
+        self.assertFalse(agents["antigravity-app"])
+        self.assertEqual(config.path().read_text(), original)
 
     def test_existing_machine_is_independent_of_its_original_template(self):
         cfg = config.from_template(name="existing")
@@ -97,6 +107,7 @@ class Machines(unittest.TestCase):
         for group, key, value in (("resources", "cpu", True), ("resources", "disk", 2),
                                   ("resources", "memory", -1), ("agents", "claude", "false"),
                                   ("agents", "chatgpt", 1), ("agents", "claude-desktop", "true"),
+                                  ("agents", "antigravity-app", "false"),
                                   ("security", "clipboard", 1), ("updates", "channel", "minutely"),
                                   ("network", "ip", "::1"), ("network", "ip", "192.168.1.2"),
                                   ("network", "mac", "00:00:00:00:00:00"), ("system", "desktop", "xfce")):
