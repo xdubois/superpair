@@ -35,7 +35,11 @@ echo "${CURRENT:-}"
 STUB
 cat > bin/curl <<'STUB'
 #!/bin/bash
-while [[ $1 != https://* ]]; do shift; done
+if [[ $1 == -fsSL && $2 == https://github.com/xdubois/ai-workspace/releases/latest/download/install.sh ]]; then
+    cat "$ASSETS/install.sh"
+    exit
+fi
+while [[ $# -gt 0 && $1 != https://* ]]; do shift; done
 [[ $1 == https://github.com/xdubois/ai-workspace/releases/latest/download/* && $2 == -o ]] || exit 1
 cp "$ASSETS/${1##*/}" "$3"
 STUB
@@ -53,7 +57,9 @@ mv original "$ASSETS/SHA256SUMS"
 if CURRENT="installed 99.0" "$installer" --local; then exit 1; fi
 test ! -e "$HOME/actions"
 ./install.sh --from-source
-"$installer"
+# Exercise the documented pipe, including the missing script path on stdin.
+url=$(awk '/^curl -fsSL .* [|] bash$/ {print $3}' README.md)
+curl -fsSL "$url" | bash
 test "$(cat "$HOME/actions")" = $'apt\ndoctor\napt\ndoctor'
 
 mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications"

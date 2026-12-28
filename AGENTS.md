@@ -151,9 +151,10 @@ libvirt metadata were tested separately. No Google account was used.
 The host installer uses APT. Run `./install.sh --from-source` only to install
 on a test host. Use `bash install.sh --verify` beside downloaded assets to
 verify a package without installing it. Leave existing shortcuts in place
-unless the user opts into `--migrate`. For a private release use GitHub CLI
-or the browser to download the files. The default online mode targets the
-latest public stable release. Advertise that mode only after one exists.
+unless the user opts into `--migrate`. Keep the public curl command first in the README.
+Until a public stable release exists, label it as upcoming and link directly
+to the private preview package for signed-in testers. The latest endpoint
+excludes prereleases.
 
 RC9 uses a single-use test key. Before the next release, replace `release_key`
 in the installer with the base64 export of the project's trusted public key
