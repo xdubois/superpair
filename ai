@@ -1,62 +1,226 @@
 #!/usr/bin/python3
-"""Command line entry point for the AI Workspace desktop and maintenance tasks."""
+"""Aibox CLI, also used by the GTK application."""
 import argparse
+import json
 import os
+from pathlib import Path
+import shlex
 import subprocess
 import sys
+import tempfile
 
-from workspace import NAME, ROOT, STATE, URI, ssh, start, state, virsh, wait_ssh
+import config
+import graphics
+import install
+import machines
+import provision
+import remote
+import workspace as ws
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Piloter la VM locale AI Workspace")
-    parser.add_argument("action", nargs="?", default="gui",
-                        choices=("create", "start", "status", "desktop", "gui", "ssh", "admin",
-                                 "stop", "setup", "check", "install", "password", "settings"))
-    action = parser.parse_args().action
-    if action == "create":
-        from provision import create
-        create()
-    elif action == "install":
-        from install import install
-        install()
-    elif action == "status":
-        print(virsh("dominfo", NAME))
-        print(virsh("domblkinfo", NAME, "vda", "--human"))
-    elif action == "gui":
-        from launcher import run
-        sys.exit(run())
-    elif action == "password":
-        if not sys.stdout.isatty():
-            raise SystemExit("Afficher le mot de passe dans un terminal interactif uniquement.")
-        print((STATE / "desktop-password").read_text().strip())
-    elif action == "stop":
-        if state() == "running":
-            print(virsh("shutdown", NAME))
-    elif action in ("desktop", "settings"):
-        if action == "desktop":
-            start()
-        arg = "--show-domain-console" if action == "desktop" else "--show-domain-editor"
-        os.execlp("virt-manager", "virt-manager", "-c", URI, arg, NAME)
-    elif action == "start":
-        start()
+def arguments(argv):
+    parser = argparse.ArgumentParser(prog="aibox", description="AI Workspace · Bureau Ubuntu local isolé")
+    parser.add_argument("--profile", metavar="NOM", help="profil à utiliser pour cette commande")
+    actions = parser.add_subparsers(dest="action", metavar="commande")
+    for name, help_text in {
+        "gui": "ouvrir l’application (par défaut)",
+        "install": "installer les raccourcis et les alias SSH des VM initialisées",
+        "templates": "lister les modèles disponibles",
+        "create": "créer et démarrer uniquement la VM",
+        "bootstrap": "créer si nécessaire, installer et tester le profil",
+        "setup": "réappliquer la post-installation puis vérifier la VM",
+        "check": "tester la 3D, le bureau, les outils et les navigateurs",
+        "start": "démarrer la VM et appliquer les montages en attente",
+        "stop": "demander un arrêt propre",
+        "status": "afficher les ressources et l’état réels",
+        "desktop": "ouvrir la console graphique locale",
+        "settings": "ouvrir la configuration libvirt dans virt-manager",
+        "password": "révéler le mot de passe initial de dev dans un terminal",
+        "ssh": "ouvrir un terminal dev",
+        "admin": "ouvrir un terminal ops avec accès sudo",
+    }.items():
+        actions.add_parser(name, help=help_text)
+    init = actions.add_parser("init", help="enregistrer un nouveau profil YAML")
+    init.add_argument("--template", choices=config.templates(), default=config.DEFAULT_TEMPLATE)
+    profiles = actions.add_parser("profiles", help="gérer les profils").add_subparsers(dest="op", required=True)
+    profiles.add_parser("list")
+    profiles.add_parser("use").add_argument("name")
+    conf = actions.add_parser("config", help="gérer le YAML et le matériel virtuel")
+    conf.add_argument("op", choices=("path", "show", "edit", "validate", "diff", "apply"))
+    agents = actions.add_parser("agents", help="gérer les agents").add_subparsers(dest="op", required=True)
+    agents.add_parser("list").add_argument("--json", action="store_true")
+    agents.add_parser("sync", help="installer les agents absents et appliquer le calendrier")
+    agents.add_parser("update", help="mettre à jour les agents sélectionnés").add_argument(
+        "agent", nargs="?", choices=config.AGENTS)
+    actions.add_parser("shares", help="resynchroniser les montages actifs").add_argument("op", choices=("sync",))
+    snapshots = actions.add_parser("snapshot", help="gérer les instantanés à froid").add_subparsers(
+        dest="op", required=True)
+    snapshots.add_parser("list")
+    note = snapshots.add_parser("note", help="annoter localement un point de restauration")
+    note.add_argument("label")
+    note.add_argument("text")
+    snapshots.add_parser("create").add_argument("label")
+    restore = snapshots.add_parser("restore")
+    restore.add_argument("label")
+    restore.add_argument("--yes", action="store_true", help="accepter la perte des modifications ultérieures")
+    return parser.parse_args(argv)
+
+
+def edit(name):
+    editor = os.environ.get("VISUAL") or os.environ.get("EDITOR") or "sensible-editor"
+    path = config.path(name)
+    original = path.read_bytes() if path.exists() else None
+    with tempfile.TemporaryDirectory() as tmp:
+        file = Path(tmp) / path.name
+        file.write_bytes(original if original is not None else config.dumps(config.load(name)).encode())
+        subprocess.run([*shlex.split(editor), str(file)], check=True)
+        cfg = config.parse(file.read_text())
+        if cfg["name"] != name:
+            raise ValueError("Utiliser init pour créer un autre profil.")
+        if (path.read_bytes() if path.exists() else None) != original:
+            raise RuntimeError("Le profil a été modifié pendant l’édition.")
+        print(config.save(cfg))
+
+
+def configuration(name, op):
+    if op == "path":
+        return print(config.path(name))
+    if op == "edit":
+        return edit(name)
+    cfg = config.load(name)
+    if op == "show":
+        return print(config.dumps(cfg), end="")
+    config.validate(cfg)
+    if op == "validate":
+        return print("Profil valide")
+    if op == "diff":
+        current = machines.inspect(name)
+        if current["state"] == "missing":
+            return print("VM à créer avec bootstrap.")
+        changes = machines.diff(cfg, current)
     else:
-        start()
-        wait_ssh()
-        if action in ("ssh", "admin"):
-            os.execvp("ssh", ssh("ai" if action == "ssh" else "ai-admin"))
-        if action == "setup":
-            subprocess.run(ssh("ai-admin", "cloud-init status --wait"), check=True)
-            for name, role in [("system", "ai-admin"), ("desktop", "ai-admin"), ("apps", "ai-admin"), ("tools", "ai"), ("path", "ai")]:
-                with (ROOT / "guest" / (name + ".sh")).open() as script:
-                    command = "sudo -n bash -se" if role == "ai-admin" else "bash -se"
-                    subprocess.run(ssh(role, command), stdin=script, check=True)
-        with (ROOT / "guest/check.sh").open() as script:
-            subprocess.run(ssh("ai", "bash -se"), stdin=script, check=True)
+        state = ws.state_dir(name)
+        if not (state / "ssh.conf").is_file():
+            raise RuntimeError("État local absent. Appliquer depuis le compte qui a créé la VM.")
+        machines.verify_domain(name)
+        graphics.ensure(name)
+        changes = machines.apply(cfg)
+        for key, task in (("resources.disk", "grow"), ("shared_folders", "shares")):
+            if key in changes:
+                (state / task).touch(mode=0o600)
+    for key, (before, after) in changes.items():
+        print(f"{key}  {before} → {after}")
+    print("Aucun écart matériel." if not changes else
+          "Configuration appliquée." if op == "apply" else "Écarts entre libvirt et le YAML.")
+
+
+def manage_agents(cfg, args):
+    if args.op == "list":
+        rows = remote.inventory(cfg)
+        if args.json:
+            print(json.dumps(rows))
+        else:
+            for row in rows:
+                print(row["name"], row["version"] or "absent", "géré" if row["enabled"] else "non géré")
+    elif args.op == "sync":
+        remote.agents(cfg, "install")
+    else:
+        remote.agents(cfg, "update", args.agent)
+
+
+def main(argv=None):
+    args = arguments(argv)
+    name = config.valid_name(args.profile or config.active_name())
+    action = args.action or "gui"
+    if action == "gui":
+        from launcher import run
+        return run(name)
+    if action == "templates":
+        return print(*config.templates(), sep="\n")
+    if action == "profiles":
+        if args.op == "use":
+            return config.set_active(args.name)
+        for profile in config.profiles():
+            print("*" if profile == config.active_name() else " ", profile)
+        return
+    if action == "init":
+        if config.path(name).exists() or (ws.state_dir(name) / "ssh.conf").exists():
+            raise ValueError("Profil existant. Utiliser config edit.")
+        return print(config.save(config.from_template(args.template, name)))
+    if action == "config":
+        return configuration(name, args.op)
+    if action == "password":
+        if not sys.stdout.isatty():
+            raise RuntimeError("Afficher le mot de passe dans un terminal interactif uniquement.")
+        return print((ws.state_dir(name) / "desktop-password").read_text().strip())
+    if action == "status":
+        return print(json.dumps(machines.inspect(name), ensure_ascii=False, indent=2))
+    if action == "stop":
+        machines.verify_domain(name)
+        if ws.state(name) == "running":
+            print(ws.virsh("shutdown", name))
+        return
+    if action == "snapshot":
+        if args.op == "list":
+            for label in machines.snapshot_list(name):
+                note = machines.snapshot_note(name, label)
+                print(f"{label}  ·  {note}" if note else label)
+        elif args.op == "note":
+            print(machines.snapshot_note(name, args.label, args.text))
+        elif args.op == "create":
+            print(machines.snapshot_create(name, args.label))
+        else:
+            print(machines.snapshot_restore(name, args.label, confirm=args.yes))
+        return
+    if action in ("desktop", "settings"):
+        if action == "desktop":
+            remote.start(name)
+            option = "--show-domain-console"
+        else:
+            machines.verify_domain(name)
+            option = "--show-domain-editor"
+        os.execlp("virt-manager", "virt-manager", "-c", ws.URI, option, name)
+    if action == "start":
+        return remote.start(name)
+    if action in ("ssh", "admin"):
+        remote.start(name, connect=True)
+        alias = list(ws.aliases(name))[action == "admin"]
+        os.execvp("ssh", ws.ssh(alias, name=name))
+    cfg = config.load(name)
+    if action == "install":
+        install.launcher()
+        if (ws.state_dir(name) / "known_hosts").is_file():
+            install.install_ssh(cfg)
+        return
+    if action in ("create", "bootstrap"):
+        if not config.path(name).exists():
+            config.save(cfg)
+        if action == "create" or machines.inspect(name)["state"] == "missing":
+            provision.create(cfg)
+        if action == "create":
+            return
+    if action == "agents" and args.op == "list":
+        if machines.inspect(name)["state"] != "running":
+            raise RuntimeError("Démarrer le profil pour relever les versions.")
+        return manage_agents(cfg, args)
+    remote.start(name, connect=True)
+    if action in ("setup", "bootstrap"):
+        remote.setup(cfg)
+        if action == "bootstrap":
+            install.install_ssh(cfg)
+            install.launcher()
+            print(f"Prêt. Lancer aibox --profile {name} desktop ou aibox --profile {name} ssh.")
+    elif action == "agents":
+        manage_agents(cfg, args)
+    elif action == "shares":
+        remote.deploy(name)
+        remote.sync_shares(name)
+    elif action == "check":
+        remote.check(cfg)
 
 
 if __name__ == "__main__":
     try:
-        main()
-    except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
+        sys.exit(main())
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
         sys.exit(str(exc))

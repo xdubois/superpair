@@ -1,19 +1,32 @@
 #!/bin/bash
 set -euo pipefail
-[[ "$(hostname -s)" == ai-workspace && "$(id -un)" == dev ]]
+[[ -f /etc/aibox-guest && -b /dev/vda && "$(id -un)" == dev ]]
 [[ -z "${SSH_AUTH_SOCK:-}" && -d ~/projects ]]
 if sudo -n true 2>/dev/null; then echo "dev dispose de sudo sans mot de passe" >&2; exit 1; fi
 # SSH often becomes reachable several seconds before the user daemon.
 for attempt in {1..45}; do
-    if systemctl is-active --quiet lightdm && systemctl --user is-active --quiet docker &&
+    if systemctl is-active --quiet gdm && systemctl --user is-active --quiet docker &&
             docker info >/dev/null 2>&1; then break; fi
     sleep 1
 done
-systemctl is-active --quiet lightdm
+systemctl is-active --quiet gdm
 systemctl --user is-active --quiet docker
 docker info --format '{{json .SecurityOptions}}' | grep -q rootless
-echo 'LightDM, session dev et Docker rootless OK'
-for cmd in git gh python3 uv node npm pnpm tmux docker firefox code codex claude vibe opencode playwright; do
+test -e /usr/share/wayland-sessions/ubuntu.desktop
+if systemctl is-active --quiet lightdm; then echo "LightDM actif" >&2; exit 1; fi
+test -e /run/systemd/network/10-netplan-uplink.network || {
+    echo 'IP statique absente de networkd. Relancer aibox setup avant le prochain démarrage.' >&2
+    exit 1
+}
+echo 'GNOME, GDM, IP statique et Docker rootless OK'
+source /usr/local/lib/aibox/agent-list.sh
+parse_agents "${1-codex,claude,vibe,opencode}"
+for name in "${!AGENTS[@]}"; do
+    actual=$(agent_version "$name")
+    [[ "${AGENTS[$name]}" == latest || "$actual" == "${AGENTS[$name]}" ]]
+    echo "$name $actual"
+done
+for cmd in git gh python3 uv node npm pnpm tmux docker firefox code playwright; do
     printf '%-14s' "$cmd"
     if [[ $cmd == tmux ]]; then tmux -V; else timeout 30 "$cmd" --version | sed -n '1p'; fi
 done

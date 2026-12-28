@@ -1,6 +1,6 @@
 #!/bin/bash
 set -euo pipefail
-[[ "$(hostname -s)" == ai-workspace && "$(id -un)" == dev ]] || exit 64
+[[ -f /etc/aibox-guest && -b /dev/vda && "$(id -un)" == dev ]] || exit 64
 # Login shells read .profile. SSH commands instead stop early in .bashrc.
 if ! grep -Fq '# AI Workspace CLI' ~/.bashrc; then
     rc=$(mktemp "$HOME/.bashrc.XXXXXX")

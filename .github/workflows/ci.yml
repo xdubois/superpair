@@ -1,0 +1,45 @@
+name: Ubuntu 26.04
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  offline-tests-and-package:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            python3-yaml python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 libgtk-4-bin \
+            desktop-file-utils libvirt-clients openssh-client cloud-init-base jq
+      - name: Test without KVM or a live VM
+        run: |
+          for file in scripts/*.sh guest/*.sh tests/*.sh update.sh; do bash -n "$file"; done
+          /usr/bin/python3 -B -m unittest discover -s tests -v
+          ./tests/ui.sh
+      - name: Build and inspect the package without installing it
+        run: |
+          ./scripts/build-deb.sh
+          set -- ./dist/ai-workspace_*_amd64.deb
+          test "$#" -eq 1
+          deb=$1
+          dpkg-deb --info "$deb"
+          dpkg-deb --extract "$deb" "$RUNNER_TEMP/pkg"
+          cd "$RUNNER_TEMP/pkg"
+          test -f usr/lib/ai-workspace/assets/workspace.svg
+          test -x usr/lib/ai-workspace/scripts/image.sh
+          export HOME="$RUNNER_TEMP/home" XDG_CONFIG_HOME="$RUNNER_TEMP/config"
+          ./usr/bin/aibox init
+          ./usr/bin/aibox --profile labo init --template ubuntu-minimal
+          ./usr/bin/ai-box profiles use labo
+          ./usr/bin/aibox config validate
+          test "$(./usr/bin/aibox config path)" = "$XDG_CONFIG_HOME/ai-workspace/workspaces/labo.yaml"
+          cd "$GITHUB_WORKSPACE"
+          apt-get -s --no-remove install "$deb"

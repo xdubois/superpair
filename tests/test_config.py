@@ -1,0 +1,109 @@
+"""Profiles and templates never touch the actual user directory in these tests."""
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import config
+
+
+class Profiles(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.home = Path(temp.name)
+        self.enterContext(patch.object(config, "BASE", self.home / ".config/ai-workspace"))
+        self.enterContext(patch.dict("os.environ", HOME=temp.name))
+
+    def test_existing_profile_and_fresh_templates(self):
+        self.assertEqual(config.profiles(), ["ai-workspace"])
+        self.assertEqual(config.load()["resources"]["disk"], 40)
+        old_ssh = self.home / ".local/share/ai-workspace/ssh.conf"
+        old_ssh.parent.mkdir(parents=True)
+        old_ssh.touch()
+        self.assertEqual(config.load()["resources"]["disk"], 20)
+        for template in config.templates():
+            profile = config.from_template(template, "my-workspace")
+            self.assertEqual(profile["resources"]["disk"], 40)
+            self.assertEqual(profile["system"]["desktop"], "gnome")
+            self.assertEqual(config.parse(config.dumps(profile)), profile)
+            self.assertFalse(profile["shared_folders"])
+        self.assertFalse(config.BASE.exists())
+        config.save(config.from_template())
+        self.assertEqual(config.load()["resources"]["disk"], 40)
+
+    def test_save_and_switch(self):
+        for name in ("dev", "secure", "labo"):
+            data = config.from_template(name=name)
+            destination = config.save(data)
+            self.assertEqual(destination.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(config.load(name), data)
+        profiles = config.profiles()
+        self.assertEqual(len({config.load(n)["network"]["mac"] for n in profiles}), len(profiles))
+        self.assertEqual(len({config.load(n)["network"]["gateway"] for n in profiles}), len(profiles))
+        self.assertEqual(config.active_name(), "ai-workspace")
+        config.set_active("dev")
+        self.assertEqual(config.active_name(), "dev")
+        with self.assertRaises(ValueError):
+            config.set_active("missing")
+        self.assertEqual(config.active_name(), "dev")
+
+    def test_network_collisions(self):
+        a = config.from_template(name="a")
+        b = config.from_template(name="b")
+        config.save(a)
+        with self.assertRaises(ValueError):
+            config.save(b)
+        self.assertFalse(config.path("b").exists())
+
+    def test_reject_invalid_names(self):
+        for name in ("admin", "other-admin", "-o", "../etc", "a;rm", "", "x"*41, "zz\n", True):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                config.path(name)
+        with self.assertRaises(ValueError):
+            config.from_template("../fake", "dev")
+
+    def test_strict_yaml(self):
+        text = config.dumps(config.load())
+        for bad in ("name: override\n"+text, text+"commands: []", "!!python/object:object {}",
+                    text + "language: &alias [*alias]", "x" * 65537, "- a\n- b\n", "{}"):
+            with self.assertRaises(ValueError):
+                config.parse(bad)
+        for group, key, value in (("resources", "cpu", True), ("resources", "disk", 2),
+                                  ("resources", "memory", -1), ("agents", "claude", "false"),
+                                  ("security", "clipboard", 1), ("updates", "channel", "minutely"),
+                                  ("network", "ip", "::1"), ("network", "ip", "192.168.1.2"),
+                                  ("network", "mac", "00:00:00:00:00:00"), ("system", "desktop", "xfce")):
+            cfg = config.load()
+            cfg[group][key] = value
+            with self.subTest(group=group, key=key, value=value), self.assertRaises(ValueError):
+                config.save(cfg)
+
+    def test_share_directory_boundaries(self):
+        folder = self.home / "public"
+        folder.mkdir()
+        (folder / "child").mkdir()
+        (self.home / "alias").symlink_to(folder)
+        (self.home / ".ssh").mkdir()
+        config.validate(dict(config.load(), shared_folders=[
+            {"source": "~/public", "target": "/mnt/public", "readonly": True}]))
+        for path in ("~", "~/alias", "~/.ssh", "~/public/../public", "~/missing", "/etc", "relative"):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                config.share_source(path)
+
+    def test_share_target_and_overlap(self):
+        folder = self.home / "public"
+        (folder / "child").mkdir(parents=True)
+        first = dict(source="~/public", target="/mnt/work", readonly=True)
+        bad = [dict(first, target=p) for p in ("/tmp/test", "/mnt/a/etc", "/mnt/..", "/mnt/x;id")]
+        bad.extend([dict(first, readonly="true"), dict(first, source="~/public/child", target="/mnt/x")])
+        for entry in bad:
+            with self.subTest(entry=entry), self.assertRaises(ValueError):
+                config.validate(dict(config.load(), shared_folders=[first, entry]))
+
+    def test_profile_cannot_redirect_to_another_name(self):
+        cfg = config.from_template(name="alpha")
+        path = config.save(cfg)
+        path.rename(config.path("beta"))
+        with self.assertRaises(ValueError):
+            config.load("beta")

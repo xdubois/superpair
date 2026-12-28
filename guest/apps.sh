@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
-[[ "$(hostname -s)" == ai-workspace && "$EUID" == 0 && -e /dev/vda ]] || exit 64
-export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
+[[ -f /etc/aibox-guest && "$EUID" == 0 && -b /dev/vda ]] || exit 64
+export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l
 install -d -m 755 /etc/apt/keyrings
 repo() {
     local name="$1" key_url="$2" fingerprint="$3" source="$4" key

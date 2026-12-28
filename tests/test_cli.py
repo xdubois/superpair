@@ -1,0 +1,141 @@
+"""Run the actual parser with an isolated home and no real VM."""
+import contextlib
+import io
+import json
+from pathlib import Path
+import runpy
+import tarfile
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import config
+import graphics
+from guest import shares
+import install
+import machines
+import provision
+import remote
+import workspace as ws
+
+
+class CommandLine(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        self.enterContext(patch.dict("os.environ", HOME=tmp.name))
+        self.enterContext(patch.object(config, "BASE", self.home / "config"))
+        self.enterContext(patch.object(ws, "STATE", self.home / "state"))
+        self.entry = runpy.run_path(str(ws.ROOT / "ai"))["main"]
+
+    def cli(self, *args):
+        stream = io.StringIO()
+        with contextlib.redirect_stdout(stream):
+            self.entry(list(args))
+        return stream.getvalue()
+
+    def test_create_and_select(self):
+        self.cli("--profile", "alpha", "init", "--template", "ubuntu-minimal")
+        self.assertEqual(config.load("alpha")["resources"]["memory"], 8)
+        with self.assertRaises(ValueError):
+            self.cli("--profile", "alpha", "init")
+        self.cli("profiles", "use", "alpha")
+        self.assertEqual(self.cli("config", "path").strip(), str(config.path("alpha")))
+        self.assertIn("* alpha", self.cli("profiles", "list"))
+        self.assertEqual(self.cli("--profile", ws.NAME, "config", "path").strip(), str(config.path()))
+
+    def test_bootstrap_runs_twice_without_recreating(self):
+        with patch.object(machines, "inspect", side_effect=[{"state": "missing"}, {"state": "running"}]), \
+                patch.object(provision, "create") as create, patch.object(remote, "start"), \
+                patch.object(remote, "setup") as setup, patch.object(install, "launcher"), \
+                patch.object(install, "install_ssh") as ssh:
+            self.cli("bootstrap")
+            self.cli("bootstrap")
+        create.assert_called_once_with(config.load())
+        self.assertEqual(setup.call_count, 2)
+        self.assertEqual(ssh.call_count, 2)
+        self.assertTrue(config.path().exists())
+        self.assertEqual(config.load()["resources"]["disk"], 40)
+
+    def test_invalid_edit_retains_profile(self):
+        path = config.save(config.load())
+        original = path.read_bytes()
+
+        def wrong(args, **kwargs):
+            Path(args[-1]).write_text("name: different")
+
+        with patch("subprocess.run", side_effect=wrong), self.assertRaises(ValueError):
+            self.cli("config", "edit")
+        self.assertEqual(original, path.read_bytes())
+
+    def test_inventory_is_read_only(self):
+        info = {k: None for k in config.AGENTS}
+        info["codex"] = "1.2.3"
+        with patch.object(remote, "start") as start, patch.object(machines, "inspect",
+                side_effect=[{"state": "running"}, {"state": "shut off"}]), \
+                patch("subprocess.check_output", return_value=json.dumps(info)):
+            self.assertEqual(json.loads(self.cli("agents", "list", "--json"))[0]["version"], "1.2.3")
+            with self.assertRaises(RuntimeError):
+                self.cli("agents", "list", "--json")
+            start.assert_not_called()
+
+    def test_apply_pending_and_retry(self):
+        ws.STATE.mkdir()
+        (ws.STATE / "ssh.conf").touch()
+        changes = {"resources.disk": [20, 40], "shared_folders": [[], [{}]]}
+        with patch.object(machines, "apply", return_value=changes), patch.object(graphics, "ensure"), \
+                patch.object(machines, "verify_domain"):
+            self.cli("config", "apply")
+        self.assertTrue((ws.STATE / "grow").exists())
+        with patch.object(ws, "start"), patch.object(ws, "wait_ssh"), patch.object(remote, "deploy"), \
+                patch.object(remote, "run") as run, patch.object(remote, "sync_shares",
+                    side_effect=[RuntimeError("mount failed"), None]) as mount:
+            with self.assertRaises(RuntimeError):
+                self.cli("start")
+            self.assertFalse((ws.STATE / "grow").exists())
+            self.assertTrue((ws.STATE / "shares").is_file())
+            self.cli("start")
+            self.assertFalse((ws.STATE / "shares").exists())
+            run.assert_called_once_with(ws.NAME, "bash", remote.LIB + "/grow.sh", admin=True)
+            self.assertEqual(mount.call_count, 2)
+
+    def test_snapshot_note_is_local(self):
+        with patch.object(machines, "snapshot_list", return_value=["a", "b"]):
+            self.cli("snapshot", "note", "a", "Point testé")
+            self.assertEqual(self.cli("snapshot", "list"), "a  ·  Point testé\nb\n")
+            with self.assertRaises(ValueError):
+                self.cli("snapshot", "note", "..", "test")
+            with self.assertRaises(ValueError):
+                self.cli("snapshot", "note", "c", "test")
+
+    def test_no_password_in_pipe(self):
+        with self.assertRaises(RuntimeError):
+            self.cli("password")
+
+    def test_agents_schedule_and_selection(self):
+        cfg = config.from_template("ubuntu-minimal")
+        cfg["updates"]["enabled"] = False
+        with patch.object(remote, "deploy"), patch.object(remote, "run") as run:
+            remote.agents(cfg, "install")
+            run.assert_called_once_with(ws.NAME, "bash", remote.LIB + "/post-install.sh",
+                                        "codex", "off", "install", admin=True)
+            with self.assertRaises(ValueError):
+                remote.agents(cfg, "update", "vibe")
+
+    def test_guest_payload(self):
+        with tarfile.open(fileobj=io.BytesIO(remote.bundle())) as archive:
+            names = archive.getnames()
+            self.assertTrue({"network.sh", "grow.sh", "shares.py", "post-install.sh"}.issubset(names))
+            self.assertTrue(all("/" not in n and n.endswith((".sh", ".py")) for n in names))
+            self.assertTrue(all(f.isfile() and f.mode == 0o644 for f in archive))
+
+    def test_managed_mount_rows(self):
+        fstab = "LABEL=cloudimg-rootfs / ext4 defaults 0 1\n"
+        row = shares.entries([{"tag": "docs", "readonly": True}])["docs"]
+        self.assertEqual(row, "docs /mnt/docs virtiofs ro,nofail,nosuid,nodev 0 0\n")
+        self.assertEqual(shares.split(fstab + shares.BEGIN + row + shares.END), (fstab, row, ""))
+        with self.assertRaises(ValueError):
+            shares.entries([{"tag": "..", "readonly": True}])
+        with self.assertRaises(ValueError):
+            shares.split(fstab + shares.BEGIN)

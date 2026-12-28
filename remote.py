@@ -1,0 +1,132 @@
+"""Provision through the two profile-specific SSH identities, without forwarding credentials."""
+import io
+import json
+import re
+import shlex
+import subprocess
+import tarfile
+
+import config
+import machines
+import workspace as ws
+
+LIB = "/usr/local/lib/aibox"
+
+
+def selected(cfg):
+    return ",".join(agent for agent in config.AGENTS if cfg["agents"][agent]) or "none"
+
+
+def frequency(cfg):
+    setting = cfg["updates"]
+    return setting["channel"] if setting["enabled"] else "off"
+
+
+def command(name, *args, admin=False):
+    user = "ops" if admin else "dev"
+    alias = next(k for k, v in ws.aliases(name).items() if v == user)
+    prefix = ("sudo", "-n") if admin else ()
+    return ws.ssh(alias, shlex.join((*prefix, *args)), name=name)
+
+
+def run(name, *args, admin=False, data=None):
+    subprocess.run(command(name, *args, admin=admin), input=data, check=True)
+
+
+def bundle():
+    # Never send an entire checkout or the user's state directory to the VM.
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w") as tar:
+        for file in sorted((ws.ROOT / "guest").iterdir()):
+            if file.suffix not in (".sh", ".py") or not file.is_file() or file.is_symlink():
+                continue
+            info = tarfile.TarInfo(file.name)
+            content = file.read_bytes()
+            info.size = len(content)
+            info.mode = 0o644
+            tar.addfile(info, io.BytesIO(content))
+    return buffer.getvalue()
+
+
+def deploy(name):
+    # The admin connection is bound to the dedicated host key and VM network.
+    install = f"""set -eu
+test -b /dev/vda
+test "$(hostname -s)" = {shlex.quote(name)}
+test ! -L {LIB}
+install -d -m 0755 -o root -g root {LIB}
+touch /etc/aibox-guest
+tar --extract --no-same-owner --no-same-permissions --directory={LIB} --file=-
+chmod 0644 {LIB}/*.sh {LIB}/*.py
+"""
+    run(name, "bash", "-c", install, admin=True, data=bundle())
+
+
+def agents(cfg, mode, agent=None):
+    name = cfg["name"]
+    if agent is not None and (agent not in config.AGENTS or not cfg["agents"][agent]):
+        raise ValueError("Sélectionner cet agent dans le profil avant sa mise à jour.")
+    deploy(name)
+    run(name, "bash", LIB + "/post-install.sh", agent or selected(cfg), frequency(cfg), mode, admin=True)
+
+
+def inventory(cfg):
+    raw = subprocess.check_output(command(cfg["name"], "bash", LIB + "/agent-list.sh"),
+                                  timeout=110, text=True)
+    info = json.loads(raw)
+    if not isinstance(info, dict) or set(info) != set(config.AGENTS):
+        raise RuntimeError("Réponse d’inventaire inattendue.")
+    result = []
+    for key in config.AGENTS:
+        version = info[key]
+        if version is not None and not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", str(version)):
+            raise RuntimeError("Version inconnue.")
+        result.append(dict(name=key, installed=bool(version), version=version, enabled=cfg["agents"][key]))
+    return result
+
+
+def sync_shares(name):
+    # Only sync actual VirtioFS devices. Unapplied YAML edits must stay pending.
+    shares = machines.inspect(name)["shared_folders"]
+    tags = []
+    for share in shares:
+        tag = re.fullmatch(r"/mnt/([A-Za-z0-9][A-Za-z0-9_-]{0,31})", share["target"])
+        if not tag:
+            raise ValueError("Point de montage non géré.")
+        tags.append(dict(tag=tag.group(1), readonly=share["readonly"]))
+    run(name, "python3", "-I", LIB + "/shares.py", admin=True, data=json.dumps(tags).encode())
+
+
+def start(name, *, connect=False, pending=True):
+    ws.start(name)
+    state = ws.state_dir(name)
+    actions = [task for task in ("grow", "shares") if pending and (state / task).is_file()]
+    if connect or actions:
+        ws.wait_ssh(name)
+    if actions:
+        deploy(name)
+    for task in actions:
+        if task == "grow":
+            run(name, "bash", LIB + "/grow.sh", admin=True)
+        else:
+            sync_shares(name)
+        (state / task).unlink(missing_ok=True)
+
+
+def check(cfg):
+    name = cfg["name"]
+    for script, args in [("check-3d", []), ("check", [selected(cfg)])]:
+        data = (ws.ROOT / "guest" / (script + ".sh")).read_bytes()
+        run(name, "bash", "-se", "--", *args, data=data)
+
+
+def setup(cfg):
+    name = cfg["name"]
+    run(name, "cloud-init", "status", "--wait", admin=True)
+    deploy(name)
+    for step in ("network", "system", "apps", "desktop", "tools", "path"):
+        print(f"→ {step}", flush=True)
+        run(name, "bash", f"{LIB}/{step}.sh", admin=step not in ("tools", "path"))
+    sync_shares(name)
+    run(name, "bash", LIB + "/post-install.sh", selected(cfg), frequency(cfg), "install", admin=True)
+    check(cfg)

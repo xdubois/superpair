@@ -1,0 +1,297 @@
+"""Read and reconcile managed libvirt domains. The guest OS is configured separately."""
+from pathlib import Path
+import re
+import tempfile
+import time
+from xml.etree import ElementTree as ET
+
+import config
+import graphics
+from workspace import pool_path, state_dir, virsh
+
+GIB = 1024 ** 3
+_samples = {}
+
+
+def _disk_path(name):
+    return f"{pool_path(name)}/system.qcow2"
+
+
+def verify_domain(name, xml=None):
+    """Never operate on a foreign VM just because its name matches a saved profile."""
+    config.valid_name(name)
+    if xml is None:
+        xml = virsh("dumpxml", "--inactive", name)
+    root = xml if isinstance(xml, ET.Element) else ET.fromstring(xml)
+    disk = root.find("./devices/disk[@device='disk']")
+    media = root.findall("./devices/disk[@device='cdrom']")
+    nic = root.find("./devices/interface[@type='network']")
+    if (root.tag != "domain" or root.get("type") != "kvm" or root.findtext("name") != name
+            or len(root.findall("./devices/disk")) != 1 + len(media) or len(media) > 1
+            or disk is None or disk.get("type") != "file"
+            or disk.find("target[@dev='vda']") is None
+            or disk.find("driver[@type='qcow2']") is None
+            or disk.find(f"source[@file='{_disk_path(name)}']") is None
+            or len(root.findall("./devices/interface")) != 1 or nic is None
+            or nic.find(f"source[@network='{name}']") is None
+            or nic.find(f"filterref[@filter='{name}']") is None):
+        raise RuntimeError(f"Machine non reconnue ({name}). Vérifier le disque et le réseau dans libvirt.")
+    for drive in media:
+        source = drive.find("source")
+        if (drive.find("readonly") is None
+                or (source is not None and source.get("file") != f"{pool_path(name)}/seed.iso")):
+            raise RuntimeError("Lecteur de CD externe. Vérifier les volumes dans libvirt.")
+    return root
+
+
+def _shares(root):
+    shares = []
+    for fs in root.findall("./devices/filesystem"):
+        if fs.find("driver[@type='virtiofs']") is None:
+            raise RuntimeError("Partage externe à gérer dans virt-manager.")
+        source, target = fs.find("source"), fs.find("target")
+        if source is None or not source.get("dir") or target is None or not target.get("dir"):
+            raise RuntimeError("Partage VirtioFS externe à gérer dans virt-manager.")
+        path = config.share_target("/mnt/" + target.get("dir"))
+        alias = fs.find("alias")
+        if alias is None or alias.get("name") != "ua-aibox-" + target.get("dir"):
+            raise RuntimeError("Partage externe détecté. Le gérer dans virt-manager.")
+        if any(share["target"] == path for share in shares):
+            raise RuntimeError("Tags VirtioFS en double.")
+        shares.append({"source": source.get("dir"), "target": path,
+                       "readonly": fs.find("readonly") is not None})
+    return shares
+
+
+def verify_start(name):
+    """Check effective source paths again in case a directory changed after apply."""
+    domain = verify_domain(name)
+    for share in _shares(domain):
+        config.share_source(share["source"])
+    return domain
+
+
+def _config_shares(cfg):
+    # Paths have already been validated for the operation (dry run or apply).
+    return [{**folder, "source": str(Path(folder["source"]).expanduser())}
+            for folder in cfg["shared_folders"]]
+
+
+def _ensure(root, tag):
+    child = root.find(tag)
+    return child if child is not None else ET.SubElement(root, tag)
+
+
+def _configure_shares(root, shares):
+    devices = root.find("devices")
+    if shares:
+        backing = _ensure(root, "memoryBacking")
+        for tag, attr, value in (("source", "type", "memfd"), ("access", "mode", "shared")):
+            part = _ensure(backing, tag)
+            if part.get(attr, value) != value:
+                raise RuntimeError("VirtioFS nécessite une mémoire partagée memfd.")
+            part.set(attr, value)
+    for old in devices.findall("filesystem"):
+        devices.remove(old)
+    for share in shares:
+        tag = share["target"].split("/")[-1]
+        fs = ET.SubElement(devices, "filesystem", type="mount", accessmode="passthrough")
+        ET.SubElement(fs, "driver", type="virtiofs")
+        ET.SubElement(fs, "source", dir=share["source"])
+        ET.SubElement(fs, "target", dir=tag)
+        if share["readonly"]:
+            ET.SubElement(fs, "readonly")
+        ET.SubElement(fs, "alias", name="ua-aibox-" + tag)
+
+
+def configure_xml(xml, cfg):
+    """Patch only managed fields, keeping UUID, VirtIO/VirGL and unrelated devices."""
+    config.validate(cfg)
+    root = verify_domain(cfg["name"], xml)
+    resources = cfg["resources"]
+    cpu = root.find("vcpu")
+    if cpu is None or root.find("memory") is None:
+        raise RuntimeError("Définition CPU ou mémoire absente.")
+    if int(cpu.get("current", cpu.text)) != resources["cpu"]:
+        if root.find("cpu/topology") is not None or root.find("vcpus") is not None:
+            raise RuntimeError("Topologie CPU personnalisée. Modifier les vCPU dans virt-manager.")
+        cpu.text = str(resources["cpu"])
+        cpu.attrib.pop("current", None)
+    for tag in ("memory", "currentMemory"):
+        size = root.find(tag)
+        if size is not None:
+            size.set("unit", "GiB")
+            size.text = str(resources["memory"])
+    spice = root.find("./devices/graphics[@type='spice']")
+    if spice is None or spice.find("listen[@type='none']") is None:
+        raise RuntimeError("Une console SPICE locale sans port réseau est requise.")
+    for tag, attr, option in [("clipboard", "copypaste", "clipboard"),
+                              ("filetransfer", "enable", "file_transfer")]:
+        _ensure(spice, tag).set(attr, "yes" if cfg["security"][option] else "no")
+    shares = _config_shares(cfg)
+    if shares != _shares(root):
+        _configure_shares(root, shares)
+    return ET.tostring(root, encoding="unicode")
+
+
+def _memory_gib(element):
+    factors = {"bytes": 1, "b": 1, "k": 1024, "KiB": 1024, "KB": 1000,
+               "M": 1024**2, "MiB": 1024**2, "MB": 1000**2,
+               "G": GIB, "GiB": GIB, "GB": 1000**3, "TiB": 1024**4}
+    return int(element.text) * factors[element.get("unit", "KiB")] / GIB
+
+
+def _usage(name, vcpus):
+    stats = {}
+    for line in virsh("domstats", "--cpu-total", "--balloon", name).splitlines():
+        key, _, value = line.strip().partition("=")
+        if value.isdecimal():
+            stats[key] = int(value)
+    memory = stats["balloon.rss"] / 1024**2 if "balloon.rss" in stats else None
+    cpu = None
+    if "cpu.time" in stats:
+        now, total = time.monotonic_ns(), stats["cpu.time"]
+        prev, used = _samples.get(name, (now, total))
+        if now > prev and total >= used:
+            cpu = min(100, 100 * (total - used) / (now - prev) / vcpus)
+        _samples[name] = now, total
+    return cpu, memory
+
+
+def inspect(name=config.DEFAULT_NAME):
+    if config.valid_name(name) not in virsh("list", "--all", "--name").splitlines():
+        return {"state": "missing"}
+    status = virsh("domstate", name)
+    xml = virsh("dumpxml", name)
+    root = verify_domain(name, xml)
+    cpu = root.find("vcpu")
+    ram = root.find("currentMemory")
+    count = int(cpu.get("current", cpu.text))
+    block = {key.strip(): int(value) for key, value in
+             (line.split(":", 1) for line in virsh("domblkinfo", name, "vda").splitlines()
+              if ":" in line) if value.strip().isdecimal()}
+    busy = rss = None
+    if status == "running":
+        busy, rss = _usage(name, count)
+    else:
+        _samples.pop(name, None)
+    spice = root.find("./devices/graphics[@type='spice']")
+    nic = root.find("./devices/interface")
+    ip = nic.find("filterref/parameter[@name='IP']")
+    return {
+        "state": status, "cpu": count,
+        "memory": _memory_gib(ram if ram is not None else root.find("memory")),
+        "disk": block["Capacity"] / GIB,
+        "cpu_percent": busy, "memory_used": rss,
+        "disk_used": block["Allocation"] / GIB if "Allocation" in block else None,
+        "shared_folders": _shares(root),
+        "clipboard": spice is not None and spice.find("clipboard[@copypaste='no']") is None,
+        "file_transfer": spice is not None and spice.find("filetransfer[@enable='no']") is None,
+        "accel3d": graphics.enabled(xml),
+        "mac": nic.find("mac").get("address") if nic.find("mac") is not None else None,
+        "ip": ip.get("value") if ip is not None else None,
+    }
+
+
+def diff(cfg, current=None):
+    config.validate(cfg, check_sources=False)
+    current = inspect(cfg["name"]) if current is None else current
+    if current["state"] == "missing":
+        return {}
+    fields = {f"{group}.{key}": (current[key], wanted)
+              for group in ("resources", "security", "network")
+              for key, wanted in cfg[group].items() if key in current}
+    fields["shared_folders"] = current["shared_folders"], _config_shares(cfg)
+    return {k: (a, b) for k, (a, b) in fields.items() if a != b}
+
+
+def _require_off(name):
+    if virsh("domstate", config.valid_name(name)) != "shut off":
+        raise RuntimeError("Éteindre la machine avant cette opération.")
+    return verify_domain(name)
+
+
+def _define(xml):
+    with tempfile.TemporaryDirectory() as tmp:
+        file = Path(tmp) / "domain.xml"
+        file.write_text(xml, encoding="utf8")
+        virsh("define", file.as_posix(), "--validate")
+
+
+def apply(cfg):
+    config.validate(cfg)
+    name = cfg["name"]
+    domain = _require_off(name)
+    current = inspect(name)
+    if current["state"] != "shut off":
+        raise RuntimeError("L’état de la machine a changé. Opération annulée.")
+    changes = diff(cfg, current)
+    if any(key.startswith("network.") for key in changes):
+        raise ValueError("Le réseau est défini à la création. Restaurer les valeurs initiales.")
+    resize = changes.get("resources.disk")
+    if resize:
+        if resize[1] < resize[0]:
+            raise ValueError("La réduction du disque est interdite.")
+        if virsh("vol-path", "system.qcow2", "--pool", name) != _disk_path(name):
+            raise RuntimeError("Volume système étranger au profil.")
+    redefine = changes.keys() - {"resources.disk"}
+    if redefine:
+        _define(configure_xml(ET.tostring(domain), cfg))
+    if resize:
+        try:
+            virsh("vol-resize", "system.qcow2", f"{resize[1]}GiB", "--pool", name)
+        except RuntimeError:
+            if redefine:
+                _define(ET.tostring(domain, encoding="unicode"))
+            raise
+    return changes
+
+
+def _snapshot_label(label):
+    if type(label) is not str or not re.fullmatch("[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", label):
+        raise ValueError("Nom d’instantané invalide. Utiliser 1 à 64 caractères simples.")
+
+
+def snapshot_list(name=config.DEFAULT_NAME):
+    verify_domain(name)
+    return virsh("snapshot-list", name, "--name", "--internal", "--inactive").splitlines()
+
+
+def snapshot_note(name, label, text=None):
+    """Local, non-destructive annotation. Never rewrite libvirt snapshot metadata."""
+    _snapshot_label(label)
+    file = state_dir(name) / "snapshot-notes" / label
+    if text is not None:
+        if label not in snapshot_list(name):
+            raise ValueError("Instantané à froid introuvable.")
+        if not text.strip() or not text.isprintable() or len(text) > 200:
+            raise ValueError("Utiliser une ligne de 1 à 200 caractères pour la note.")
+        config.write_private(file, text.strip() + "\n")
+    if not file.is_file() or file.is_symlink():
+        return ""
+    return file.read_text(encoding="utf-8").strip()[:200]
+
+
+def snapshot_create(name, label):
+    _snapshot_label(label)
+    _require_off(name)
+    return virsh("snapshot-create-as", name, "--name", label, "--atomic")
+
+
+def snapshot_restore(name, label, *, confirm=False):
+    if confirm is not True:
+        raise ValueError("La restauration doit être explicitement confirmée.")
+    _snapshot_label(label)
+    current = _require_off(name)
+    if label not in snapshot_list(name):
+        raise ValueError("Instantané à froid introuvable.")
+    snapshot = ET.fromstring(virsh("snapshot-dumpxml", name, label))
+    previous = snapshot.find("domain")
+    if (previous is None or snapshot.findtext("state") != "shutoff"
+            or not current.findtext("uuid")
+            or previous.findtext("uuid") != current.findtext("uuid")):
+        raise RuntimeError("Définition d’instantané incompatible.")
+    verify_domain(name, previous)
+    if _shares(previous) != _shares(current):
+        raise RuntimeError("Les partages de l’instantané diffèrent de ceux de la machine.")
+    return virsh("snapshot-revert", name, label)

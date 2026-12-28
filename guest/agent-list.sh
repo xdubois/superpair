@@ -1,0 +1,46 @@
+#!/bin/bash
+# Shared, side-effect-free validation. No command or package name from configuration.
+parse_agents() {
+    local csv="$1" entry name
+    local -a entries
+    declare -gA AGENTS=()
+    [[ "$csv" == none ]] && return 0
+    [[ -n "$csv" && "$csv" != *, && "${#csv}" -le 240 ]] || return 64
+    IFS=, read -ra entries <<< "$csv"
+    [[ "$csv" != *$'\n'* ]] || return 64
+    for entry in "${entries[@]}"; do
+        [[ "$entry" =~ ^(codex|claude|vibe|opencode)(=(latest|[0-9]+\.[0-9]+\.[0-9]+))?$ ]] || return 64
+        name="${BASH_REMATCH[1]}"
+        [[ -z "${AGENTS[$name]:-}" ]] || return 64
+        AGENTS[$name]="${BASH_REMATCH[3]:-latest}"
+    done
+}
+
+agent_version() {
+    local bin="$HOME/.local/bin/$1" text
+    [[ -x "$bin" && "$EUID" != 0 ]] || return 1
+    text=$(timeout 25 "$bin" --version </dev/null 2>/dev/null) || return 1
+    if [[ "$text" =~ ([0-9]+\.[0-9]+\.[0-9]+) ]]; then
+        printf '%s\n' "${BASH_REMATCH[1]}"
+    else
+        return 1
+    fi
+}
+
+if [[ "${BASH_SOURCE[0]:-$0}" == "$0" ]]; then
+    set -euo pipefail
+    [[ -f /etc/aibox-guest && -b /dev/vda && "$(id -un)" == dev ]] || exit 64
+    export PATH="/usr/bin:/bin:$HOME/.local/bin"
+    sep=
+    printf '{'
+    for agent in codex claude vibe opencode; do
+        printf '%s"%s":' "$sep" "$agent"
+        if version=$(agent_version "$agent"); then
+            printf '"%s"' "$version"
+        else
+            printf 'null'
+        fi
+        sep=,
+    done
+    printf '}\n'
+fi

@@ -4,62 +4,82 @@ from pathlib import Path
 import subprocess
 import time
 
-NAME = "ai-workspace"
+import config
+
+NAME = config.DEFAULT_NAME
 URI = "qemu:///system"
-IP = "192.168.241.2"
-GW = "192.168.241.1"
-MAC = "52:54:00:af:41:02"
-DISK_GIB = 20
-RAM_GIB = 20
-VCPUS = 8
-POOL = f"/var/lib/libvirt/images/{NAME}"
 ROOT = Path(__file__).resolve().parent
-STATE = Path.home() / ".local/share" / NAME
-ROLES = {"ai": "dev", "ai-admin": "ops"}
+STATE = Path.home() / ".local/share/ai-workspace"
+
+
+def state_dir(name=NAME):
+    return STATE if name == NAME else STATE / "profiles" / config.valid_name(name)
+
+
+def aliases(name=NAME):
+    stem = "ai" if name == NAME else "ai-" + config.valid_name(name)
+    return {stem: "dev", stem + "-admin": "ops"}
+
+
+def pool_path(name):
+    return f"/var/lib/libvirt/images/{config.valid_name(name)}"
 
 
 def virsh(*args, check=True):
-    return subprocess.run(["virsh", "-c", URI, *args], check=check, text=True,
-                          env={**os.environ, "LC_ALL": "C"}, stdout=subprocess.PIPE).stdout.strip()
+    result = subprocess.run(["virsh", "-c", URI, *args], text=True,
+                            env={**os.environ, "LC_ALL": "C"}, capture_output=True)
+    if check and result.returncode:
+        raise RuntimeError(result.stderr.strip() or f"Échec virsh {args[0]}")
+    return result.stdout.strip()
 
 
-def state():
-    return virsh("domstate", NAME)
+def state(name=NAME):
+    return virsh("domstate", name)
 
 
-def start():
-    status = state()
+def start(name=NAME):
+    import graphics
+    import machines
+    machines.verify_start(name)
+    status = state(name)
     if status == "shut off":
-        if NAME not in virsh("net-list", "--name").splitlines():
-            virsh("net-start", NAME)
-        virsh("start", NAME)
+        graphics.ensure(name)
+        if name not in virsh("net-list", "--name").splitlines():
+            virsh("net-start", name)
+        virsh("start", name)
+    elif not graphics.enabled(virsh("dumpxml", name)):
+        raise RuntimeError("Arrêter la VM avant d’activer VirGL.")
     elif status == "paused":
-        virsh("resume", NAME)
+        virsh("resume", name)
     elif status != "running":
         raise RuntimeError(f"État de la VM incompatible avec le démarrage ({status}).")
 
 
-def ssh(role, *args):
-    return ["ssh", "-F", str(STATE / "ssh.conf"), role, *args]
+def ssh(role, *args, name=NAME):
+    return ["ssh", "-F", str(state_dir(name) / "ssh.conf"), role, *args]
 
 
-def wait_ssh(timeout=160):
+def wait_ssh(name=NAME, timeout=160):
+    command = ssh(next(iter(aliases(name))), "true", name=name)
     end = time.monotonic() + timeout
     while time.monotonic() < end:
-        if not subprocess.run(ssh("ai", "true"), stderr=subprocess.DEVNULL,
+        if not subprocess.run(command, stderr=subprocess.DEVNULL,
                               stdout=subprocess.DEVNULL).returncode:
             return
         time.sleep(2)
-    raise RuntimeError("SSH indisponible. Consulter la console avec ./ai desktop.")
+    raise RuntimeError("SSH indisponible. Consulter la console avec aibox desktop.")
 
 
-def ssh_config():
+def ssh_config(cfg=None):
+    cfg = cfg or config.load()
+    name = cfg["name"]
+    directory = state_dir(name)
     return "".join(f"""Host {alias}
-    HostName {IP}
+    HostName {cfg["network"]["ip"]}
     User {user}
-    IdentityFile "{STATE}/{user}"
-    UserKnownHostsFile "{STATE}/known_hosts"
-    HostKeyAlias {NAME}
+    IdentityFile "{directory}/{user}"
+    UserKnownHostsFile "{directory}/known_hosts"
+    HostKeyAlias {name}
     IdentitiesOnly yes
     IdentityAgent none
     ForwardAgent no
@@ -68,19 +88,24 @@ def ssh_config():
     ConnectTimeout 4
     StrictHostKeyChecking accept-new
     ServerAliveInterval 30
-""" for alias, user in ROLES.items())
+""" for alias, user in aliases(name).items())
 
 
-def network_xml():
+def network_xml(cfg=None):
+    cfg = cfg or config.load()
+    gw = cfg["network"]["gateway"]
+    bridge = "virbr-ai" if cfg["name"] == NAME else "virbr-ai" + gw.split(".")[2]
     return f"""<network>
-  <name>{NAME}</name>
-  <bridge name="virbr-ai" stp="off"/>
+  <name>{cfg["name"]}</name>
+  <bridge name="{bridge}" stp="off"/>
   <forward mode="nat"/>
-  <ip address="{GW}" netmask="255.255.255.0"/>
+  <ip address="{gw}" netmask="255.255.255.0"/>
 </network>"""
 
 
-def filter_xml():
+def filter_xml(cfg=None):
+    cfg = cfg or config.load()
+    gw = cfg["network"]["gateway"]
     # clean-traffic validates source MAC/IP/ARP and excludes IPv6 and other L2 traffic.
     rules = ['<filterref filter="clean-traffic"/>']
 
@@ -88,9 +113,9 @@ def filter_xml():
         rules.append(f'<rule action="{action}" direction="{direction}" priority="{priority}">'
                      f'<{protocol}/></rule>')
 
-    rule("accept", "in", 10, f'tcp srcipaddr="{GW}" dstportstart="22"')
+    rule("accept", "in", 10, f'tcp srcipaddr="{gw}" dstportstart="22"')
     for protocol in ("udp", "tcp"):
-        rule("accept", "out", 20, f'{protocol} dstipaddr="{GW}" dstportstart="53"')
+        rule("accept", "out", 20, f'{protocol} dstipaddr="{gw}" dstportstart="53"')
     for cidr in ("0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8",
                  "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16", "224.0.0.0/3"):
         net, prefix = cidr.split("/")
@@ -99,15 +124,20 @@ def filter_xml():
         rule("accept", "out", 200, f'tcp dstportstart="{port}"')
     rule("accept", "out", 200, 'udp dstportstart="123"')
     rule("drop", "inout", 1000, "all")
-    return f'<filter name="{NAME}" chain="root">' + "\n".join(rules) + "</filter>"
+    return f'<filter name="{cfg["name"]}" chain="root">' + "\n".join(rules) + "</filter>"
 
 
-def domain_xml():
+def domain_xml(cfg=None):
+    cfg = cfg or config.load()
+    name = cfg["name"]
+    resources = cfg["resources"]
+    network = cfg["network"]
+    pool = pool_path(name)
     return f"""<domain type="kvm">
-  <name>{NAME}</name>
-  <title>AI Workspace</title>
-  <memory unit="GiB">{RAM_GIB}</memory>
-  <vcpu>{VCPUS}</vcpu>
+  <name>{name}</name>
+  <title>AI Workspace · {name}</title>
+  <memory unit="GiB">{resources["memory"]}</memory>
+  <vcpu>{resources["cpu"]}</vcpu>
   <os><type arch="x86_64" machine="q35">hvm</type><boot dev="hd"/></os>
   <features><acpi/><apic/></features>
   <cpu mode="host-passthrough"/>
@@ -115,17 +145,17 @@ def domain_xml():
   <devices>
     <disk type="file" device="disk">
       <driver name="qemu" type="qcow2" discard="unmap"/>
-      <source file="{POOL}/system.qcow2"/>
+      <source file="{pool}/system.qcow2"/>
       <target dev="vda" bus="virtio"/>
     </disk>
     <disk type="file" device="cdrom">
       <driver name="qemu" type="raw"/>
-      <source file="{POOL}/seed.iso"/>
+      <source file="{pool}/seed.iso"/>
       <target dev="sda" bus="sata"/><readonly/>
     </disk>
     <interface type="network">
-      <mac address="{MAC}"/><source network="{NAME}"/><model type="virtio"/>
-      <filterref filter="{NAME}"><parameter name="IP" value="{IP}"/></filterref>
+      <mac address="{network["mac"]}"/><source network="{name}"/><model type="virtio"/>
+      <filterref filter="{name}"><parameter name="IP" value="{network["ip"]}"/></filterref>
     </interface>
     <graphics type="spice">
       <listen type="none"/><clipboard copypaste="no"/><filetransfer enable="no"/>

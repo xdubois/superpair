@@ -7,22 +7,35 @@ from xml.etree import ElementTree as ET
 
 import yaml
 
+import config
+import graphics
+import machines
 import install
 import provision
 import workspace as vm
 
 
 class ConfigTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.enterContext(patch.object(config, 'BASE', Path(tmp.name)))
+        self.cfg = config.from_template()
+        self.cfg["resources"]["disk"] = 20
+        self.net = self.cfg["network"]
+        config.save(self.cfg)
+
     def test_xml_schema(self):
         with tempfile.TemporaryDirectory() as tmp:
-            provision.templates(Path(tmp))
+            provision.templates(Path(tmp), self.cfg, "/dev/dri/renderD128")
+            self.assertTrue(graphics.enabled((Path(tmp) / "domain.xml").read_text()))
 
     def test_private_graphics_and_no_mounts(self):
         domain = ET.fromstring(vm.domain_xml())
         self.assertEqual("kvm", domain.get("type"))
         self.assertEqual("20", domain.findtext("memory"))
         self.assertEqual(8, int(domain.findtext("vcpu")))
-        self.assertEqual(20, vm.DISK_GIB)
+        self.assertEqual(20, self.cfg["resources"]["disk"])
         self.assertFalse(domain.findall(".//filesystem"))
         self.assertFalse(domain.findall(".//hostdev"))
         self.assertEqual(domain.find(".//graphics/listen").get("type"), "none")
@@ -44,7 +57,7 @@ class ConfigTests(unittest.TestCase):
             self.assertIsNotNone(filtering.find(f"./rule[@action='drop']/all[@dstipaddr='{address}']"))
         inbound = filtering.findall("./rule[@direction='in'][@action='accept']")
         self.assertEqual(len(inbound), 1)
-        self.assertEqual(inbound[0].find("tcp").get("srcipaddr"), vm.GW)
+        self.assertEqual(inbound[0].find("tcp").get("srcipaddr"), self.net["gateway"])
         self.assertEqual(inbound[0].find("tcp").get("dstportstart"), "22")
 
     def test_cloud_identity(self):
@@ -60,16 +73,16 @@ class ConfigTests(unittest.TestCase):
         self.assertTrue(ops["lock_passwd"])
         self.assertNotEqual(dev["ssh_authorized_keys"], ops["ssh_authorized_keys"])
         iface = yaml.safe_load(a["network-config"])["ethernets"]["uplink"]
-        self.assertEqual(iface["match"]["macaddress"], vm.MAC)
-        self.assertEqual(iface["addresses"], [vm.IP + "/24"])
+        self.assertEqual(iface["match"]["macaddress"], self.net["mac"])
+        self.assertEqual(iface["addresses"], [self.net['ip'] + "/24"])
 
     def test_ssh(self):
         with tempfile.TemporaryDirectory() as tmp:
             file = Path(tmp) / "ssh.conf"
             file.write_text(vm.ssh_config())
-            for alias, user in vm.ROLES.items():
+            for alias, user in vm.aliases().items():
                 conf = subprocess.check_output(["ssh", "-F", file, "-G", "-T", alias], text=True)
-                for value in ("forwardagent no", "identityagent none", f"user {user}", f"hostname {vm.IP}"):
+                for value in ("forwardagent no", "identityagent none", f"user {user}", f"hostname {self.net['ip']}"):
                     self.assertIn(value, conf.splitlines())
 
     def test_desktop_entry(self):
@@ -79,19 +92,23 @@ class ConfigTests(unittest.TestCase):
             subprocess.run(["desktop-file-validate", file], check=True)
 
     def test_start_never_restarts_live_vm(self):
-        with patch.object(vm, "virsh", return_value="running") as run:
+        self.enterContext(patch.object(machines, "verify_start"))
+        xml = graphics.enable(vm.domain_xml(self.cfg), "/dev/dri/renderD128")
+        with patch.object(vm, "virsh", side_effect=["running", xml]) as run:
             vm.start()
-            run.assert_called_once_with("domstate", vm.NAME)
+            self.assertEqual(run.call_args_list, [call("domstate", vm.NAME), call("dumpxml", vm.NAME)])
 
     def test_start_also_starts_network(self):
+        self.enterContext(patch.object(machines, "verify_start"))
+        self.enterContext(patch.object(graphics, "ensure"))
         with patch.object(vm, "virsh", side_effect=["shut off", "", "", ""]) as run:
             vm.start()
             self.assertEqual(run.call_args_list[-2:], [call("net-start", vm.NAME), call("start", vm.NAME)])
 
     def test_creation_refuses_existing_vm(self):
         with patch.object(provision, "run"), patch.object(provision, "virsh", return_value=vm.NAME) as run:
-            with patch.object(provision.os, "umask"), self.assertRaises(SystemExit):
-                provision.create()
+            with patch.object(provision.os, "umask"), self.assertRaises(RuntimeError):
+                provision.create(self.cfg)
             run.assert_called_once_with("list", "--all", "--name")
 
 

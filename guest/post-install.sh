@@ -1,0 +1,78 @@
+#!/bin/bash
+# Root-owned entry point deployed by the host. The allowlist and schedule live
+# outside the user's home. Run package-manager hooks for CLI tools only as dev.
+set -euo pipefail
+[[ -f /etc/aibox-guest && -b /dev/vda && "$EUID" == 0 ]] || exit 64
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+lib=/usr/local/lib/aibox
+for path in "$lib" "$lib"/{post-install,agent-list,agents}.sh; do
+    [[ ! -L "$path" && "$(stat -c %u "$path")" == 0 && $(stat -c %a "$path") != *[2367]? &&
+       $(stat -c %a "$path") != *[2367] ]] || { echo "Permissions dangereuses sur $path" >&2; exit 1; }
+done
+source "$lib/agent-list.sh"
+exec 9>/run/aibox-update.lock
+flock -w 240 9
+csv=${1-codex,claude,vibe,opencode}
+frequency=${2-weekly}
+mode=${3-install}
+if [[ "$mode" == scheduled ]]; then
+    csv=$(cat /etc/aibox-agents)
+fi
+parse_agents "$csv"
+[[ "$frequency" == off || "$frequency" == daily || "$frequency" == weekly ]] || exit 64
+[[ "$mode" == install || "$mode" == update || "$mode" == scheduled ]] || exit 64
+
+if [[ "$mode" == scheduled ]]; then
+    export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l
+    apt() { apt-get -o Acquire::Retries=3 -o DPkg::Lock::Timeout=300 -o APT::Update::Error-Mode=any "$@"; }
+    apt update
+    apt -y --no-remove --with-new-pkgs --no-install-recommends \
+        -o Dpkg::Options::=--force-confold upgrade
+    apt clean
+    mode=update
+fi
+
+runuser -u dev -- /usr/bin/env -i HOME=/home/dev USER=dev LOGNAME=dev LANG=C.UTF-8 \
+    PATH=/usr/bin:/bin /usr/bin/bash "$lib/agents.sh" "$csv" "$mode" 9>&-
+if [[ "$mode" == update ]]; then exit 0; fi
+
+# Applying a new selection is distinct from a manual, one-off agent upgrade.
+printf '%s\n' "$csv" > /etc/aibox-agents
+cat > /etc/systemd/system/aibox-update.service <<'SERVICE'
+[Unit]
+Description=AI Workspace automatic updates
+Wants=network-online.target
+After=network-online.target apt-daily-upgrade.service
+ConditionPathExists=/etc/aibox-guest
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash /usr/local/lib/aibox/post-install.sh none off scheduled
+Nice=10
+IOSchedulingClass=idle
+SERVICE
+
+# Always leave Ubuntu's security update mechanism independent of the app timer.
+if [[ "$frequency" == off ]]; then
+    if [[ -e /etc/systemd/system/aibox-update.timer ]]; then
+        systemctl disable --now aibox-update.timer
+    fi
+    systemctl daemon-reload
+else
+    cat > /etc/systemd/system/aibox-update.timer <<TIMER
+[Unit]
+Description=AI Workspace automatic updates
+
+[Timer]
+OnCalendar=$frequency
+Persistent=true
+RandomizedDelaySec=30min
+
+[Install]
+WantedBy=timers.target
+TIMER
+    systemctl daemon-reload
+    systemctl enable aibox-update.timer
+    systemctl restart aibox-update.timer
+fi
+echo "Mises à jour aibox : $frequency"

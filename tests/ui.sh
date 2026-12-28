@@ -8,5 +8,5 @@ gtk4-broadwayd --unixsocket="$XDG_RUNTIME_DIR/http" :16 &
 server=$!
 trap 'kill "$server" 2>/dev/null || true; rm -rf -- "$XDG_RUNTIME_DIR"' EXIT
 sleep 0.4
-export HOME="$XDG_RUNTIME_DIR" GIO_USE_VFS=local DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/no-bus"
+export XDG_CONFIG_HOME="$XDG_RUNTIME_DIR/config" HOME="$XDG_RUNTIME_DIR" GIO_USE_VFS=local DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/no-bus"
 /usr/bin/python3 tests/ui_smoke.py
