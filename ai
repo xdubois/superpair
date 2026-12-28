@@ -1,0 +1,62 @@
+#!/usr/bin/python3
+"""Command line entry point for the AI Workspace desktop and maintenance tasks."""
+import argparse
+import os
+import subprocess
+import sys
+
+from workspace import NAME, ROOT, STATE, URI, ssh, start, state, virsh, wait_ssh
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Piloter la VM locale AI Workspace")
+    parser.add_argument("action", nargs="?", default="gui",
+                        choices=("create", "start", "status", "desktop", "gui", "ssh", "admin",
+                                 "stop", "setup", "check", "install", "password", "settings"))
+    action = parser.parse_args().action
+    if action == "create":
+        from provision import create
+        create()
+    elif action == "install":
+        from install import install
+        install()
+    elif action == "status":
+        print(virsh("dominfo", NAME))
+        print(virsh("domblkinfo", NAME, "vda", "--human"))
+    elif action == "gui":
+        from launcher import run
+        sys.exit(run())
+    elif action == "password":
+        if not sys.stdout.isatty():
+            raise SystemExit("Afficher le mot de passe dans un terminal interactif uniquement.")
+        print((STATE / "desktop-password").read_text().strip())
+    elif action == "stop":
+        if state() == "running":
+            print(virsh("shutdown", NAME))
+    elif action in ("desktop", "settings"):
+        if action == "desktop":
+            start()
+        arg = "--show-domain-console" if action == "desktop" else "--show-domain-editor"
+        os.execlp("virt-manager", "virt-manager", "-c", URI, arg, NAME)
+    elif action == "start":
+        start()
+    else:
+        start()
+        wait_ssh()
+        if action in ("ssh", "admin"):
+            os.execvp("ssh", ssh("ai" if action == "ssh" else "ai-admin"))
+        if action == "setup":
+            subprocess.run(ssh("ai-admin", "cloud-init status --wait"), check=True)
+            for name, role in [("system", "ai-admin"), ("desktop", "ai-admin"), ("apps", "ai-admin"), ("tools", "ai"), ("path", "ai")]:
+                with (ROOT / "guest" / (name + ".sh")).open() as script:
+                    command = "sudo -n bash -se" if role == "ai-admin" else "bash -se"
+                    subprocess.run(ssh(role, command), stdin=script, check=True)
+        with (ROOT / "guest/check.sh").open() as script:
+            subprocess.run(ssh("ai", "bash -se"), stdin=script, check=True)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
+        sys.exit(str(exc))
