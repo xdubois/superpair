@@ -1,6 +1,6 @@
-# AI Workspace contributor guide
+# SuperPair contributor guide
 
-AI Workspace gives developers a persistent Ubuntu 26.04 GNOME desktop for coding
+SuperPair gives developers a persistent Ubuntu 26.04 GNOME desktop for coding
 agents, editors and browsers inside a local KVM guest. Keep the first run simple.
 One **Ubuntu Dev** template lets users choose tools and access at creation time.
 The [README](README.md) covers installation, first use and troubleshooting.
@@ -9,7 +9,7 @@ The [README](README.md) covers installation, first use and troubleshooting.
 
 - Check `git status --short --branch`, `git remote -v` and `./ai --version`.
   Use `./ai` from the checkout to test the code you are editing. The installed
-  command is `aibox`. A user launcher installed from source can point into this
+  command is `spair` (also `superpair`). A launcher installed from source can point into this
   checkout, so switching branches can change what runs on the host.
 - Run `./ai machines list` and `./ai --machine NAME paths` to identify the target.
   With system libvirt access, `status` and `config diff` inspect the actual VM.
@@ -40,9 +40,12 @@ path and loads the package from `src/` both in a checkout and in the Debian pack
 The package defines `ROOT` for shared resources outside `src/`, including templates,
 guest scripts, translations, icons and packaging metadata.
 
+`new` creates, installs and selects a fresh VM. Bare `spair` opens the first-run
+wizard or enters the active guest as `dev`. `run` forwards a program and its
+arguments to the same account. Keep user commands out of activity logs.
 `init` writes a configuration. `bootstrap` creates the VM if needed, boots it,
 runs guest setup over SSH and installs host shortcuts. `desktop` starts the VM
-if needed and opens the console. Use `./ai --help` for individual operations.
+if needed and opens the console. Use `./ai --help-all` for advanced operations.
 
 | Area | Where to work |
 | --- | --- |
@@ -71,10 +74,12 @@ editing separately. Avoid legacy profile or VM compatibility code unless request
   tests. Power off before applying hardware changes or creating, restoring
   or deleting snapshots.
   Disk growth is irreversible. Restore and deletion require explicit confirmation.
-- Hardware 3D is required. Keep VirtIO/VirGL with EGL headless rendering separate
+- Prefer hardware 3D. Keep VirtIO/VirGL with EGL headless rendering separate
   from SPICE. Enabling SPICE OpenGL caused black screens across GPUs. Automatic
-  selection can retry another GPU on initialization failure. A pinned GPU must
-  fail visibly. Keep the console local.
+  selection can retry other GPUs after a graphics initialization failure and
+  fall back to plain VirtIO video. A pinned GPU must fail visibly. The explicit
+  `--no-3d` option sets `graphics.acceleration: false` with `graphics.gpu: auto`.
+  Keep the console local and check the actual running renderer before probing 3D.
 - By default `dev` has no sudo. Only the explicit creation option
   `security.dev_sudo` (`init --dev-sudo`) gives agents passwordless sudo inside
   the guest. Keep the cloud-init policy consistent with libvirt metadata and
@@ -98,6 +103,7 @@ LANGUAGE=en PYTHONPATH=src /usr/bin/python3 -B -m unittest discover -s tests
 LANGUAGE=fr PYTHONPATH=src /usr/bin/python3 -B -m unittest discover -s tests
 ./tests/ui.sh
 ./tests/installer.sh
+./tests/release.sh
 ./scripts/build-deb.sh
 git diff --check
 ```
@@ -146,28 +152,15 @@ libvirt metadata were tested separately. No Google account was used.
 3. Before opening the repository to the public, confirm readiness with the
    maintainer and verify remote CI on the release revision.
 
-## RC9 distribution
+## Release distribution
 
-The host installer uses APT. Run `./install.sh --from-source` only to install
-on a test host. Use `bash install.sh --verify` beside downloaded assets to
-verify a package without installing it. Leave existing shortcuts in place
-unless the user opts into `--migrate`. Keep the public curl command first in the README.
-Until a public stable release exists, label it as upcoming and link directly
-to the private preview package for signed-in testers. The latest endpoint
-excludes prereleases.
+Follow [the release guide](packaging/RELEASING.md). Keep the public curl command
+first in the README. The root `install.sh` points to the script served by Pages
+from `docs/install.sh`. Only use `--from-source` on a test host. Leave existing
+shortcuts in place unless the user opts into `--migrate`.
 
-RC9 uses a single-use test key. Before the next release, replace `release_key`
-in the installer with the base64 export of the project's trusted public key
-and update the fingerprint and download instructions in the README. Keep the
-private key out of the checkout. To enable tag automation, configure the
-protected GitHub environment `release` with `RELEASE_SIGNING_KEY` (armored
-private key) and `RELEASE_SIGNING_PASSPHRASE` if needed. Set the repository
-variable `RELEASE_SIGNING_ENABLED` to `true`. Restrict release tags and require
-approval for the signing environment.
-
-For package version `1.0.0~rc9`, the matching tag is `v1.0.0-rc9`. For `1.0.0`
-use `v1.0.0`. Tag the reviewed commit. The tag job waits for tests, then builds,
-signs and verifies five files in a fresh `dist/<tag>/` and creates a draft.
-For a manual build, set GNUPGHOME to a dedicated directory containing the
-signing key and run `./scripts/prepare-release.sh TAG`. Test the downloaded
-package on a clean host and review the release notes before publication.
+For a release, increase `Version` in `packaging/control` through a PR. After
+merge on public main, the CI workflow signs the manifest with keyless Cosign
+and creates a draft. Keep signing and write permissions out of tests and PRs.
+Changing the workflow path or upstream requires updating the pinned identity
+in the installer and README. Leave **Publish release** to the maintainer.

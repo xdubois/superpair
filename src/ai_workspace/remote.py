@@ -7,7 +7,7 @@ import subprocess
 import tarfile
 
 from .i18n import _, LANGUAGE
-from . import activity, config, machines, packages
+from . import activity, config, graphics, machines, packages
 from . import workspace as ws
 
 LIB = "/usr/local/lib/aibox"
@@ -39,8 +39,17 @@ def command(name, *args, admin=False):
     return ws.ssh(alias, shlex.join(cmd), name=name)
 
 
+def user_command(name, argv, *, cwd=None, tty=False):
+    """SSH sends a single string to the guest's Bash. Quote each argument once."""
+    command = shlex.join(["exec", "--", *argv])
+    if cwd is not None:
+        command = shlex.join(["cd", "--", cwd]) + " && " + command
+    alias = next(host for host, user in ws.aliases(name).items() if user == "dev")
+    return ws.ssh(alias, command, name=name, tty=tty)
+
+
 def run(name, *args, admin=False, data=None):
-    subprocess.run(command(name, *args, admin=admin), input=data, check=True)
+    subprocess.run(command(name, *args, admin=admin), input=data if data is not None else b"", check=True)
 
 
 def bundle():
@@ -133,10 +142,13 @@ def check(cfg):
     name = cfg["name"]
     access = "sudo" if cfg["security"]["dev_sudo"] else "standard"
     cli, apps = selected(cfg)
-    for script, args in [("check-3d", []), ("check", [cli, access, *apps])]:
-        activity.stage(_("3D acceleration") if script == "check-3d" else _("Guest checks"))
-        data = (ws.ROOT / "guest" / (script + ".sh")).read_bytes()
-        run(name, "bash", "-se", "--", *args, data=data)
+    if graphics.accelerated(ws.virsh("dumpxml", name)):
+        activity.stage(_("3D acceleration"))
+        run(name, "bash", "-se", "--", data=(ws.ROOT / "guest/check-3d.sh").read_bytes())
+    else:
+        print(_("Software rendering"))
+    activity.stage(_("Guest checks"))
+    run(name, "bash", "-se", "--", cli, access, *apps, data=(ws.ROOT / "guest/check.sh").read_bytes())
 
 
 def setup(cfg):

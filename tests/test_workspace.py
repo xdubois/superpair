@@ -24,13 +24,14 @@ class ConfigTests(unittest.TestCase):
     def test_xml_schema(self):
         with tempfile.TemporaryDirectory() as tmp:
             provision.templates(Path(tmp), self.cfg, "/dev/dri/renderD128")
-            self.assertTrue(graphics.enabled((Path(tmp) / "domain.xml").read_text()))
+            self.assertTrue(graphics.accelerated((Path(tmp) / "domain.xml").read_text()))
 
     def test_private_graphics_and_no_mounts(self):
         domain = ET.fromstring(vm.domain_xml())
         self.assertEqual("kvm", domain.get("type"))
-        self.assertEqual("20", domain.findtext("memory"))
-        self.assertEqual(8, int(domain.findtext("vcpu")))
+        self.assertEqual("GiB", domain.find("memory").get("unit"))
+        self.assertEqual("8", domain.findtext("memory"))
+        self.assertEqual(4, int(domain.findtext("vcpu")))
         self.assertEqual(20, self.cfg["resources"]["disk"])
         self.assertFalse(domain.findall(".//filesystem"))
         self.assertFalse(domain.findall(".//hostdev"))
@@ -122,6 +123,20 @@ class ConfigTests(unittest.TestCase):
             vm.start()
             run.assert_called_with("net-start", vm.NAME)
             start.assert_called_once_with(vm.NAME, "auto")
+
+    def test_software_vm_creation_and_running_guest_access(self):
+        self.cfg["graphics"] = graphics.settings("software")
+        config.save(self.cfg)
+        with tempfile.TemporaryDirectory() as tmp:
+            provision.templates(Path(tmp), self.cfg, None)
+            xml = (Path(tmp) / "domain.xml").read_text()
+        self.assertFalse(graphics.accelerated(xml))
+        with patch.object(machines, "verify_start"), patch.object(vm, "virsh", side_effect=["running", xml]):
+            vm.start()
+        with patch.object(machines, "verify_start"), patch.object(vm, "virsh", side_effect=["shut off", vm.NAME]), \
+                patch.object(graphics, "start") as start:
+            vm.start()
+            start.assert_called_once_with(vm.NAME, "software")
 
     def test_creation_refuses_existing_vm(self):
         with patch.object(provision, "run"), patch.object(provision, "virsh", return_value=vm.NAME) as run:

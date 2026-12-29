@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Start the local checkout or the copy installed under /usr/lib/ai-workspace."""
+"""Start the local checkout or the copy installed under /usr/lib/superpair."""
 from pathlib import Path
 import sys
 

@@ -13,8 +13,8 @@ from . import config, history_store as store, machines, remote
 from .i18n import _
 
 
-def commands(actions):
-    ops = actions.add_parser("history", help=_("transfer local agent conversations")).add_subparsers(
+def commands(add_command):
+    ops = add_command("history", _("transfer local agent conversations")).add_subparsers(
         dest="op", required=True)
     for op, text in (("export", _("export conversations to a new ZIP file")),
                      ("import", _("import conversations from a trusted ZIP file"))):

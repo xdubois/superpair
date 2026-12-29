@@ -57,7 +57,7 @@ class Localization(unittest.TestCase):
 
     def test_native_desktop_actions(self):
         desktop = install.desktop_entry()
-        for line in ("Name=Open Desktop", "Name[fr]=Ouvrir le bureau", "Name[fr]=Terminal SSH"):
+        for line in ("Name=Open Desktop", "Name[fr]=Ouvrir le bureau", "Name[fr]=Ouvrir un terminal"):
             self.assertIn(line, desktop.splitlines())
         self.assertIn("Comment[fr]=", desktop)
 

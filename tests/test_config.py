@@ -75,7 +75,7 @@ class Machines(unittest.TestCase):
         cfg = config.from_template(name="existing")
         cfg["agents"] = dict.fromkeys(config.AGENTS, False)
         cfg["updates"]["channel"] = "daily"
-        cfg["resources"].update(cpu=4, memory=8)
+        cfg["resources"].update(cpu=8, memory=20)
         config.save(cfg)
         with patch.object(config, "TEMPLATES", self.home / "no-templates"):
             self.assertEqual(config.load("existing"), cfg)

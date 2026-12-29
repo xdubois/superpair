@@ -216,7 +216,7 @@ def inspect(name=config.DEFAULT_NAME):
         "dev_sudo": dev_sudo(root),
         "clipboard": spice is not None and spice.find("clipboard[@copypaste='no']") is None,
         "file_transfer": spice is not None and spice.find("filetransfer[@enable='no']") is None,
-        "accel3d": graphics.enabled(xml),
+        "accel3d": graphics.accelerated(xml),
         "mac": nic.find("mac").get("address") if nic.find("mac") is not None else None,
         "ip": ip.get("value") if ip is not None else None,
     }
@@ -231,18 +231,16 @@ def diff(cfg, current=None):
               for group in ("resources", "security", "network")
               for key, wanted in cfg[group].items() if key in current}
     fields["shared_folders"] = current["shared_folders"], _config_shares(cfg)
-    cards = graphics.devices()
-    mode = cfg["graphics"]["gpu"]
-    if not current.get("accel3d", True):
-        fields["graphics.acceleration"] = False, True
-    if cards or mode not in graphics.MODES:
-        gpu = current.get("gpu") or {}
-        try:
-            wanted = graphics.candidates(mode, cards)[0]
-        except ValueError:
-            fields["graphics.gpu"] = gpu.get("node"), mode
-        else:
-            fields["graphics.gpu"] = gpu.get("node"), wanted["node"]
+    gpu = current.get("gpu") or {}
+    try:
+        node = graphics.preferred_node(cfg)
+    except ValueError:
+        # The user must pick a replacement for a missing pinned GPU.
+        fields["graphics.gpu"] = gpu.get("node"), graphics.mode(cfg)
+    else:
+        fields["graphics.acceleration"] = current.get("accel3d", False), node is not None
+        if node:
+            fields["graphics.gpu"] = gpu.get("node"), node
     return {k: (a, b) for k, (a, b) in fields.items() if a != b}
 
 
@@ -281,8 +279,7 @@ def apply(cfg):
     if redefine:
         updated = configure_xml(ET.tostring(domain), cfg)
         if {"graphics.gpu", "graphics.acceleration"} & redefine:
-            selected = graphics.candidates(cfg["graphics"]["gpu"])[0]
-            updated = graphics.enable(updated, selected["node"])
+            updated = graphics.enable(updated, graphics.preferred_node(cfg))
         _define(updated)
     if resize:
         try:

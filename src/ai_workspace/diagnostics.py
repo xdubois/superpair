@@ -58,7 +58,7 @@ def _guest(name, cfg, add):
         return
     add("ssh", _("SSH connection"))
     if "setup" not in flags:
-        add("setup", _("Guest setup"), "warning", _("Finish setup with aibox setup."))
+        add("setup", _("Guest setup"), "warning", _("Finish setup with spair setup."))
         return
     add("desktop", _("Ubuntu desktop"), "ok" if "desktop" in flags else "error",
         "" if "desktop" in flags else _("Check the guest boot log for display errors."))
@@ -73,7 +73,7 @@ def _guest(name, cfg, add):
         missing = [key for key, enabled in cfg["agents"].items()
                    if enabled and ("agy" if key == "gemini" else key) not in flags]
         add("agents", _("Selected agents and apps"), "warning" if missing else "ok",
-            _("Missing: {agents}. Run aibox agents sync.").format(agents=", ".join(missing)) if missing else "")
+            _("Missing: {agents}. Run spair agents sync.").format(agents=", ".join(missing)) if missing else "")
 
 
 def doctor(name):
@@ -97,8 +97,9 @@ def doctor(name):
     add("kvm", _("Hardware virtualization"), "ok" if kvm else "error",
         "" if kvm else _("Check virtualization in the firmware and the KVM kernel modules."))
     try:
-        cards = graphics.candidates(cfg["graphics"]["gpu"] if cfg else "auto")
-        add("gpu", _("Graphics card"), "warning" if graphics.failed(cards[0]) else "ok", cards[0]["label"])
+        mode = graphics.mode(cfg) if cfg else "auto"
+        cards = graphics.candidates(mode)
+        add("gpu", _("Graphics card"), "ok", cards[0]["label"] if cards else _("Software rendering"))
     except ERRORS as exc:
         add("gpu", _("Graphics card"), "error", str(exc))
 
@@ -122,7 +123,7 @@ def doctor(name):
         add("domain", _("Virtual machine"), "ok" if state in ("running", "shut off") else "warning",
             states.get(state, state))
         if not current["accel3d"]:
-            add("3d", _("3D acceleration"), "error", _("Apply graphics settings with the VM off."))
+            add("3d", _("3D acceleration"), "skip", _("Software rendering"))
         if cfg:
             machines.require_dev_sudo(cfg, current["dev_sudo"])
             changes = machines.diff(cfg, current)
@@ -141,7 +142,7 @@ def doctor(name):
     state_dir = ws.state_dir(name)
     ready = all((state_dir / item).is_file() for item in ("ssh.conf", "known_hosts", "dev", "ops"))
     add("credentials", _("SSH files"), "ok" if ready else "error",
-        "" if ready else _("Missing SSH files. Check aibox paths."))
+        "" if ready else _("Missing SSH files. Check spair paths."))
     if state == "running" and ready:
         _guest(name, cfg, add)
     else:

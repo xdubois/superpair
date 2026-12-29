@@ -62,7 +62,7 @@ if [[ "$mode" == update ]]; then exit "$status"; fi
 printf '%s\n' "$csv" > /etc/aibox-agents
 cat > /etc/systemd/system/aibox-update.service <<'SERVICE'
 [Unit]
-Description=AI Workspace automatic updates
+Description=SuperPair automatic updates
 Wants=network-online.target
 After=network-online.target apt-daily-upgrade.service
 ConditionPathExists=/etc/aibox-guest
@@ -83,7 +83,7 @@ if [[ "$frequency" == off ]]; then
 else
     cat > /etc/systemd/system/aibox-update.timer <<TIMER
 [Unit]
-Description=AI Workspace automatic updates
+Description=SuperPair automatic updates
 
 [Timer]
 OnCalendar=$frequency

@@ -1,26 +1,18 @@
 #!/usr/bin/env bash
-# Build a signed set of assets from the current checkout in an empty directory.
+# Stage the exact package tested by CI. Only the release job can sign and upload.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-tag=${1:?Usage: scripts/prepare-release.sh TAG}
 version=$(awk '/^Version: / {print $2}' packaging/control)
-[[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?$ && $tag == "v${version/\~/-}" ]] ||
-    { echo "Tag $tag does not match package $version" >&2; exit 1; }
-: "${GNUPGHOME:?Use an isolated GnuPG directory with the release signing key}"
-export GNUPGHOME
-out="dist/$tag"
-mkdir -p dist
-mkdir "$out"
-./scripts/build-deb.sh "$out"
-install -m 755 install.sh "$out/install.sh"
-cd "$out"
-deb="ai-workspace_${tag#v}_amd64.deb"
-built="ai-workspace_${version}_amd64.deb"
-if [[ $built != "$deb" ]]; then mv "$built" "$deb"; fi
-cp "$deb" ai-workspace-amd64.deb
-sha256sum "$deb" ai-workspace-amd64.deb install.sh > SHA256SUMS
-printf '%s\n' "${SIGNING_PASSPHRASE:-}" |
-    gpg --batch --pinentry-mode loopback --passphrase-fd 0 --armor --detach-sign SHA256SUMS
-# Fail before uploading if the signer does not match the installer.
-sha256sum --check --strict SHA256SUMS
-./install.sh --verify
+tag="v${version/\~/-}"
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(~rc[0-9]+)?$ ]] ||
+    { echo "Invalid version in packaging/control" >&2; exit 1; }
+deb="dist/superpair_${version}_amd64.deb"
+[[ -f $deb && ! -L $deb && $(dpkg-deb -f "$deb" Package) == superpair &&
+   $(dpkg-deb -f "$deb" Version) == "$version" && $(dpkg-deb -f "$deb" Architecture) == amd64 ]] ||
+    { echo "Expected the tested SuperPair $version amd64 package" >&2; exit 1; }
+mkdir dist/release
+install -m 755 docs/install.sh dist/release/install.sh
+install -m 644 "$deb" dist/release/superpair-amd64.deb
+cd dist/release
+cp superpair-amd64.deb "superpair_${tag#v}_amd64.deb"
+sha256sum "superpair_${tag#v}_amd64.deb" superpair-amd64.deb install.sh > SHA256SUMS

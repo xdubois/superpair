@@ -19,9 +19,11 @@ class ManagedDomain(unittest.TestCase):
         self.enterContext(patch.dict("os.environ", HOME=directory.name))
         self.enterContext(patch.object(machines, "_samples", {}))
         self.enterContext(patch.object(machines, "virsh", side_effect=self.virsh))
-        self.enterContext(patch.object(graphics, "devices", return_value=[]))
+        card = dict(id="pci-0000:10:00.0", node="/dev/dri/renderD128", kind="integrated", vram=0)
+        self.enterContext(patch.object(graphics, "devices", return_value=[card]))
+        self.enterContext(patch.object(graphics, "failed", return_value=False))
         self.cfg = config.load()
-        self.cfg["resources"]["disk"] = 20
+        self.cfg["resources"].update(cpu=8, memory=20, disk=20)
         self.name = self.cfg["name"]
         self.xml = graphics.enable(workspace.domain_xml(self.cfg), "/dev/dri/renderD128")
         self.xml = self.xml.replace("</name>", "</name><uuid>eac8bd29-5ffd-4abb-890e-877feac43baf</uuid>")
@@ -62,6 +64,20 @@ class ManagedDomain(unittest.TestCase):
         self.assertTrue(stat["accel3d"])
         self.assertEqual(machines.diff(self.cfg, stat), {})
 
+    def test_graphics_changes_only_apply_offline(self):
+        self.cfg["graphics"] = graphics.settings("software")
+        self.state = "running"
+        with self.assertRaises(RuntimeError):
+            machines.apply(self.cfg)
+        self.state = "shut off"
+        self.assertEqual(machines.apply(self.cfg), {"graphics.acceleration": (True, False)})
+        self.assertFalse(machines.inspect(self.name)["accel3d"])
+        self.assertFalse(machines.diff(self.cfg))
+        self.cfg["graphics"] = graphics.settings("auto")
+        self.assertEqual(machines.apply(self.cfg)["graphics.acceleration"], (False, True))
+        self.assertTrue(machines.inspect(self.name)["accel3d"])
+        self.assertFalse(machines.diff(self.cfg))
+
     def test_foreign_vm_rejected(self):
         for key in ("/system.qcow2", "/seed.iso", "vda", "network=\"ai-workspace\"",
                     "filter=\"ai-workspace\""):
@@ -79,7 +95,7 @@ class ManagedDomain(unittest.TestCase):
         changes = machines.apply(self.cfg)
         self.assertEqual(changes["resources.disk"], (20, 35))
         self.assertIn(("vol-resize", "system.qcow2", "35GiB", "--pool", self.name), self.calls)
-        self.assertTrue(graphics.enabled(self.xml))
+        self.assertTrue(graphics.accelerated(self.xml))
         result = ET.fromstring(self.xml)
         self.assertEqual(result.findtext("vcpu"), "4")
         self.assertEqual(result.findtext("memory"), "12")

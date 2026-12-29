@@ -32,11 +32,11 @@ class CommandLine(unittest.TestCase):
         return stream.getvalue()
 
     def test_launcher_finds_resources_from_an_unrelated_directory(self):
-        link = self.home / "aibox"
+        link = self.home / "spair"
         link.symlink_to(ws.ROOT / "ai")
         env = {**os.environ, "XDG_CONFIG_HOME": str(self.home), "LANGUAGE": "fr"}
         env.pop("PYTHONPATH", None)
-        for args, expected in [(("--version",), f"AI Workspace {ws.VERSION}"),
+        for args, expected in [(("--version",), f"SuperPair {ws.VERSION}"),
                                (("config", "validate"), "Configuration valide")]:
             actual = subprocess.check_output([link, *args], cwd=self.home, text=True, env=env)
             self.assertEqual(actual.strip(), expected)
@@ -44,7 +44,7 @@ class CommandLine(unittest.TestCase):
     def test_create_and_select(self):
         self.assertEqual(self.cli("templates"), "ubuntu-dev\n")
         self.cli("--machine", "alpha", "init", "--template", "ubuntu-dev")
-        self.assertEqual(config.load("alpha")["resources"]["memory"], 20)
+        self.assertEqual(config.load("alpha")["resources"], dict(cpu=4, memory=8, disk=40))
         self.assertTrue(all(config.load("alpha")["agents"].values()))
         with self.assertRaises(ValueError):
             self.cli("--machine", "alpha", "init")
@@ -76,12 +76,23 @@ class CommandLine(unittest.TestCase):
         cfg = config.from_template()
         for flag, access in ((False, "standard"), (True, "sudo")):
             cfg["security"]["dev_sudo"] = flag
-            with self.subTest(flag=flag), patch.object(remote, "run") as run:
+            xml = graphics.enable(ws.domain_xml(cfg), "/dev/dri/renderD128")
+            with self.subTest(flag=flag), patch.object(remote, "run") as run, \
+                    patch.object(ws, "virsh", return_value=xml):
                 remote.check(cfg)
+                self.assertEqual(run.call_count, 2)
+                self.assertEqual(run.call_args_list[0].kwargs["data"], (ws.ROOT / "guest/check-3d.sh").read_bytes())
                 self.assertEqual(run.call_args.args,
                                  (ws.NAME, "bash", "-se", "--", ",".join(config.CLI_AGENTS),
                                   access, "chatgpt", "claude-desktop", "antigravity-app"))
                 self.assertFalse(run.call_args.kwargs.get("admin"))
+
+    def test_check_software_mode_still_checks_guest_and_tools(self):
+        cfg = config.load()
+        with patch.object(remote, "run") as run, patch.object(ws, "virsh", return_value=ws.domain_xml(cfg)):
+            remote.check(cfg)
+        self.assertEqual(run.call_count, 1)
+        self.assertEqual(run.call_args.kwargs["data"], (ws.ROOT / "guest/check.sh").read_bytes())
 
     def test_customize_ubuntu_dev(self):
         for name, selection, schedule in (("empty", "none", "off"), ("pair", "claude,vibe", "daily")):
@@ -91,7 +102,7 @@ class CommandLine(unittest.TestCase):
                 self.assertEqual(remote.selected(cfg), (selection, []))
                 self.assertEqual(remote.frequency(cfg), schedule)
                 self.assertEqual(cfg["graphics"]["gpu"], "auto")
-                self.assertEqual(cfg["resources"], dict(cpu=8, memory=20, disk=40))
+                self.assertEqual(cfg["resources"], dict(cpu=4, memory=8, disk=40))
                 with patch.object(remote, "deploy"), patch.object(remote, "run") as run:
                     remote.agents(cfg, "install")
                     run.assert_called_once_with(name, "bash", remote.LIB + "/post-install.sh",
@@ -112,7 +123,7 @@ class CommandLine(unittest.TestCase):
                 self.cli("--machine", name, "init", "--agents", selection)
                 cfg = config.load(name)
                 self.assertEqual(remote.selected(cfg), (cli, apps))
-                with contextlib.redirect_stdout(io.StringIO()):
+                with contextlib.redirect_stdout(io.StringIO()), patch.object(ws, "virsh", return_value=ws.domain_xml(cfg)):
                     remote.setup(cfg)
                 run.assert_any_call(name, "bash", remote.LIB + "/post-install.sh", cli, "weekly",
                                     "install", *apps, admin=True)

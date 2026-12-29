@@ -1,4 +1,4 @@
-"""Aibox CLI, also used by the GTK application."""
+"""SuperPair CLI, also used by the GTK application."""
 import argparse
 import json
 import os
@@ -15,66 +15,89 @@ from . import workspace as ws
 
 def arguments(argv):
     setup_cli()
-    parser = argparse.ArgumentParser(prog="aibox", description=_("AI Workspace · Isolated local Ubuntu desktop"))
-    parser.add_argument("--version", action="version", version=f"AI Workspace {ws.VERSION}",
+    argv = sys.argv[1:] if argv is None else argv
+    parser = argparse.ArgumentParser(
+        prog="spair", allow_abbrev=False,
+        description=_("SuperPair · A dedicated Ubuntu VM for you and your coding agents."),
+        epilog=_("Run spair to open a shell. On first use, spair opens the setup window. "
+                 "Try spair run claude or spair desktop."))
+    parser.add_argument("--version", action="version", version=f"SuperPair {ws.VERSION}",
                         help=_("show the application version"))
-    parser.add_argument("--machine", metavar=_("NAME"), help=_("machine to use for this command"))
+    parser.add_argument("-m", "--machine", metavar=_("NAME"), help=_("machine to use for this command"))
+    parser.add_argument("--help-all", action="help", help=_("show setup, hardware and maintenance commands too"))
     actions = parser.add_subparsers(dest="action", metavar=_("command"))
+
+    # Keep advanced operations callable from scripts and the GTK panel.
+    def advanced(name, help_text, **options):
+        if "--help-all" in argv:
+            options["help"] = help_text
+        return actions.add_parser(name, description=help_text, **options)
+
+    actions.add_parser("shell", aliases=["ssh"], help=_("open a terminal as dev"))
+    run = actions.add_parser("run", allow_abbrev=False, help=_("run a command or agent in the VM"),
+                             description=_("Run a program as dev. Try spair run claude"))
+    run.add_argument("-C", "--cwd", metavar=_("DIR"), help=_("working directory inside the VM"))
+    run.add_argument("command", nargs=argparse.REMAINDER, metavar=_("COMMAND"))
+    actions.add_parser("desktop", help=_("open the Ubuntu desktop"))
+    actions.add_parser("gui", help=_("open the SuperPair app"))
+    new = actions.add_parser("new", allow_abbrev=False, help=_("create a VM, install tools and select it"),
+                             description=_("Downloads several GB. Clipboard and file transfers are on by default."))
+    new.add_argument("name", nargs="?", metavar=_("NAME"))
+    actions.add_parser("list", help=_("list configured machines"))
+    actions.add_parser("use", help=_("select the active machine")).add_argument("name", metavar=_("NAME"))
+    actions.add_parser("status", help=_("show current VM resources and status"))
+    actions.add_parser("start", help=_("start the VM and apply pending mounts"))
+    actions.add_parser("stop", help=_("request a clean shutdown"))
     for name, help_text in {
-        "gui": _("open the app (default)"),
         "install": _("install shortcuts and SSH aliases for initialized VMs"),
         "templates": _("list available templates"),
         "paths": _("show the machine’s file and volume locations"),
         "create": _("create and start the VM without installing tools"),
-        "bootstrap": _("create the VM if needed, install tools and run checks"),
         "setup": _("repeat the installation steps and check the VM"),
-        "check": _("test 3D acceleration, the desktop, tools and browsers"),
-        "start": _("start the VM and apply pending mounts"),
-        "stop": _("request a clean shutdown"),
-        "status": _("show current VM resources and status"),
-        "desktop": _("open the local graphical console"),
+        "check": _("check graphics, the desktop, tools and browsers"),
         "settings": _("open the libvirt settings in virt-manager"),
         "password": _("show the initial password for dev in a terminal"),
-        "ssh": _("open a terminal as dev"),
         "admin": _("open a terminal as ops with sudo access"),
     }.items():
-        sub = actions.add_parser(name, help=help_text)
-        if name == "bootstrap":
-            sub.add_argument("--new-only", action="store_true",
-                             help=_("stop if a VM with this name already exists"))
-    gpu = actions.add_parser("gpu", help=_("view or select the GPU for 3D rendering")).add_subparsers(
+        advanced(name, help_text)
+    bootstrap = advanced("bootstrap", _("create the VM if needed, install tools and run checks"))
+    bootstrap.add_argument("--new-only", action="store_true",
+                           help=_("stop if a VM with this name already exists"))
+    gpu = advanced("gpu", _("view or select the GPU for 3D rendering")).add_subparsers(
         dest="op", required=True)
     gpu.add_parser("list")
     doctor = actions.add_parser("doctor", help=_("diagnose problems without starting the VM"))
     doctor.add_argument("--json", action="store_true", help=_("print machine-readable results"))
-    logs = actions.add_parser("logs", help=_("show recent activity or boot logs"))
+    logs = advanced("logs", _("show recent activity or boot logs"))
     logs.add_argument("--source", choices=("app", "libvirt", "guest"), default="app")
     logs.add_argument("-n", "--lines", type=int, default=80, help=_("number of lines (1 to 500)"))
     logs.add_argument("--json", action="store_true", help=_("print machine-readable results"))
-    gpu.add_parser("set").add_argument("mode", help=_("auto, power-save or a PCI ID"))
+    gpu.add_parser("set").add_argument("mode", help=_("auto, power-save, software or a PCI ID"))
     gpu.add_parser("retry", help=_("retry GPUs on the next VM start"))
-    init = actions.add_parser("init", allow_abbrev=False, help=_("save settings for a new machine"))
-    init.add_argument("--template", choices=config.templates(), default=config.DEFAULT_TEMPLATE)
-    init.add_argument("--dev-sudo", action="store_true",
-                      help=_("give dev and its agents passwordless sudo in the new VM"))
-    init.add_argument("--agents", metavar=_("LIST"),
-                      help=_("select CLI agents and desktop apps from {agents}, or none (default: all)")
-                      .format(agents=", ".join(config.AGENTS)))
-    init.add_argument("--updates", choices=("off", "daily", "weekly"), help=_("automatic update frequency"))
-    selection = actions.add_parser("machines", help=_("list and select machines")).add_subparsers(dest="op", required=True)
+    init = advanced("init", _("save settings for a new machine"), allow_abbrev=False)
+    for creation in (new, init):
+        creation.add_argument("--template", choices=config.templates(), default=config.DEFAULT_TEMPLATE)
+        creation.add_argument("--no-3d", action="store_true", help=_("use software rendering without a GPU"))
+        creation.add_argument("--dev-sudo", action="store_true",
+                              help=_("give dev and its agents passwordless sudo in the new VM"))
+        creation.add_argument("--agents", metavar=_("LIST"),
+                              help=_("select CLI agents and desktop apps from {agents}, or none (default: all)")
+                              .format(agents=", ".join(config.AGENTS)))
+        creation.add_argument("--updates", choices=("off", "daily", "weekly"), help=_("automatic update frequency"))
+    selection = advanced("machines", _("list and select machines")).add_subparsers(dest="op", required=True)
     selection.add_parser("list")
     selection.add_parser("use").add_argument("name", metavar=_("NAME"))
-    conf = actions.add_parser("config", help=_("manage YAML settings and virtual hardware"))
+    conf = advanced("config", _("manage YAML settings and virtual hardware"))
     conf.add_argument("op", choices=("path", "show", "edit", "validate", "diff", "apply"))
-    agents = actions.add_parser("agents", help=_("manage agents and desktop apps")).add_subparsers(
+    agents = advanced("agents", _("manage agents and desktop apps")).add_subparsers(
         dest="op", required=True)
     agents.add_parser("list").add_argument("--json", action="store_true")
     agents.add_parser("sync", help=_("sync selected tools and the update schedule"))
     agents.add_parser("update", help=_("update selected agents and apps")).add_argument(
         "agent", nargs="?", choices=config.AGENTS)
-    history.commands(actions)
-    actions.add_parser("shares", help=_("sync active mounts again")).add_argument("op", choices=("sync",))
-    snapshots = actions.add_parser("snapshot", help=_("manage offline snapshots")).add_subparsers(
+    history.commands(advanced)
+    advanced("shares", _("sync active mounts again")).add_argument("op", choices=("sync",))
+    snapshots = advanced("snapshot", _("manage offline snapshots")).add_subparsers(
         dest="op", required=True)
     snapshots.add_parser("list")
     note = snapshots.add_parser("note", help=_("add a local note to a restore point"))
@@ -88,7 +111,15 @@ def arguments(argv):
     delete = snapshots.add_parser("delete", help=_("permanently delete one snapshot while the VM is off"))
     delete.add_argument("label", metavar=_("LABEL"))
     delete.add_argument("--yes", action="store_true", required=True, help=_("confirm snapshot deletion"))
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.action == "run":
+        if args.command[:1] == ["--"]:
+            args.command.pop(0)
+        if not args.command or not args.command[0]:
+            run.error(_("Specify a command to run inside the VM."))
+    if args.action == "new" and args.machine is not None and args.name is not None:
+        parser.error(_("Give the machine name once, with new or with -m."))
+    return args
 
 
 def edit(name):
@@ -155,8 +186,18 @@ def manage_agents(cfg, args):
 
 def main(argv=None):
     args = arguments(argv)
-    name = config.valid_name(args.machine or config.active_name())
-    action = args.action or "gui"
+    action = args.action
+    target = args.name if action == "new" and args.name is not None else args.machine
+    if action == "new" and target is None and not config.configured_names():
+        target = config.FIRST_MACHINE
+    name = config.valid_name(target if target is not None else config.active_name())
+    if action is None:
+        if args.machine or (ws.state_dir(name) / "ssh.conf").is_file():
+            action = "shell"
+        else:
+            if not any(os.environ.get(key) for key in ("DISPLAY", "WAYLAND_DISPLAY", "GDK_BACKEND")):
+                raise RuntimeError(_("No desktop available. Run spair new to set up your first VM."))
+            action = "gui"
     with activity.operation(name, action, getattr(args, "op", None)):
         return execute(name, action, args)
 
@@ -175,31 +216,35 @@ def execute(name, action, args):
     if action == "gpu":
         if args.op == "retry":
             graphics.retry()
-            return print(_("Aibox will retry the GPUs on the next cold start."))
+            return print(_("SuperPair will retry the GPUs on the next cold start."))
         cfg = config.load(name)
         if args.op == "set":
             if args.mode not in graphics.MODES:
                 graphics.candidates(args.mode)
-            cfg["graphics"]["gpu"] = args.mode
+            cfg["graphics"] = graphics.settings(args.mode)
             config.save(cfg)
             return print(_("GPU selection saved. The change takes effect on the next cold start."))
-        print(_("Configured GPU"), cfg["graphics"]["gpu"], sep="  ")
+        print(_("Configured GPU"), graphics.mode(cfg), sep="  ")
         for card in graphics.devices():
             status = " · " + _("3D initialization failed in libvirt") if graphics.failed(card) else ""
             print(f"{card['id']}  {card['label']}  {card['node']}  {card['driver']}{status}")
         return
     if action == "templates":
         return print(*config.templates(), sep="\n")
-    if action == "machines":
-        if args.op == "use":
+    if action in ("machines", "list", "use"):
+        if action == "use" or getattr(args, "op", None) == "use":
             return config.set_active(args.name)
-        for machine in config.machine_names():
-            print("*" if machine == config.active_name() else " ", machine)
+        active = config.active_name()
+        names = config.machine_names() if action == "machines" else config.configured_names()
+        for machine in names:
+            print("*" if machine == active else " ", machine)
         return
-    if action == "init":
+    if action in ("new", "init"):
         if config.path(name).exists() or (ws.state_dir(name) / "ssh.conf").exists():
             raise ValueError(_("This machine already exists. Use config edit."))
         cfg = config.from_template(args.template, name)
+        if args.no_3d:
+            cfg["graphics"] = graphics.settings("software")
         cfg["security"]["dev_sudo"] = args.dev_sudo
         if args.agents is not None:
             agents = [] if args.agents == "none" else args.agents.split(",")
@@ -211,7 +256,14 @@ def execute(name, action, args):
             cfg["updates"]["enabled"] = args.updates != "off"
             if args.updates != "off":
                 cfg["updates"]["channel"] = args.updates
-        return print(config.save(cfg, new=True))
+        path = config.save(cfg, new=True)
+        if action == "init":
+            return print(path)
+        print(_("Installing Ubuntu and tools. Clipboard and file transfers are enabled."))
+        with activity.operation(name, "bootstrap"):
+            provision.create(cfg)
+            finish_setup(cfg)
+        return config.set_active(name)
     if action == "config":
         return configuration(name, args.op)
     if action == "password":
@@ -250,11 +302,16 @@ def execute(name, action, args):
         os.execlp("virt-manager", "virt-manager", "-c", ws.URI, option, name)
     if action == "start":
         return remote.start(name)
-    if action in ("ssh", "admin"):
+    if action in ("shell", "ssh", "admin", "run"):
         with activity.operation(name, "start"):
             remote.start(name, connect=True)
-        alias = list(ws.aliases(name))[action == "admin"]
-        os.execvp("ssh", ws.ssh(alias, name=name))
+        if action == "run":
+            tty = sys.stdin.isatty() and sys.stdout.isatty()
+            command = remote.user_command(name, args.command, cwd=args.cwd, tty=tty)
+        else:
+            alias = list(ws.aliases(name))[action == "admin"]
+            command = ws.ssh(alias, name=name)
+        return os.execvp("ssh", command)
     cfg = config.load(name)
     if action == "install":
         install.launcher()
@@ -267,25 +324,31 @@ def execute(name, action, args):
         if action == "create" or args.new_only or machines.inspect(name)["state"] == "missing":
             provision.create(cfg)
         if action == "create":
-            return
+            return print(_("VM started. Run spair -m {name} setup to install the software.").format(name=name))
     if action == "agents" and args.op == "list":
         if machines.inspect(name)["state"] != "running":
             raise RuntimeError(_("Start the VM to check installed versions."))
         return manage_agents(cfg, args)
-    remote.start(name, connect=True)
     if action in ("setup", "bootstrap"):
-        remote.setup(cfg)
-        if action == "bootstrap":
-            install.install_ssh(cfg)
-            install.launcher()
-            print(_("Ready. Run aibox --machine {name} desktop or aibox --machine {name} ssh.").format(name=name))
-    elif action == "agents":
+        return finish_setup(cfg, shortcuts=action == "bootstrap")
+    remote.start(name, connect=True)
+    if action == "agents":
         manage_agents(cfg, args)
     elif action == "shares":
         remote.deploy(name)
         remote.sync_shares(name)
     elif action == "check":
         remote.check(cfg)
+
+
+def finish_setup(cfg, *, shortcuts=True):
+    name = cfg["name"]
+    remote.start(name, connect=True)
+    remote.setup(cfg)
+    if shortcuts:
+        install.install_ssh(cfg)
+        install.launcher()
+        print(_("Ready. Run spair -m {name} for a terminal or spair -m {name} desktop.").format(name=name))
 
 
 def entrypoint():

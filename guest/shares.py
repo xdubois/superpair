@@ -35,7 +35,7 @@ def split(text):
 
 def main():
     if os.geteuid() != 0 or not Path("/etc/aibox-guest").is_file():
-        raise SystemExit("Cette VM n’est pas gérée par AI Workspace" if FR else "Not an AI Workspace guest")
+        raise SystemExit("Cette VM n’est pas gérée par SuperPair" if FR else "Not a SuperPair guest")
     rows = entries(json.load(sys.stdin))
     file = Path("/etc/fstab")
     before, managed, after = split(file.read_text())

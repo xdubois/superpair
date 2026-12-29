@@ -1,29 +1,44 @@
 #!/usr/bin/env bash
-# Real package and disposable test signature, simulated downloads, APT and doctor.
+# Exercise real packages and checksums, with offline stubs for external operations.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 testdir=$(mktemp -d)
-export GNUPGHOME=$testdir/gnupg HOME=$testdir/home
-trap 'gpgconf --kill gpg-agent || true; rm -rf -- "$testdir"' EXIT
-mkdir -m 700 "$GNUPGHOME" "$HOME" "$testdir/bin"
+export HOME=$testdir/home
+trap 'rm -rf -- "$testdir"' EXIT
+mkdir -m 700 "$HOME" "$testdir/bin" "$testdir/docs"
 cp -r LICENSE README.md ai assets guest locale packaging scripts src templates install.sh "$testdir/"
+cp docs/install.sh "$testdir/docs/"
 cd "$testdir"
-gpg --batch --pinentry-mode loopback --passphrase '' \
-    --quick-generate-key 'AI Workspace fixture' ed25519 sign 0
-key=$(gpg --export | base64 -w0)
-sed -i "s|^release_key=.*|release_key=$key|; s|/usr/bin/aibox doctor|test-aibox doctor|" install.sh
-tag="v$(awk '/^Version: / {sub(/~/, "-"); print $2}' packaging/control)"
-if ./scripts/prepare-release.sh v0.0.0-invalid; then exit 1; fi
-./scripts/prepare-release.sh "$tag"
-export ASSETS="$testdir/dist/$tag"
+sed -i 's|/usr/bin/spair doctor|test-spair doctor|' docs/install.sh
+./scripts/build-deb.sh
+./scripts/prepare-release.sh
+export ASSETS="$testdir/dist/release"
 installer=$ASSETS/install.sh
+# Require the exact issuer, workflow and branch. A digest stands in for the test bundle.
+sha256sum "$ASSETS/SHA256SUMS" | cut -d' ' -f1 > "$ASSETS/SHA256SUMS.sigstore.json"
+cat > bin/cosign <<'STUB'
+#!/bin/bash
+set -eu
+[[ $# == 8 && $1 == verify-blob && $2 == --bundle && $3 == SHA256SUMS.sigstore.json &&
+   $4 == --certificate-identity &&
+   $5 == https://github.com/xdubois/ai-workspace/.github/workflows/ci.yml@refs/heads/main &&
+   $6 == --certificate-oidc-issuer && $7 == https://token.actions.githubusercontent.com &&
+   $8 == SHA256SUMS ]] || exit 1
+[[ $(sha256sum "$8" | cut -d' ' -f1) == "$(cat "$3")" ]]
+STUB
 cat > bin/sudo <<'STUB'
 #!/bin/bash
-[[ $1 == apt-get && $2 == --no-remove && $3 == install && -f $4 ]] || exit 1
+[[ $1 == apt-get && $2 == --no-remove && $3 == install ]] || exit 1
+if [[ $4 == cosign ]]; then
+    echo cosign >> "$HOME/actions"
+    cp "$HOME/../cosign-fixture" "$HOME/../bin/cosign"
+    exit 0
+fi
+[[ -f $4 ]] || exit 1
 echo apt >> "$HOME/actions"
 exit "${APT_RESULT:-0}"
 STUB
-cat > bin/test-aibox <<'STUB'
+cat > bin/test-spair <<'STUB'
 #!/bin/bash
 [[ $1 == doctor ]] || exit 1
 echo doctor >> "$HOME/actions"
@@ -35,7 +50,7 @@ echo "${CURRENT:-}"
 STUB
 cat > bin/curl <<'STUB'
 #!/bin/bash
-if [[ $1 == -fsSL && $2 == https://github.com/xdubois/ai-workspace/releases/latest/download/install.sh ]]; then
+if [[ $1 == -fsSL && $2 == https://superpair.dev/install.sh ]]; then
     cat "$ASSETS/install.sh"
     exit
 fi
@@ -47,9 +62,14 @@ chmod +x bin/*
 export PATH="$testdir/bin:/usr/bin:/bin"
 "$installer" --verify
 test ! -e "$HOME/actions"
-printf 'corrupt\n' >> "$ASSETS/ai-workspace-amd64.deb"
+mv "$ASSETS/SHA256SUMS.sigstore.json" bundle
 if "$installer" --local; then exit 1; fi
-cp "$ASSETS"/ai-workspace_*_amd64.deb "$ASSETS/ai-workspace-amd64.deb"
+echo invalid > "$ASSETS/SHA256SUMS.sigstore.json"
+if "$installer" --local; then exit 1; fi
+mv bundle "$ASSETS/SHA256SUMS.sigstore.json"
+printf 'corrupt\n' >> "$ASSETS/superpair-amd64.deb"
+if "$installer" --local; then exit 1; fi
+cp "$ASSETS"/superpair_*_amd64.deb "$ASSETS/superpair-amd64.deb"
 cp "$ASSETS/SHA256SUMS" original
 printf 'forged\n' >> "$ASSETS/SHA256SUMS"
 if "$installer" --local; then exit 1; fi
@@ -57,10 +77,16 @@ mv original "$ASSETS/SHA256SUMS"
 if CURRENT="installed 99.0" "$installer" --local; then exit 1; fi
 test ! -e "$HOME/actions"
 ./install.sh --from-source
-# Exercise the documented pipe, including the missing script path on stdin.
+# The documented pipe installs a missing Cosign, but --verify never uses sudo.
+mv bin/cosign cosign-fixture
+mkdir limited
+for tool in bash dirname realpath mktemp rm cp chmod dpkg dpkg-deb sha256sum grep cat cut awk tar; do
+    ln -s "/usr/bin/$tool" "limited/$tool"
+done
+if PATH="$testdir/bin:$testdir/limited" "$installer" --verify; then exit 1; fi
 url=$(awk '/^curl -fsSL .* [|] bash$/ {print $3}' README.md)
-curl -fsSL "$url" | bash
-test "$(cat "$HOME/actions")" = $'apt\ndoctor\napt\ndoctor'
+curl -fsSL "$url" | PATH="$testdir/bin:$testdir/limited" bash
+test "$(cat "$HOME/actions")" = $'apt\ndoctor\ncosign\napt\ndoctor'
 
 mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications"
 link=$HOME/.local/bin/aibox
@@ -77,4 +103,13 @@ test -f "$HOME"/.local/share/ai-workspace-shortcuts.*/ch.local.AIWorkspace.deskt
 echo unrelated > "$link"
 "$installer" --local --migrate
 grep -Fxq unrelated "$link"
+entry=$HOME/.local/share/applications/dev.superpair.SuperPair.desktop
+printf 'Exec="%s/ai" gui\n' "$testdir" > "$entry"
+for name in spair superpair; do ln -s "$testdir/ai" "$HOME/.local/bin/$name"; done
+"$installer" --local
+test -L "$HOME/.local/bin/spair" && test -L "$HOME/.local/bin/superpair" || exit 1
+"$installer" --local --migrate
+test ! -L "$HOME/.local/bin/spair" && test ! -L "$HOME/.local/bin/superpair" || exit 1
+test -L "$HOME"/.local/share/ai-workspace-shortcuts.*/superpair
+test -L "$HOME"/.local/share/ai-workspace-shortcuts.*/spair
 echo "Installer checks passed."
