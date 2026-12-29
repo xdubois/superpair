@@ -24,7 +24,7 @@ def _local_files(name):
             or any(p.resolve() != p for p in (settings, state, log))
             or (log.exists() and not log.is_file())):
         raise RuntimeError(error)
-    managed = {"dev", "ops", "dev.pub", "ops.pub", "ssh.conf", "ssh-config.before", "known_hosts",
+    managed = {"superpair", "ops", "superpair.pub", "ops.pub", "ssh.conf", "ssh-config.before", "known_hosts",
                "desktop-password", "base-image", "grow", "shares", "pending-sync", "pending-setup",
                "pending-install"}
     files = []

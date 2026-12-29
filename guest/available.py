@@ -1,4 +1,4 @@
-"""Check public CLI registries and signed desktop repositories as dev."""
+"""Check public CLI registries and signed desktop repositories as superpair."""
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os

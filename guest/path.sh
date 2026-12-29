@@ -1,6 +1,6 @@
 #!/bin/bash
 set -euo pipefail
-[[ -f /etc/aibox-guest && -b /dev/vda && "$(id -un)" == dev ]] || exit 64
+[[ -f /etc/aibox-guest && -b /dev/vda && "$(id -un)" == superpair ]] || exit 64
 # Ubuntu's default .bashrc returns early for remote commands.
 hook='source /usr/local/lib/aibox/bashrc.sh'
 if ! grep -Fxq "$hook" "$HOME/.bashrc"; then

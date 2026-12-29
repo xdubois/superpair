@@ -1,6 +1,6 @@
 #!/bin/bash
 # Root-owned entry point deployed by the host. The allowlist and schedule live
-# outside the user's home. Run package-manager hooks for CLI tools only as dev.
+# outside the user's home. Run package-manager hooks for CLI tools only as superpair.
 set -euo pipefail
 [[ -f /etc/aibox-guest && -b /dev/vda && "$EUID" == 0 ]] || exit 64
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
@@ -30,7 +30,7 @@ parse_agents "$csv"
 [[ "$mode" == install || "$mode" == update || "$mode" == scheduled ]] || exit 64
 
 as_dev() {
-    runuser -u dev -- /usr/bin/env -i HOME=/home/dev USER=dev LOGNAME=dev LANG=C.UTF-8 \
+    runuser -u superpair -- /usr/bin/env -i HOME=/home/superpair USER=superpair LOGNAME=superpair LANG=C.UTF-8 \
         AIBOX_LANG="${AIBOX_LANG:-en}" PATH=/usr/bin:/bin "$@" 9>&-
 }
 

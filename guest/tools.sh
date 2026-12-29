@@ -1,7 +1,7 @@
 #!/bin/bash
 # Run as the development user. Neither npm nor Python installers run as root.
 set -euo pipefail
-[[ -f /etc/aibox-guest && -b /dev/vda && "$(id -un)" == dev ]] || exit 64
+[[ -f /etc/aibox-guest && -b /dev/vda && "$(id -un)" == superpair ]] || exit 64
 export PATH="$HOME/.local/bin:$PATH"
 mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications"
 if ! systemctl --user is-active --quiet docker; then

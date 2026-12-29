@@ -1,4 +1,4 @@
-# Sourced at the top of dev's .bashrc, including for non-interactive SSH.
+# Sourced at the top of superpair's .bashrc, including for non-interactive SSH.
 [[ "${BASH_SOURCE[0]}" != "$0" ]] || exit 64
 case ":$PATH:" in
     *":$HOME/.cargo/bin:"*) ;;

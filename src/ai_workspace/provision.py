@@ -36,7 +36,7 @@ def cloud_data(keys, password_hash, cfg=None):
             entry.update(lock_passwd=True, sudo="ALL=(ALL) NOPASSWD:ALL")
         else:
             entry.update(lock_passwd=False, passwd=password_hash, gecos="SuperPair")
-            if user == "dev" and cfg["security"]["dev_sudo"] is True:
+            if user == "superpair" and cfg["security"]["dev_sudo"] is True:
                 entry["sudo"] = "ALL=(ALL) NOPASSWD:ALL"
         users.append(entry)
     setup = dict(users=users, disable_root=True, ssh_pwauth=False, ssh_deletekeys=True,

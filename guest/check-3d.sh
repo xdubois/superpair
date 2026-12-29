@@ -2,7 +2,7 @@
 # Draw and read back a real offscreen OpenGL ES framebuffer via the guest's
 # DRM render node. Works over SSH without a desktop login or a display server.
 set -euo pipefail
-[[ -f /etc/aibox-guest && -b /dev/vda && "$(id -un)" == dev ]] || exit 64
+[[ -f /etc/aibox-guest && -b /dev/vda && "$(id -un)" == superpair ]] || exit 64
 python3 -I - <<'PY'
 from ctypes import CDLL, c_void_p, c_int, c_ubyte, c_uint, c_float, c_char_p, byref
 import glob

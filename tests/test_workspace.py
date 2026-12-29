@@ -62,33 +62,36 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(inbound[0].find("tcp").get("dstportstart"), "22")
 
     def test_cloud_identity(self):
-        keys = {"dev": "test1", "ops": "test2"}
+        keys = {"superpair": "test1", "ops": "test2"}
         a = provision.cloud_data(keys, "HASH")
         b = provision.cloud_data(keys, "HASH")
         self.assertNotEqual(a["meta-data"], b["meta-data"])
         config = yaml.safe_load(a["user-data"])
         self.assertTrue(config["disable_root"])
         self.assertFalse(config["ssh_pwauth"])
-        dev, ops = config["users"]
-        self.assertNotIn("sudo", dev)
+        superpair, ops = config["users"]
+        self.assertEqual((superpair["name"], ops["name"]), ("superpair", "ops"))
+        self.assertEqual(superpair["gecos"], "SuperPair")
+        self.assertIn("User superpair\n", vm.ssh_config(self.cfg))
+        self.assertNotIn("sudo", superpair)
         self.assertTrue(ops["lock_passwd"])
-        self.assertNotEqual(dev["ssh_authorized_keys"], ops["ssh_authorized_keys"])
+        self.assertNotEqual(superpair["ssh_authorized_keys"], ops["ssh_authorized_keys"])
         iface = yaml.safe_load(a["network-config"])["ethernets"]["uplink"]
         self.assertEqual(iface["match"]["macaddress"], self.net["mac"])
         self.assertEqual(iface["addresses"], [self.net['ip'] + "/24"])
 
     def test_dev_sudo_is_scoped_to_guest_privileges(self):
         self.cfg["security"]["dev_sudo"] = True
-        raw = provision.cloud_data({"dev": "test1", "ops": "test2"}, "HASH", self.cfg)["user-data"]
+        raw = provision.cloud_data({"superpair": "test1", "ops": "test2"}, "HASH", self.cfg)["user-data"]
         cfg = yaml.safe_load(raw)
         self.assertTrue(cfg["disable_root"])
         self.assertFalse(cfg["ssh_pwauth"])
-        dev, ops = cfg["users"]
-        self.assertEqual(dev["sudo"], "ALL=(ALL) NOPASSWD:ALL")
-        self.assertEqual(ops["sudo"], dev["sudo"])
-        self.assertFalse(dev["lock_passwd"])
+        superpair, ops = cfg["users"]
+        self.assertEqual(superpair["sudo"], "ALL=(ALL) NOPASSWD:ALL")
+        self.assertEqual(ops["sudo"], superpair["sudo"])
+        self.assertFalse(superpair["lock_passwd"])
         self.assertTrue(ops["lock_passwd"])
-        self.assertNotEqual(dev["ssh_authorized_keys"], ops["ssh_authorized_keys"])
+        self.assertNotEqual(superpair["ssh_authorized_keys"], ops["ssh_authorized_keys"])
         with tempfile.TemporaryDirectory() as tmp:
             file = Path(tmp) / "user-data"
             file.write_text(raw)

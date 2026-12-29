@@ -180,7 +180,7 @@ def _usage(name, vcpus):
     return cpu, memory
 
 
-def inspect(name=config.DEFAULT_NAME):
+def inspect(name=config.DEFAULT_NAME, *, sample_cpu=False):
     if config.valid_name(name) not in virsh("list", "--all", "--name").splitlines():
         return {"state": "missing"}
     status = virsh("domstate", name)
@@ -195,6 +195,10 @@ def inspect(name=config.DEFAULT_NAME):
     busy = rss = None
     if status == "running":
         busy, rss = _usage(name, count)
+        # The panel polls continuously. A one-shot status command needs a baseline.
+        if sample_cpu and busy is None and name in _samples:
+            time.sleep(0.2)
+            busy, rss = _usage(name, count)
     else:
         _samples.pop(name, None)
     spice = root.find("./devices/graphics[@type='spice']")
