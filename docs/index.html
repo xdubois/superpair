@@ -148,13 +148,16 @@
           <p>Yes. The VM keeps your files, tools and settings on its own disk. Use <code>spair stop</code> to shut it down and <code>spair</code> to come back. Take a snapshot while it’s off to save a restore point. Shared folders are outside the snapshot.</p>
         </details>
         <details><summary>How do I delete a VM?</summary>
-          <p>Shut it down, open <strong>Machine settings → Delete machine…</strong> and type its name to confirm. In a terminal, use <code>spair -m lab delete</code> for a VM named <code>lab</code>. This permanently removes the disk and its snapshots. Files in shared folders on this computer are kept.</p>
+          <p>Shut it down, open <strong>Machine settings → Delete machine…</strong> and type its name to confirm. In a terminal, use <code>spair delete lab</code> for a VM named <code>lab</code>. This permanently removes the disk and its snapshots. Files in shared folders on this computer are kept.</p>
+        </details>
+        <details><summary>How do I update tools in a VM?</summary>
+          <p>Open <strong>Software and updates</strong> or run <code>spair update --check</code> while the VM is running. Run <code>spair update</code> to update all selected tools or <code>spair update codex</code> for Codex CLI alone.</p>
         </details>
         <details><summary>Does SuperPair include an AI subscription?</summary>
           <p>SuperPair is open source under the Apache 2.0 license. Agents use your own accounts and may send code or prompts to their providers. Their plans and usage fees apply separately.</p>
         </details>
         <details><summary>Can I have more than one VM?</summary>
-          <p>Yes. Create a second VM with <code>spair new lab</code>. Use <code>spair list</code> to see your machines and <code>spair use studio</code> to switch back to a VM named <code>studio</code>.</p>
+          <p>Yes. Create a second VM with <code>spair new lab</code>. Use <code>spair list</code> to see your machines and <code>spair use studio</code> to switch back to a VM named <code>studio</code>. Check another VM with <code>spair status lab</code> without changing the default.</p>
         </details>
       </div>
     </section>

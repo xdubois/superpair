@@ -96,16 +96,18 @@ def valid_version(key, value):
     return isinstance(value, str) and len(value) <= 80 and re.fullmatch(pattern, value) is not None
 
 
-def inventory(cfg):
+def inventory(cfg, target=None):
     # Inventory must work before the next sync deploys scripts to the guest.
     script = (ws.ROOT / "guest/agent-list.sh").read_text()
-    raw = subprocess.check_output(command(cfg["name"], "bash", "/dev/stdin"), input=script,
-                                  timeout=25 * len(config.CLI_AGENTS) + 10, text=True)
+    keys = (target,) if target else config.AGENTS
+    argv = command(cfg["name"], "bash", "/dev/stdin", *([target] if target else []))
+    raw = subprocess.check_output(argv, input=script, text=True,
+                                  timeout=25 * len(set(keys) & set(config.CLI_AGENTS)) + 10)
     info = json.loads(raw)
-    if not isinstance(info, dict) or set(info) != set(config.AGENTS):
+    if not isinstance(info, dict) or set(info) != set(keys):
         raise RuntimeError(_("Unexpected agent inventory response."))
     result = []
-    for key in config.AGENTS:
+    for key in keys:
         installed = info[key] is not None
         version = None if info[key] is False else info[key]
         if version is not None and not valid_version(key, version):
@@ -116,7 +118,8 @@ def inventory(cfg):
 
 def check_updates(cfg, rows):
     """Enrich inventory on request only. A failed check must not hide installed versions."""
-    targets = {row["name"] for row in rows if row["enabled"] and row["version"]}
+    # A published version is useful even before selecting or installing an app.
+    targets = {row["name"] for row in rows}
     for row in rows:
         row.update(latest=None, update_available=None)
     if not targets:
@@ -131,7 +134,7 @@ def check_updates(cfg, rows):
     argv = command(cfg["name"], "/usr/bin/python3", "-I", "-", json.dumps(request))
     try:
         raw = subprocess.check_output(argv, input=(ws.ROOT / "guest/available.py").read_text(),
-                                      stderr=subprocess.DEVNULL, timeout=18, text=True)
+                                      stderr=subprocess.DEVNULL, timeout=30, text=True)
         versions = json.loads(raw)
     except (OSError, ValueError, subprocess.SubprocessError):
         return
@@ -142,10 +145,28 @@ def check_updates(cfg, rows):
         latest = versions.get(key)
         if key not in targets or not valid_version(key, latest):
             continue
+        if not row["version"]:
+            row["latest"] = latest
+            continue
         comparison = subprocess.run(["dpkg", "--compare-versions", latest, "gt", row["version"]],
                                     stderr=subprocess.DEVNULL)
         if comparison.returncode in (0, 1):
             row.update(latest=latest, update_available=comparison.returncode == 0)
+
+
+def version_status(row):
+    """Display the same version information in the CLI and the software panel."""
+    current = row.get("version")
+    text = current or (_("Version unavailable") if row.get("installed") else _("Not installed"))
+    if "update_available" not in row:
+        return text
+    if not row.get("latest"):
+        return text + " · " + _("Update check unavailable")
+    if not current:
+        return text + " · " + _("Available: {version}").format(version=row["latest"])
+    if row["update_available"]:
+        return _("{current} → {latest} · Update available").format(current=current, latest=row["latest"])
+    return text + " · " + _("Up to date")
 
 
 def sync_shares(name):

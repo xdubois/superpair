@@ -2,9 +2,9 @@
 import contextlib
 import io
 import json
+from pathlib import Path
 import shlex
 import subprocess
-from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -42,15 +42,35 @@ class UpdateChecks(unittest.TestCase):
             result = available.available(self.catalog["agents"], self.catalog["registries"], {})
         self.assertEqual(result, dict(codex="1.2.3", claude=None, gemini=None, opencode=None, vibe=None))
 
-    def test_only_signed_apt_candidates_from_expected_sources(self):
+    def test_isolated_desktop_checks_require_the_pinned_signer_and_clean_up(self):
         apps = self.catalog["desktop_repositories"]
-        origin = SimpleNamespace(trusted=True, site="us-central1-apt.pkg.dev", archive=apps["antigravity-app"]["suite"])
-        candidate = SimpleNamespace(version="2.0.0-1", origins=[origin])
-        cache = {"antigravity-app": SimpleNamespace(candidate=candidate)}
-        self.assertEqual(dict(available.desktop_versions(apps, cache)), {"antigravity-app": "2.0.0-1"})
-        for key, value in (("trusted", False), ("site", "other.invalid"), ("archive", "other")):
-            with patch.object(origin, key, value):
-                self.assertEqual(dict(available.desktop_versions(apps, cache)), {})
+        for name, repo in apps.items():
+            def update(argv, *, env, check, **options):
+                self.assertEqual(argv, ["/usr/bin/apt-get", "update"])
+                self.assertTrue(check)
+                conf = Path(env["APT_CONFIG"])
+                self.assertIn(f'Dir::State "{conf.parent}";', conf.read_text())
+                source = (conf.parent / "app.sources").read_text()
+                self.assertIn(f'URIs: {repo["url"]}\nSuites: {repo["suite"]}\n', source)
+                self.assertIn(f'Signed-By: {conf.parent}/publisher.asc {repo["fingerprint"]}', source)
+                self.assertEqual((conf.parent / "status").stat().st_size, 0)
+
+            with patch.object(available, "fetch", return_value=b"-----BEGIN PGP") as fetch, \
+                    patch.object(subprocess, "run", side_effect=update), \
+                    patch.object(subprocess, "check_output", return_value="  Candidate: 2:1.0-1\n") as policy:
+                self.assertEqual(available.desktop_version(name, repo), "2:1.0-1")
+                fetch.assert_called_once_with(repo["key"])
+                self.assertEqual(policy.call_args.args[0], ["/usr/bin/apt-cache", "policy", name])
+                self.assertFalse(Path(policy.call_args.kwargs["env"]["APT_CONFIG"]).parent.exists())
+
+    def test_failed_source_never_falls_back_to_cached_version(self):
+        with patch.object(available, "fetch", return_value=b"key"), \
+                patch.object(subprocess, "run", side_effect=subprocess.CalledProcessError(100, "apt-get")), \
+                patch.object(subprocess, "check_output") as policy, \
+                patch.object(available, "published", return_value="1.2.3"):
+            versions = available.available({"codex": {}}, {}, self.catalog["desktop_repositories"])
+            self.assertEqual(versions, {"codex": "1.2.3", **dict.fromkeys(config.DESKTOP_APPS)})
+            policy.assert_not_called()
 
     def test_comparisons_and_scope(self):
         rows = [
@@ -70,10 +90,31 @@ class UpdateChecks(unittest.TestCase):
         self.assertIn("ai-lab", argv)
         self.assertNotIn("sudo", argv[-1])
         request = json.loads(shlex.split(argv[-1])[-1])
-        self.assertEqual(set(request["agents"]), {"codex", "opencode", "gemini"})
+        self.assertEqual(set(request["agents"]), set(config.CLI_AGENTS))
         self.assertEqual(set(request["apps"]), {"chatgpt", "claude-desktop"})
-        self.assertEqual([r["update_available"] for r in rows], [True, None, None, False, None, True, False])
+        self.assertEqual([r["update_available"] for r in rows], [True, True, None, False, None, True, False])
         self.assertIsNone(rows[4]["latest"])
+
+    def test_check_one_uninstalled_tool_never_starts_or_updates_the_vm(self):
+        self.cfg["agents"]["chatgpt"] = False
+        with patch.object(config, "load", return_value=self.cfg), \
+                patch.object(cli.machines, "inspect", return_value={"state": "running"}) as inspect, \
+                patch.object(remote, "start") as start, patch.object(remote, "agents") as install, \
+                patch.object(subprocess, "check_output", side_effect=['{"chatgpt":null}', '{"chatgpt":"26.1"}']) as ssh, \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            cli.main(["update", "--check", "chatgpt", "--json", "-m", "lab"])
+            self.assertEqual(json.loads(out.getvalue()), [
+                dict(name="chatgpt", installed=False, enabled=False, version=None, latest="26.1", update_available=None)])
+            self.assertTrue(ssh.call_args_list[0].args[0][-1].endswith("bash /dev/stdin chatgpt"))
+            request = json.loads(shlex.split(ssh.call_args.args[0][-1])[-1])
+            self.assertEqual(set(request["apps"]), {"chatgpt"})
+            self.assertFalse(request["agents"])
+            inspect.return_value = {"state": "shut off"}
+            with self.assertRaises(RuntimeError):
+                cli.main(["-m", "lab", "update", "--check"])
+            self.assertEqual(ssh.call_count, 2)
+            start.assert_not_called()
+            install.assert_not_called()
 
     def test_ssh_failure_keeps_installed_versions(self):
         rows = [dict(name="codex", enabled=True, version="1.2.3")]

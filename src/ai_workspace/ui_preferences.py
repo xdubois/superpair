@@ -5,7 +5,7 @@ import subprocess
 from copy import deepcopy
 from functools import cache
 
-from . import config, graphics, machines, removal, workspace
+from . import config, graphics, machines, remote, removal, workspace
 from .i18n import _
 from . import ui_compat as ui
 from .ui_common import Adw, GLib, Gtk, Sheet, background, button, confirm, icon_button, label, row
@@ -549,7 +549,7 @@ class Agents(Editor):
         argv = self.owner.cli("agents", "list", "--json", "--check-updates")
 
         def read():
-            result = subprocess.run(argv, text=True, capture_output=True, check=True, timeout=175)
+            result = subprocess.run(argv, text=True, capture_output=True, check=True, timeout=180)
             return json.loads(result.stdout)
 
         def done(entries):
@@ -568,21 +568,10 @@ class Agents(Editor):
             if key not in self.agents:
                 continue
             widget = self.agents[key]
-            current = entry.get("version")
-            missing = _("Version unavailable") if entry.get("installed") else _("Not installed")
-            text = current or missing
+            text = remote.version_status(entry)
             widget.remove_css_class("accent")
-            if current and entry.get("enabled") and "update_available" in entry:
-                if entry["update_available"]:
-                    text = _("{current} → {latest} · Update available").format(
-                        current=current, latest=entry["latest"])
-                    widget.add_css_class("accent")
-                elif entry["update_available"] is None:
-                    text += " · " + _("Update check unavailable")
-                elif key in config.DESKTOP_APPS:
-                    text += " · " + _("No update in APT cache")
-                else:
-                    text += " · " + _("Up to date")
+            if entry.get("enabled") and entry.get("update_available"):
+                widget.add_css_class("accent")
             widget.set_tooltip_text(text)
             widget.set_subtitle(text)
 

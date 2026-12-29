@@ -89,7 +89,9 @@ class SuperPair(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()) as output, self.assertRaises(SystemExit) as exit:
                 cli.arguments([flag])
             self.assertEqual(exit.exception.code, 0)
-            self.assertIn("shell (ssh)", output.getvalue())
+            self.assertIn("    shell ", output.getvalue())
+            self.assertNotIn("(ssh)", output.getvalue())
+            self.assertIn("    update ", output.getvalue())
             self.assertEqual("bootstrap" in output.getvalue(), advanced)
             self.assertEqual("history" in output.getvalue(), advanced)
 
@@ -157,10 +159,48 @@ class SuperPair(unittest.TestCase):
 
     def test_invalid_arguments_do_not_start_a_vm(self):
         with contextlib.redirect_stderr(io.StringIO()), patch.object(remote, "start") as start:
-            for args in (["run"], ["run", "--"], ["run", ""], ["-m", "one", "new", "two"]):
+            for args in (["run"], ["run", "--"], ["run", ""], ["-m", "one", "new", "two"],
+                         ["-m", "one", "status", "two"], ["-m", "one", "use", "two"],
+                         ["-m", "one", "-m", "two", "start"], ["update", "--json"], ["update", "unknown"],
+                         ["-m", "one", "update", "-m", "two"]):
                 with self.assertRaises(SystemExit):
                     cli.main(args)
             start.assert_not_called()
+
+    def test_one_off_target_keeps_default(self):
+        cli.main(["init", "studio"])
+        cli.main(["init", "lab"])
+        cli.main(["use", "studio"])
+        with patch.object(cli, "execute") as execute:
+            for command in ("status", "start", "stop", "shell", "desktop", "doctor", "logs", "paths"):
+                for args in ([command, "lab"], ["-m", "lab", command], [command, "--machine", "lab"]):
+                    cli.main(args)
+                    self.assertEqual(execute.call_args.args[:2], ("lab", command))
+                cli.main([command])
+                self.assertEqual(execute.call_args.args[:2], ("studio", command))
+        self.assertEqual(config.active_name(), "studio")
+
+    def test_update_routes_selected_tools_and_never_changes_the_default(self):
+        cli.main(["init", "lab", "--agents", "chatgpt,codex", "--updates", "off"])
+        cli.main(["init", "empty", "--agents", "none"])
+        cli.main(["use", "lab"])
+        with patch.object(remote, "start") as start, patch.object(remote, "deploy"), patch.object(remote, "run") as run:
+            for args, targets in ((["update"], ["codex", "off", "update", "chatgpt"]),
+                                  (["update", "chatgpt"], ["none", "off", "update", "chatgpt"]),
+                                  (["-m", "lab", "update", "codex"], ["codex", "off", "update"]),
+                                  (["agents", "update", "codex"], ["codex", "off", "update"])):
+                cli.main(args)
+                start.assert_called_once_with("lab", connect=True)
+                run.assert_called_once_with("lab", "bash", remote.LIB + "/post-install.sh", *targets, admin=True)
+                start.reset_mock()
+                run.reset_mock()
+            for args in (["update", "claude-desktop"], ["update", "-m", "empty"]):
+                with self.assertRaises(ValueError):
+                    cli.main(args)
+            start.assert_not_called()
+            run.assert_not_called()
+        self.assertEqual(config.active_name(), "lab")
+        self.assertEqual(remote.frequency(config.load("lab")), "off")
 
     def test_shortcuts_do_not_clobber_a_command(self):
         folder = self.home / ".local/bin"
