@@ -52,6 +52,12 @@ install -Dm644 assets/workspace.svg "$icon"
 install -d "$app/assets"
 ln -sr "$icon" "$app/assets/workspace.svg"
 
+# Ubuntu's desktop installer requires Installed-Size. As in dpkg-gencontrol,
+# round each file and symlink up to KiB and count one KiB per directory.
+size=$(find "$stage" -printf '%y %s\n' |
+    awk '{ total += ($1 == "d" ? 1 : int(($2 + 1023) / 1024)) } END { print total }')
+printf 'Installed-Size: %s\n' "$size" >> "$stage/DEBIAN/control"
+
 # Bound all file mtimes to the commit timestamp, including generated files.
 export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null || echo 0)}"
 output=${1:-dist}

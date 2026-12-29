@@ -14,6 +14,8 @@ sed -i 's|/usr/bin/spair doctor|test-spair doctor|' docs/install.sh
 ./scripts/prepare-release.sh
 export ASSETS="$testdir/dist/release"
 installer=$ASSETS/install.sh
+# The Ubuntu desktop APT service rejects local packages without a numeric size.
+[[ $(dpkg-deb --field "$ASSETS/superpair-amd64.deb" Installed-Size) =~ ^[1-9][0-9]*$ ]]
 # Minimal Ubuntu containers can exclude /usr/share/doc during installation.
 # Check every README target in the actual release archive.
 dpkg-deb --extract "$ASSETS/superpair-amd64.deb" extracted
