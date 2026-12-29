@@ -54,7 +54,7 @@ nav a:hover, footer a:hover, .more:hover, .copy:hover {color: var(--lime)}
 .solid:hover {background: #d4ff9e; border-color: #d4ff9e}
 .solid:active {box-shadow: none}
 .hero {position: relative; isolation: isolate; overflow: hidden; border-bottom: 1px solid var(--line)}
-.hero .wrap {position: relative; padding: clamp(50px, 5vw, 78px) 0 clamp(72px, 7.6vw, 122px)}
+.hero .wrap {position: relative; padding: clamp(58px, 6.4vw, 98px) 0 clamp(90px, 9.4vw, 144px)}
 .hero::before {
   mask-image: linear-gradient(transparent, black 14% 86%, transparent);
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
@@ -86,7 +86,6 @@ i {display: inline-block; background: var(--lime); width: .48em; height: .115em;
 h2 {font-size: clamp(2.1rem, 3.15vw, 2.8rem); line-height: 1.1; letter-spacing: -.054em; margin: 18px 0}
 .demo, .faq {display: grid; grid-template-columns: 41% 52%; justify-content: space-between; align-items: center}
 .demo > div:first-child > p {max-width: 430px}
-.demo {grid-template-columns: 35% 59%}
 .demo .tag {color: var(--pink)}
 .demo .tag svg {width: 19px; height: 19px; stroke-width: 3}
 .steps {display: none; margin-top: 28px}
@@ -114,18 +113,6 @@ h2 {font-size: clamp(2.1rem, 3.15vw, 2.8rem); line-height: 1.1; letter-spacing: 
 .lights {position: absolute; left: 22px; width: 10px; height: 10px; border-radius: 50%; background: var(--pink); box-shadow: 17px 0 var(--gold), 34px 0 var(--mint)}
 .example {position: absolute; right: 22px; color: #aca6c9; font: .76rem var(--mono)}
 .sample {display: flex; flex-direction: column; justify-content: space-between; min-height: 295px; padding: 30px 28px 25px; gap: 14px}
-.interactive .screen {display: grid}
-.interactive .sample {grid-area: 1/1; min-width: 0}
-/* Size all three views to the screenshot so changing the example never moves the controls. */
-.interactive #desktop[hidden] {display: flex !important; visibility: hidden}
-.preview {display: block; position: relative; overflow: hidden; border-radius: 6px}
-.preview img {width: 100%; height: auto; display: block}
-.preview .icon {
-  position: absolute; bottom: 10px; right: 10px; background: var(--bg); color: var(--paper);
-  width: 32px; height: 32px; border-radius: 5px; padding: 6px; border: 1px solid #77719f;
-}
-.preview:hover .icon {color: var(--lime); border-color: var(--lime)}
-.terminal pre .comment {color: #b0abcb}
 .terminal pre {font-size: clamp(.84rem, 1.15vw, 1rem); line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere}
 .terminal pre span, .terminal pre em {color: var(--mint)}
 .terminal pre b {color: var(--pink); font-weight: 400}
@@ -134,6 +121,12 @@ h2 {font-size: clamp(2.1rem, 3.15vw, 2.8rem); line-height: 1.1; letter-spacing: 
 .terminal-foot {border: 0; border-top: 1px solid var(--line); background: #131227; color: #a5a1c4; font-size: .84rem}
 .copy {gap: 8px; color: var(--paper); font: 600 .9rem Space, system-ui, sans-serif; min-height: 42px}
 .copy .icon {width: 17px}
+.desktop-art {display: flex; gap: 8px; background: linear-gradient(120deg, #a53785, #e96b52); padding: 10px; border-radius: 6px}
+.desktop-art span {flex: 1; padding: 5px 10px 10px; background: #221d39; border-top: 7px solid #413956; border-radius: 5px; font-size: .85rem}
+.desktop-art span + span {color: #1b142c; background: #fff4ec}
+.desktop-art code, .desktop-art b {display: block; margin-top: 4px}
+.desktop-art code {color: var(--mint); font-size: clamp(10px, 1vw, 14px)}
+.desktop-art b {font: 700 18px/1.25 Space, sans-serif}
 .tinted {background: #191633; border-block: 1px solid var(--line)}
 .toolbox {display: grid; grid-template-columns: 50% 43%; justify-content: space-between}
 .tools-copy .icon {color: var(--lime)}
@@ -152,9 +145,6 @@ figure {
 figure img {width: min(92%, 396px); height: auto; filter: drop-shadow(0 20px 22px #09071e6b)}
 .setup {max-width: 800px}
 .setup .tag {color: var(--gold)}
-.setup p + p {margin-top: 18px}
-.notice {font-size: .96rem}
-.notice strong {color: var(--gold)}
 .source {margin: 30px 0 38px}
 .source pre {padding: 22px 26px; color: var(--lime)}
 .links {gap: 28px; flex-wrap: wrap; margin-top: 24px}
@@ -169,7 +159,6 @@ summary::-webkit-details-marker {display: none}
 summary::after {content: "+"; color: var(--mint); font: 22px var(--mono)}
 details[open] summary::after {content: "−"}
 details p {padding-bottom: 20px; font-size: 1rem}
-details a {color: var(--mint); text-decoration: underline; text-underline-offset: .15em}
 footer {gap: 28px; border-top: 1px solid var(--line); padding-block: 33px; color: var(--text); font-size: .94rem}
 footer .brand {margin-right: auto; color: var(--paper); font-size: 1.3rem}
 @media (max-width: 1040px) {
@@ -223,14 +212,13 @@ footer .brand {margin-right: auto; color: var(--paper); font-size: 1.3rem}
   footer .brand {flex-basis: 100%}
 }
 @media (max-width: 365px) {
+  .desktop-art code {font-size: 9px}
   .actions .button {padding-inline: 10px; font-size: .84rem}
   .source .bar, .terminal-foot {height: auto; flex-wrap: wrap; gap: 5px; padding-block: 8px}
 }
 @media (prefers-reduced-motion: no-preference) {
   html {scroll-behavior: smooth}
-  .sample i, h1 i {animation: blink 1.2s steps(1) 4}
-  .interactive .sample:not([hidden]) {animation: show-view .26s ease-out}
-  @keyframes show-view {from {opacity: 0; transform: translateY(6px)}}
+  .sample i {animation: blink 1.2s steps(1) infinite}
   @keyframes blink {50% {opacity: 0}}
 }
 @media (prefers-reduced-motion: reduce) {
