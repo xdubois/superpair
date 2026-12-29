@@ -45,7 +45,7 @@
     <section class="hero" aria-labelledby="headline">
       <div class="wrap">
         <div class="intro">
-          <div class="tag"><svg class="icon"><use href="#spark"/></svg> Open source <b>/</b> Ubuntu 26.04</div>
+          <div class="tag"><svg class="icon"><use href="#spark"/></svg> Open source <b>/</b> Ubuntu</div>
           <h1 id="headline">A second computer<br>for you and your<br><em>AI agents.</em><i aria-hidden="true"></i></h1>
           <p>Type <code>spair</code> to enter a dedicated Ubuntu VM on your computer. Run a coding agent in the terminal, then open the same project on a full desktop.</p>
           <div class="actions">
@@ -64,7 +64,7 @@
         <p>Once you’ve set up your VM, run these commands on your host. SuperPair starts the VM if needed.</p>
         <div class="steps" role="group" aria-label="Command examples">
           <button type="button" aria-pressed="true" data-example="shell"><span>01</span>Enter the VM<svg class="icon"><use href="#arrow"/></svg></button>
-          <button type="button" aria-pressed="false" data-example="agent"><span>02</span>Run an agent<svg class="icon"><use href="#arrow"/></svg></button>
+          <button type="button" aria-pressed="false" data-example="agent"><span>02</span>Run Claude directly<svg class="icon"><use href="#arrow"/></svg></button>
           <button type="button" aria-pressed="false" data-example="desktop"><span>03</span>Open the desktop<svg class="icon"><use href="#arrow"/></svg></button>
         </div>
       </div>
@@ -74,22 +74,21 @@
           <div class="sample" id="shell">
             <pre><span>$</span> <code>spair</code>
 
-<em>dev@studio</em><b> ~</b> $ mkdir -p projects/demo
-<em>dev@studio</em><b> ~</b> $ cd projects/demo
-<em>dev@studio</em><b> ~/projects/demo</b> $ <i></i></pre>
-            <p>Start a shell as <code>dev</code> and make a project folder. Type <code>exit</code> to return to your host.</p>
+<em>dev@studio</em><b> ~</b> $ claude
+
+<em>›</em> Make a homepage in ~/projects/index.html<i></i></pre>
+            <p>Type <code>spair</code> on your host, then <code>claude</code> inside the VM. Sign in to Claude Code when prompted. You can work entirely from the terminal.</p>
           </div>
           <div class="sample" id="agent">
-            <pre><span>$</span> <code>spair run -C projects/demo codex</code>
+            <pre><span>$</span> <code>spair run claude</code>
 
-<b>~/projects/demo</b>
-<em>›</em> Build a small homepage in index.html<i></i></pre>
-            <p>Run this on the host to launch Codex in your new folder. Sign in when prompted. You can replace <code>codex</code> with <code>claude</code>.</p>
+<em>›</em> Make a homepage in ~/projects/index.html<i></i></pre>
+            <p>Launch Claude Code inside the VM with one command from your host. To use Codex instead, run <code>spair run codex</code>.</p>
           </div>
           <div class="sample" id="desktop">
             <pre><span>$</span> <code>spair desktop</code></pre>
             <div class="desktop-art" aria-hidden="true"><span class="editor">VS Code<code>&lt;h1&gt;Hello&lt;/h1&gt;</code></span><span class="browser">Firefox<b>Hello</b></span></div>
-            <p>Sign in as <code>dev</code> using the password from <code>spair gui</code>. Open <code>~/projects/demo</code> in VS Code and view the page in Firefox. Your agent’s edits are already there.</p>
+            <p>Sign in as <code>dev</code> using the password from <code>spair gui</code>. Open <code>~/projects/index.html</code> in VS Code and view it in Firefox. Your agent’s edits are already there.</p>
           </div>
         </div>
         <div class="terminal-foot"><span>On your host</span><button hidden class="copy" type="button" data-copy=".sample:not([hidden]) pre code"><svg class="icon"><use href="#copy"/></svg><span>Copy command</span></button></div>
@@ -120,18 +119,15 @@
 
     <section class="wrap block setup" id="install" aria-labelledby="install-heading">
       <div class="tag"><svg class="icon"><use href="#spark"/></svg> Get started</div>
-      <h2 id="install-heading">Set up your first VM.</h2>
-      <p>You’ll need Ubuntu 26.04 on an amd64 host, Git, hardware virtualization, a GPU with 3D acceleration and internet access. The default VM gets <strong>4 vCPUs, 8 GiB of RAM and up to 40 GiB of disk</strong>. You can adjust these before creation.</p>
+      <h2 id="install-heading">Install on Ubuntu.</h2>
+      <p>Run the installer in your host terminal. It verifies the signed package and uses APT to install SuperPair, QEMU, libvirt and the other dependencies.</p>
       <div class="source terminal">
-        <div class="bar">Install from source<button hidden class="copy" type="button" data-copy="#instructions"><svg class="icon"><use href="#copy"/></svg><span>Copy commands</span></button></div>
-        <pre><code id="instructions">git clone https://github.com/xdubois/ai-workspace.git &amp;&amp;
-cd ai-workspace &amp;&amp;
-./install.sh --from-source &amp;&amp;
-spair</code></pre>
+        <div class="bar">Bash installer<button hidden class="copy" type="button" data-copy="#instructions"><svg class="icon"><use href="#copy"/></svg><span>Copy command</span></button></div>
+        <pre><code id="instructions">curl -fsSL https://github.com/xdubois/ai-workspace/releases/latest/download/install.sh | bash</code></pre>
       </div>
-      <p>On first launch, choose your tools and review sharing. Select <strong>Create VM</strong> and confirm <strong>Create and install</strong>. Setup downloads several gigabytes. Sign in to the agents you use inside the VM.</p>
+      <p>Type <code>spair</code>, choose your tools and select <strong>Create VM</strong>. The defaults are <strong>4 vCPUs, 8 GiB of RAM and 40 GiB of disk</strong>. On a headless host, use <code>spair new</code> to set up the VM from the terminal.</p>
       <div class="links">
-        <a class="more" href="https://github.com/xdubois/ai-workspace#install-on-ubuntu-2604">Installation guide <svg class="icon"><use href="#external"/></svg></a>
+        <a class="more" href="https://github.com/xdubois/ai-workspace#install-on-ubuntu">Installation guide <svg class="icon"><use href="#external"/></svg></a>
         <a class="more" href="https://github.com/xdubois/ai-workspace/releases">GitHub releases <svg class="icon"><use href="#external"/></svg></a>
       </div>
     </section>
@@ -141,6 +137,12 @@ spair</code></pre>
       <div>
         <details><summary>Is this a container or a virtual machine?</summary>
           <p>SuperPair runs a full Ubuntu guest locally with KVM and libvirt. It has its own OS, disk and GNOME desktop. You can run containers inside the VM with rootless Docker.</p>
+        </details>
+        <details><summary>What do I need on my host?</summary>
+          <p>Use Ubuntu on amd64 with hardware virtualization enabled, internet access and sudo for APT. The installer needs Bash, curl, HTTPS certificates and gpgv. It checks your Ubuntu release before installation.</p>
+        </details>
+        <details><summary>Can I run it without a GPU or display?</summary>
+          <p>Yes. SuperPair uses hardware 3D when available and falls back to software rendering in automatic mode. Use <code>spair new --no-3d</code> to skip GPU selection. You can use Claude Code over SSH without opening the desktop.</p>
         </details>
         <details><summary>Can an agent access my computer?</summary>
           <p>By default, the <code>dev</code> account has no sudo access and no host folders are mounted. Folders you add start read-only. Clipboard sharing and file transfers are enabled by default. Turn off clipboard sharing before copying secrets.</p>
