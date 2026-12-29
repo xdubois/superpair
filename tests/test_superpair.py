@@ -64,6 +64,7 @@ class SuperPair(unittest.TestCase):
         with patch.object(provision, "create") as create, patch.object(cli, "finish_setup") as setup:
             cli.main(["new"])
             cfg = config.load("studio")
+            self.assertEqual(cfg["resources"], dict(cpu=4, memory=8, disk=40))
             self.assertTrue(all(cfg["agents"].values()))
             create.assert_called_once_with(cfg)
             setup.assert_called_once_with(cfg)

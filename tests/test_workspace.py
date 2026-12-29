@@ -29,8 +29,9 @@ class ConfigTests(unittest.TestCase):
     def test_private_graphics_and_no_mounts(self):
         domain = ET.fromstring(vm.domain_xml())
         self.assertEqual("kvm", domain.get("type"))
-        self.assertEqual("20", domain.findtext("memory"))
-        self.assertEqual(8, int(domain.findtext("vcpu")))
+        self.assertEqual("GiB", domain.find("memory").get("unit"))
+        self.assertEqual("8", domain.findtext("memory"))
+        self.assertEqual(4, int(domain.findtext("vcpu")))
         self.assertEqual(20, self.cfg["resources"]["disk"])
         self.assertFalse(domain.findall(".//filesystem"))
         self.assertFalse(domain.findall(".//hostdev"))

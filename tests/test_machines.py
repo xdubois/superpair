@@ -21,7 +21,7 @@ class ManagedDomain(unittest.TestCase):
         self.enterContext(patch.object(machines, "virsh", side_effect=self.virsh))
         self.enterContext(patch.object(graphics, "devices", return_value=[]))
         self.cfg = config.load()
-        self.cfg["resources"]["disk"] = 20
+        self.cfg["resources"].update(cpu=8, memory=20, disk=20)
         self.name = self.cfg["name"]
         self.xml = graphics.enable(workspace.domain_xml(self.cfg), "/dev/dri/renderD128")
         self.xml = self.xml.replace("</name>", "</name><uuid>eac8bd29-5ffd-4abb-890e-877feac43baf</uuid>")

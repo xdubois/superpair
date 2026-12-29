@@ -44,7 +44,7 @@ class CommandLine(unittest.TestCase):
     def test_create_and_select(self):
         self.assertEqual(self.cli("templates"), "ubuntu-dev\n")
         self.cli("--machine", "alpha", "init", "--template", "ubuntu-dev")
-        self.assertEqual(config.load("alpha")["resources"]["memory"], 20)
+        self.assertEqual(config.load("alpha")["resources"], dict(cpu=4, memory=8, disk=40))
         self.assertTrue(all(config.load("alpha")["agents"].values()))
         with self.assertRaises(ValueError):
             self.cli("--machine", "alpha", "init")
@@ -91,7 +91,7 @@ class CommandLine(unittest.TestCase):
                 self.assertEqual(remote.selected(cfg), (selection, []))
                 self.assertEqual(remote.frequency(cfg), schedule)
                 self.assertEqual(cfg["graphics"]["gpu"], "auto")
-                self.assertEqual(cfg["resources"], dict(cpu=8, memory=20, disk=40))
+                self.assertEqual(cfg["resources"], dict(cpu=4, memory=8, disk=40))
                 with patch.object(remote, "deploy"), patch.object(remote, "run") as run:
                     remote.agents(cfg, "install")
                     run.assert_called_once_with(name, "bash", remote.LIB + "/post-install.sh",

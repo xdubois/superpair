@@ -6,8 +6,8 @@ system:
   language: fr_CH
   keyboard: ch-fr
 resources:
-  cpu: 8
-  memory: 20
+  cpu: 4
+  memory: 8
   disk: 40
 graphics:
   acceleration: true

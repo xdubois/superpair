@@ -39,7 +39,7 @@ def check():
     Gtk.Settings.get_default().set_property('gtk-enable-animations', False)
     gpu = dict(id="pci-0000:10:00.0", label="AMD Radeon Graphics", node="/dev/dri/renderD128",
                driver="amdgpu", kind="integrated", vram=2147483648)
-    live = {"gpu": gpu, "state": "running", "cpu": 8, "memory": 20, "disk": 40, "dev_sudo": False,
+    live = {"gpu": gpu, "state": "running", "cpu": 4, "memory": 8, "disk": 40, "dev_sudo": False,
             "cpu_percent": 18, "memory_used": 5.9, "disk_used": 19.6,
             "shared_folders": [], "accel3d": True, "file_transfer": True, "clipboard": True,
             "ip": "192.168.241.2", "mac": "52:54:00:af:41:02"}
@@ -90,7 +90,7 @@ def check():
         print("GTK", window.get_width(), window.get_height())
         assert window.desktop.get_sensitive() and window.power.get_sensitive()
         assert window.badge.get_text().endswith("En marche" if fr else "Running")
-        assert window.memory.value.get_text() == ("5,9 / 20 Gio" if fr else "5.9 / 20 GiB")
+        assert window.memory.value.get_text() == ("5,9 / 8 Gio" if fr else "5.9 / 8 GiB")
         assert abs(window.disk.meter.get_fraction() - 0.49) < 0.001
         assert window.desktop.get_label() == ("Ouvrir le bureau" if fr else "Open desktop")
         assert window.terminal.get_label() == ("Ouvrir un terminal" if fr else "Open terminal")
@@ -403,7 +403,7 @@ def check():
             spin()
             window.apply()
             dialog = window.get_visible_dialog()
-            assert "8 → 5" in dialog.get_body()
+            assert "4 → 5" in dialog.get_body()
             dialog.emit("response", "yes")
             assert command.call_args.args[0] == ["config", "apply"]
             dialog.force_close()
@@ -470,10 +470,12 @@ def check():
             create.agents["gemini"].set_active(False)
             create.agents["opencode"].set_active(False)
             create.hardware.set_expanded(True)
-            create.resources["cpu"].set_value(4)
+            assert create.resources["cpu"].get_value() == 4
+            assert create.resources["memory"].get_value() == 8
+            create.resources["cpu"].set_value(6)
             create.gpu.set_selected(1)
             create.period.set_selected(1)
-            assert "4 vCPU" in create.hardware.get_subtitle()
+            assert "6 vCPU" in create.hardware.get_subtitle()
             spin()
             create.dev_sudo.set_active(True)
             live.clear()
@@ -486,7 +488,7 @@ def check():
             assert saved["security"] == {"clipboard": False, "file_transfer": True, "dev_sudo": True}
             assert {key for key, active in saved["agents"].items() if active} == {
                 "codex", "claude-desktop", "vibe", "antigravity-app"}
-            assert saved["resources"]["cpu"] == 4
+            assert saved["resources"] == dict(cpu=6, memory=8, disk=40)
             assert saved["graphics"]["gpu"] == "power-save"
             assert saved["updates"] == dict(enabled=True, channel="daily")
             assert window.status == "missing"

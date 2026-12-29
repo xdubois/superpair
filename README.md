@@ -29,7 +29,7 @@ curl -fsSL https://github.com/xdubois/ai-workspace/releases/latest/download/inst
 
 **Trying SuperPair today?** Run `./install.sh --from-source` from this checkout. APT installs the host app, QEMU, libvirt and virt-manager. The [older private RC9 package](https://github.com/xdubois/ai-workspace/releases/download/v1.0.0-rc9/ai-workspace-amd64.deb) is available to signed-in testers under the AI Workspace name. That release uses `aibox` and predates the commands above. See [Upgrading from RC9](#upgrading-from-rc9) if you already have it.
 
-You need an amd64 Ubuntu 26.04 desktop with hardware virtualization enabled, a GPU with hardware 3D acceleration and internet access. The default VM uses 8 virtual CPUs, 20 GiB of RAM and up to 40 GiB of disk. You can adjust them before setup.
+You need an amd64 Ubuntu 26.04 desktop with hardware virtualization enabled, a GPU with hardware 3D acceleration and internet access. The default VM uses 4 virtual CPUs, 8 GiB of RAM and up to 40 GiB of disk. You can adjust them before setup.
 
 ## Set up once
 
