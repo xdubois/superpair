@@ -1,12 +1,16 @@
 # Publishing SuperPair
 
+## First public release
+
+Version `1.0.0` was merged while the repository was private. Once the repository is public, open [Actions → SuperPair](https://github.com/xdubois/superpair/actions/workflows/ci.yml), select **Run workflow** on `main` and enter `1.0.0`. This tests the current commit and prepares a signed draft. Review the files under [Releases](https://github.com/xdubois/superpair/releases) before publishing.
+
 ## Release a new version
 
 1. Include a higher `Version` in [packaging/control](control) in the PR you want to release. For example, `1.0.0` becomes `v1.0.0`.
 2. Merge the reviewed PR into `main`. GitHub Actions tests the commit, builds the package, signs its checksums and creates a draft. The first release has a short introduction. Later releases use generated notes. The version comes from the package. GitHub handles the tag.
 3. Open [Releases](https://github.com/xdubois/superpair/releases), review the draft and click **Publish release**. That is the only manual release action.
 
-Ordinary merges with an unchanged version only run tests. Signing is restricted to pushes on the public upstream `main` branch. Private builds, forks, pull requests and tags never enter the signing job. Make the first version increase after the repository is public.
+Ordinary merges with an unchanged version only run tests. Signing requires the public upstream `main` branch. Private builds, forks, pull requests and tags never enter the signing job. Manual runs require the exact package version and stop if `main` moves before signing.
 
 ## What the workflow verifies
 

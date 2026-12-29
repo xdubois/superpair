@@ -19,11 +19,15 @@ workflow = yaml.safe_load(Path('.github/workflows/ci.yml').read_text())
 build = workflow['jobs']['offline-tests-and-package']
 release = workflow['jobs']['draft-release']
 version = next(step for step in build['steps'] if step.get('id') == 'version')
+events = workflow.get('on', workflow.get(True))  # YAML 1.1 parses "on" as true.
+assert events['workflow_dispatch']['inputs']['version']['required'] is True
+assert version['env']['REQUESTED_VERSION'] == '${{ inputs.version }}'
 assert workflow['permissions'] == {'contents': 'read'}
 assert release['needs'] == ['offline-tests-and-package', 'host-compatibility']
 assert release['permissions'] == {'id-token': 'write', 'contents': 'write'}
 for step in [version, release]:
-    for guard in ("github.event_name == 'push'", "github.ref == 'refs/heads/main'",
+    for guard in ("(github.event_name == 'push' || github.event_name == 'workflow_dispatch')",
+                  "github.ref == 'refs/heads/main'",
                   "github.repository == 'xdubois/superpair'", "github.event.repository.private == false"):
         assert guard in step['if'], guard
 (destination / 'version').write_text(version['run'])
@@ -36,6 +40,7 @@ cat > "$tmp/bin/gh" <<'STUB'
 set -eu
 case "$1 $2" in
     "api repos/$GITHUB_REPOSITORY") echo "${VISIBILITY:-public}" ;;
+    "api repos/$GITHUB_REPOSITORY/commits/main") echo "${MAIN_SHA:-$GITHUB_SHA}" ;;
     "api repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG") echo "${TAG_REF:-}" ;;
     "api --paginate") echo "${EXISTING_DRAFT:-}" ;;
     "release create")
@@ -85,7 +90,7 @@ sed -i 's/^Version:.*/Version: 0.9.0/' packaging/control
 git add packaging/control
 git -c user.name=Fixture -c user.email=test@example.invalid commit -qm 'Previous version'
 BEFORE=$(git rev-parse HEAD)
-export BEFORE GITHUB_OUTPUT="$tmp/outputs" GITHUB_REPOSITORY=xdubois/superpair
+export BEFORE GITHUB_OUTPUT="$tmp/outputs" GITHUB_REPOSITORY=xdubois/superpair GITHUB_EVENT_NAME=push
 step version
 test ! -s "$GITHUB_OUTPUT"
 sed -i 's/^Version:.*/Version: 0.8.0/' packaging/control
@@ -103,6 +108,22 @@ for version in '1.0.0' '1.1.0'; do
     git -c user.name=Fixture -c user.email=test@example.invalid commit -qm "$TAG"
     GITHUB_SHA=$(git rev-parse HEAD)
     export GITHUB_SHA
+    if [[ $version == 1.0.0 ]]; then
+        # The initial version already landed on private main. A manual run has
+        # no previous SHA and may only request the version already in the tree.
+        export GITHUB_EVENT_NAME=workflow_dispatch
+        unset BEFORE
+        : > "$GITHUB_OUTPUT"
+        for bad in '' v1.0.0 1.0.1; do
+            REQUESTED_VERSION=$bad expect_failure step version > "$tmp/mismatch"
+            grep -Fq 'Enter the exact Version' "$tmp/mismatch"
+            test ! -s "$GITHUB_OUTPUT"
+        done
+        REQUESTED_VERSION="$version" step version
+        grep -Fxq "tag=$TAG" "$GITHUB_OUTPUT"
+        MAIN_SHA=other expect_failure step preflight > "$tmp/stale"
+        grep -Fq 'main changed' "$tmp/stale"
+    fi
     VISIBILITY=private expect_failure step preflight
     TAG_REF="refs/tags/$TAG" expect_conflict
     EXISTING_DRAFT="$TAG" expect_conflict
@@ -119,7 +140,7 @@ for version in '1.0.0' '1.1.0'; do
         echo tamper >> install.sh
         expect_failure step sign
     )
-    BEFORE=$GITHUB_SHA
+    export BEFORE=$GITHUB_SHA GITHUB_EVENT_NAME=push
 done
 test "$(cat "$HOME/drafts")" = $'v1.0.0\nv1.1.0'
 echo 'Release checks passed.'
