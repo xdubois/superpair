@@ -130,6 +130,9 @@ else:
         def get_body(self):
             return self.body.get_text()
 
+        def set_body(self, value):
+            self.body.set_text(value)
+
         def set_extra_child(self, widget):
             self.extra.append(widget)
 

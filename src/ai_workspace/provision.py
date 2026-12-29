@@ -13,7 +13,7 @@ import uuid
 import yaml
 from .i18n import _
 from . import activity, config, graphics
-from .workspace import (ROOT, aliases, pool_path, state_dir, start, ssh_config, virsh,
+from .workspace import (ROOT, aliases, log_path, pool_path, state_dir, start, ssh_config, virsh,
                        domain_xml, network_xml, filter_xml)
 
 
@@ -91,18 +91,63 @@ def upload(file, fmt, cfg):
     virsh("vol-upload", "--pool", name, file.name, str(file))
 
 
+def require_unallocated(*names):
+    for cmd in ("list", "net-list", "pool-list", "nwfilter-list"):
+        args = ["--all", "--name"] if cmd != "nwfilter-list" else []
+        allocated = virsh(cmd, *args).split()
+        for name in names:
+            if name in allocated:
+                raise RuntimeError(_("{name} already exists in libvirt.").format(name=name))
+    for name in names:
+        state = state_dir(name)
+        if state.is_symlink() or state.exists():
+            raise RuntimeError(
+                _("Local state already exists in {state}. Do not overwrite the keys.").format(state=state))
+
+
+def rename_draft(name, new_name):
+    """Rename only saved settings, before any VM resources or credentials exist."""
+    source, target = config.path(name), config.path(new_name)
+    old_log, new_log = log_path(name), log_path(new_name)
+    with config.save_lock():
+        if not source.is_file():
+            raise ValueError(_("Machine not found ({name}).").format(name=name))
+        if any(path.is_symlink() or path.exists() for path in (target, new_log)):
+            raise ValueError(_("This name is already in use. Choose another one."))
+        require_unallocated(name, new_name)
+        cfg = config.load(name)
+        if (old_log.parent.is_symlink() or old_log.is_symlink()
+                or (old_log.exists() and (not old_log.is_file() or old_log.stat().st_nlink != 1))):
+            raise RuntimeError(_("Unexpected activity log. Rename canceled."))
+        active = config.active_name() == name
+        cfg["name"] = new_name
+        config.write_private(target, config.dumps(cfg), new=True)
+        linked = False
+        try:
+            if old_log.exists():
+                os.link(old_log, new_log, follow_symlinks=False)
+                linked = True
+            if active:
+                config.set_active(new_name)
+            if linked:
+                old_log.unlink()
+            source.unlink()
+        except (OSError, ValueError):
+            if active and config.active_name() == new_name:
+                config.set_active(name)
+            if linked:
+                if not old_log.exists():
+                    os.link(new_log, old_log, follow_symlinks=False)
+                new_log.unlink()
+            target.unlink()
+            raise
+
+
 def preflight(cfg):
     name = cfg["name"]
     if not Path("/dev/kvm").is_char_device():
         raise RuntimeError(_("Check virtualization in the firmware and the KVM kernel modules."))
-    for cmd in ("list", "net-list", "pool-list", "nwfilter-list"):
-        args = ["--all", "--name"] if cmd != "nwfilter-list" else []
-        if name in virsh(cmd, *args).split():
-            raise RuntimeError(_("{name} already exists ({cmd}). Creation canceled.").format(name=name, cmd=cmd))
-    state = state_dir(name)
-    if state.is_symlink() or state.exists():
-        raise RuntimeError(
-            _("Local state already exists in {state}. Do not overwrite the keys.").format(state=state))
+    require_unallocated(name)
     network = ipaddress.ip_network(cfg["network"]["ip"] + "/24", strict=False)
     routes = json.loads(subprocess.check_output(["ip", "-j", "-4", "route"]))
     for route in routes:
@@ -133,7 +178,12 @@ def create(cfg):
         run("qemu-img", "check", "-f", "qcow2", disk)
         old_mask = os.umask(0o077)
         try:
-            state.mkdir(parents=True, mode=0o700)
+            # Preparing the image can take minutes. A concurrent rename must
+            # either win before this point or see the credentials directory.
+            with config.save_lock():
+                if not config.path(name).is_file() or config.load(name) != cfg:
+                    raise RuntimeError(_("The file has changed. Review the settings before continuing."))
+                state.mkdir(parents=True, mode=0o700)
             seed(directory, cfg)
             (state / "base-image").write_text(Path(base).name + "\n")
         finally:
