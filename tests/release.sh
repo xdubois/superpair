@@ -40,9 +40,15 @@ case "$1 $2" in
     "api --paginate") echo "${EXISTING_DRAFT:-}" ;;
     "release create")
         [[ $3 == "$TAG" && $4 == --repo && $5 == "$GITHUB_REPOSITORY" &&
-           $6 == --target && $7 == "$GITHUB_SHA" && $8 == --draft && $9 == --generate-notes ]]
-        shift 9
-        if [[ $TAG == *-rc* ]]; then [[ $1 == --prerelease ]]; shift; fi
+           $6 == --target && $7 == "$GITHUB_SHA" && $8 == --draft ]]
+        shift 8
+        if [[ $TAG == v1.0.0 ]]; then
+            [[ $1 == --notes && $2 == *SuperPair* ]]
+            shift 2
+        else
+            [[ $1 == --generate-notes ]]
+            shift
+        fi
         [[ $# == 5 ]]
         for asset; do [[ -s $asset ]]; done
         echo "$TAG" >> "$HOME/drafts"
@@ -69,18 +75,21 @@ expect_failure() {
 
 cd "$tmp/repo"
 git init -q -b main
-sed -i 's/^Version:.*/Version: 1.0.0/' packaging/control
+sed -i 's/^Version:.*/Version: 0.9.0/' packaging/control
 git add packaging/control
 git -c user.name=Fixture -c user.email=test@example.invalid commit -qm 'Previous version'
 BEFORE=$(git rev-parse HEAD)
 export BEFORE GITHUB_OUTPUT="$tmp/outputs" GITHUB_REPOSITORY=xdubois/superpair
 step version
 test ! -s "$GITHUB_OUTPUT"
-sed -i 's/^Version:.*/Version: 0.9.0/' packaging/control
+sed -i 's/^Version:.*/Version: 0.8.0/' packaging/control
 expect_failure step version
-for version in '1.1.0~rc1' '1.1.0'; do
+sed -i 's/^Version:.*/Version: 1.0.0-test/' packaging/control
+expect_failure ./scripts/prepare-release.sh
+TAG=v1.0.0-test expect_failure step preflight
+for version in '1.0.0' '1.1.0'; do
     sed -i "s/^Version:.*/Version: $version/" packaging/control
-    export TAG="v${version/\~/-}"
+    export TAG="v$version"
     : > "$GITHUB_OUTPUT"
     step version
     grep -Fxq "tag=$TAG" "$GITHUB_OUTPUT"
@@ -106,5 +115,5 @@ for version in '1.1.0~rc1' '1.1.0'; do
     )
     BEFORE=$GITHUB_SHA
 done
-test "$(cat "$HOME/drafts")" = $'v1.1.0-rc1\nv1.1.0'
+test "$(cat "$HOME/drafts")" = $'v1.0.0\nv1.1.0'
 echo 'Release checks passed.'
