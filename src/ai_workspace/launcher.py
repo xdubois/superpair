@@ -152,18 +152,33 @@ class Window(ui.ApplicationWindow):
 
     def machine_menu(self, menu):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        scroll = Gtk.ScrolledWindow(child=box, max_content_height=350, propagate_natural_height=True,
-                                    hscrollbar_policy=Gtk.PolicyType.NEVER)
-        popover = Gtk.Popover(child=scroll)
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        popover = Gtk.Popover(child=content)
         try:
             names = config.configured_names()
             active = config.active_name()
         except (ValueError, OSError) as error:
             return self.error(str(error))
-        for name in sorted(set(names) | {self.machine}):
+        entries = sorted(set(names) | {self.machine})
+        if len(entries) > 7:
+            content.append(Gtk.ScrolledWindow(child=box, max_content_height=350, propagate_natural_height=True,
+                                              hscrollbar_policy=Gtk.PolicyType.NEVER))
+        else:
+            content.append(box)
+        for name in entries:
             item = button(("✓  " if name == self.machine else "") + name + (_(" (default)") if name == active else ""),
                           lambda n=name: (popover.popdown(), self.select(n)), "flat")
             box.append(item)
+        content.append(Gtk.Separator())
+
+        def create():
+            popover.popdown()
+            self.sheet(NewMachine)
+
+        new = Gtk.Button(child=Adw.ButtonContent(icon_name="list-add-symbolic", label=_("New machine…")),
+                         css_classes=["flat"])
+        new.connect("clicked", lambda *_args: create())
+        content.append(new)
         menu.set_popover(popover)
 
         def detach():

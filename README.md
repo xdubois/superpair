@@ -31,7 +31,7 @@ For a release candidate, use the versioned files from the [same signed release](
 
 ## Set up once
 
-Open **SuperPair** from the app menu or type `spair`. The first launch opens the [VM creation window](assets/new-machine.png).
+Open **SuperPair** from the app menu or type `spair`. The first launch opens the [VM creation window](assets/new-machine.png). To add another VM later, open the machine selector and choose **New machine…**, or use the **+** button.
 
 The panel follows the host language (English or French). The **Ubuntu Dev** image uses Ubuntu 26.04 GNOME, Swiss French, a Swiss French keyboard and the Europe/Zurich time zone.
 
@@ -162,7 +162,11 @@ In the VM or over SSH, run `fnm install --lts --use` to switch to Node.js LTS or
 
 See the [package list and sources](guest/packages.yml). Run `spair agents list` while the VM is running to compare installed versions with the saved selection. In `--json` output, `enabled` means selected. An installed tool whose version cannot be read has `installed: true` and `version: null`.
 
-The default weekly schedule covers selected tools, system packages, GitLab CLI and the Rust toolchain. Choose `--updates daily`, `weekly` or `off` at creation. Ubuntu’s automatic security updates are independent. A manual `agents update` targets selected tools.
+Opening **Software and updates** on a running VM also checks for updates. Use **Check for updates** in the header to repeat that check without installing anything. The VM queries the public registries for selected, installed CLI agents. Desktop app versions use the VM’s local signed APT indexes and may lag behind a publisher until APT next refreshes them. An unavailable check leaves the installed version visible. Use `spair agents list --check-updates` for the same comparison. With `--json`, `latest` and `update_available` are null if the comparison is unavailable or skipped.
+
+The default weekly schedule covers selected tools, system packages, GitLab CLI and the Rust toolchain. Choose `--updates daily`, `weekly` or `off` at creation. Inside the VM, the persistent systemd timer `aibox-update.timer` runs at midnight (Monday for weekly updates), with up to 30 minutes of randomized delay. A missed run can catch up on the next boot. Check the next run with `systemctl list-timers aibox-update.timer` inside Ubuntu. Ubuntu’s automatic security updates are independent.
+
+Use the button beside a tool to update just that tool, or **Update selected tools** for all selected agents and desktop apps. Both install updates after confirmation and check versions again. The equivalent terminal commands are `spair agents update codex` and `spair agents update`. Manual updates leave the schedule unchanged.
 
 </details>
 

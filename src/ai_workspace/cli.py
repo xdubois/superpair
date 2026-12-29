@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -13,10 +14,26 @@ from . import activity, config, graphics, history, install, machines, provision,
 from . import workspace as ws
 
 
+class HelpParser(argparse.ArgumentParser):
+    """Decorate only interactive, top-level help, never a program's output."""
+    def print_help(self, file=None):
+        out = file or sys.stdout
+        if self.prog == "spair" and out.isatty() and shutil.get_terminal_size().columns >= 34:
+            color = "NO_COLOR" not in os.environ and os.environ.get("TERM") != "dumb"
+            pink, aqua, lime, gold, reset = (
+                ("\033[38;5;211m", "\033[38;5;80m", "\033[38;5;155m", "\033[38;5;221m", "\033[0m")
+                if color else ("",) * 5)
+            print(f" {pink}/\\___/\\  {gold}+{reset}\n"
+                  f"{pink}( o o {aqua}.------.{reset}    SuperPair\n"
+                  f"{pink} \\___/{aqua}| {lime}>_   {aqua}|{reset}    {ws.VERSION}\n"
+                  f"      {aqua}'------'{reset}\n", file=out)
+        super().print_help(file)
+
+
 def arguments(argv):
     setup_cli()
     argv = sys.argv[1:] if argv is None else argv
-    parser = argparse.ArgumentParser(
+    parser = HelpParser(
         prog="spair", allow_abbrev=False,
         description=_("Manage local Ubuntu VMs with SuperPair."),
         epilog=_("Run spair to set up your first VM or open a shell. Without a display, use spair new for "
@@ -120,8 +137,10 @@ def arguments(argv):
         command(conf, name, text)
     agents = advanced("agents", _("manage agents and desktop apps")).add_subparsers(
         dest="op", required=True)
-    command(agents, "list", _("show installed versions and the saved selection in a running VM")).add_argument(
-        "--json", action="store_true", help=_("print machine-readable results"))
+    inventory = command(agents, "list", _("show installed versions and the saved selection in a running VM"))
+    inventory.add_argument("--json", action="store_true", help=_("print machine-readable results"))
+    inventory.add_argument("--check-updates", action="store_true",
+                           help=_("check selected tools against registries and the VM’s APT cache"))
     command(agents, "sync", _("start if needed, install selected tools and apply the schedule. "
                               "Deselected tools and data are kept"))
     command(agents, "update", _("start if needed and update one selected tool or all selected tools")).add_argument(
@@ -211,13 +230,20 @@ def configuration(name, op):
 def manage_agents(cfg, args):
     if args.op == "list":
         rows = remote.inventory(cfg)
+        if args.check_updates:
+            remote.check_updates(cfg, rows)
         if args.json:
             print(json.dumps(rows))
         else:
             for row in rows:
                 status = _("managed") if row["enabled"] else _("unmanaged")
                 unknown = _("Version unavailable") if row["installed"] else _("not installed")
-                print(row["name"], row["version"] or unknown, status)
+                version = row["version"] or unknown
+                if row.get("update_available"):
+                    version += " → " + row["latest"]
+                elif args.check_updates and row["enabled"] and row["version"] and not row.get("latest"):
+                    version += " · " + _("Update check unavailable")
+                print(row["name"], version, status)
     elif args.op == "sync":
         pending = ws.state_dir(cfg["name"]) / "pending-sync"
         remote.agents(cfg, "install")
@@ -230,7 +256,9 @@ def main(argv=None):
     args = arguments(argv)
     action = args.action
     target = args.name if action == "new" and args.name is not None else args.machine
-    if action == "new" and target is None and not config.configured_names():
+    if action == "new" and target is None:
+        if config.configured_names():
+            raise ValueError(_("Choose a name for the new VM. Run spair new NAME."))
         target = config.FIRST_MACHINE
     name = config.valid_name(target if target is not None else config.active_name())
     if action is None:
@@ -240,8 +268,15 @@ def main(argv=None):
             if not any(os.environ.get(key) for key in ("DISPLAY", "WAYLAND_DISPLAY", "GDK_BACKEND")):
                 raise RuntimeError(_("No desktop available. Run spair new to set up your first VM."))
             action = "gui"
-    with activity.operation(name, action, getattr(args, "op", None)):
-        return execute(name, action, args)
+    try:
+        with activity.operation(name, action, getattr(args, "op", None)):
+            return execute(name, action, args)
+    except KeyboardInterrupt:
+        if action in ("new", "create", "setup", "bootstrap"):
+            print(_("\nInstallation interrupted. Check spair -m {machine} doctor before continuing.")
+                  .format(machine=name), file=sys.stderr)
+            return 130
+        raise
 
 
 def execute(name, action, args):
@@ -446,5 +481,14 @@ def finish_setup(cfg, *, shortcuts=True):
 def entrypoint():
     try:
         sys.exit(main())
-    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+    except KeyboardInterrupt:
+        print(_("\nInterrupted."), file=sys.stderr)
+        sys.exit(130)
+    except subprocess.TimeoutExpired:
+        sys.exit(_("The operation timed out. Check the connection and try again."))
+    except subprocess.SubprocessError:
+        sys.exit(_("A command failed. Run spair doctor to check the VM."))
+    except (OSError, ValueError, RuntimeError) as exc:
         sys.exit(str(exc))
+    except Exception:
+        sys.exit(_("Unexpected error. Run spair doctor to check the VM."))

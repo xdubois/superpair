@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SuperPair 1.0\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-29 20:45+0100\n"
+"POT-Creation-Date: 2026-12-29 21:03+0100\n"
 "PO-Revision-Date: 2026-12-28 19:13+0000\n"
 "Last-Translator: SuperPair contributors\n"
 "Language: fr\n"
@@ -13,6 +13,23 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.17.0\n"
+
+#: src/ai_workspace/cli.py
+#, python-brace-format
+msgid ""
+"\n"
+"Installation interrupted. Check spair -m {machine} doctor before continuing."
+msgstr ""
+"\n"
+"Installation interrompue. Lancez spair -m {machine} doctor avant de continuer."
+
+#: src/ai_workspace/cli.py
+msgid ""
+"\n"
+"Interrupted."
+msgstr ""
+"\n"
+"Opération interrompue."
 
 #: src/ai_workspace/launcher.py
 msgid " (default)"
@@ -54,6 +71,10 @@ msgstr "Échec 3D avec {gpu} (GPU imposé). {error}"
 #, python-brace-format
 msgid "3D initialization failed on {gpu}. Trying {next_gpu}."
 msgstr "Échec 3D avec {gpu}. Essai avec {next_gpu}."
+
+#: src/ai_workspace/cli.py
+msgid "A command failed. Run spair doctor to check the VM."
+msgstr "Une commande a échoué. Vérifiez la machine avec spair doctor."
 
 #: src/ai_workspace/history.py
 msgid "A file already exists. Choose a new file name."
@@ -217,6 +238,10 @@ msgstr "État de la VM incompatible avec le démarrage ({status})."
 msgid "Check access to qemu:///system. {error}"
 msgstr "Vérifiez l’accès à qemu:///system. {error}"
 
+#: src/ai_workspace/ui_preferences.py
+msgid "Check for updates"
+msgstr "Rechercher des mises à jour"
+
 #: src/ai_workspace/diagnostics.py
 msgid "Check spice-vdagentd in the VM."
 msgstr "Vérifiez le service spice-vdagentd dans la VM."
@@ -257,6 +282,10 @@ msgstr ""
 msgid "Check virtualization in the firmware and the KVM kernel modules."
 msgstr "Vérifiez la virtualisation dans le BIOS ou l’UEFI et les modules KVM du noyau."
 
+#: src/ai_workspace/ui_preferences.py
+msgid "Checking for updates…"
+msgstr "Recherche de mises à jour…"
+
 #: src/ai_workspace/provision.py
 msgid "Checking host requirements"
 msgstr "Vérification du poste"
@@ -264,6 +293,10 @@ msgstr "Vérification du poste"
 #: src/ai_workspace/ui_preferences.py
 msgid "Choose a local file."
 msgstr "Choisissez un fichier local."
+
+#: src/ai_workspace/cli.py
+msgid "Choose a name for the new VM. Run spair new NAME."
+msgstr "Choisissez un nom pour la nouvelle machine avec spair new NOM."
 
 #: src/ai_workspace/cli.py
 #, python-brace-format
@@ -373,6 +406,10 @@ msgstr "Copier le chemin"
 #: src/ai_workspace/ui_diagnostics.py
 msgid "Copy this view"
 msgstr "Copier cette vue"
+
+#: src/ai_workspace/provision.py
+msgid "Could not download or verify the Ubuntu image. Check your connection and retry."
+msgstr "Impossible de télécharger ou de vérifier l’image Ubuntu. Vérifiez votre connexion et réessayez."
 
 #: src/ai_workspace/launcher.py
 msgid "Could not read the settings or VM status"
@@ -908,6 +945,10 @@ msgstr "Réseau"
 msgid "New machine"
 msgstr "Nouvelle machine"
 
+#: src/ai_workspace/launcher.py
+msgid "New machine…"
+msgstr "Nouvelle machine…"
+
 #: src/ai_workspace/graphics.py
 msgid "No compatible GPU available. Using software rendering."
 msgstr "Aucun GPU compatible disponible. Passage au rendu logiciel."
@@ -947,6 +988,10 @@ msgstr "Aucun instantané enregistré"
 #: src/ai_workspace/ui_preferences.py
 msgid "No shared folders"
 msgstr "Aucun dossier partagé"
+
+#: src/ai_workspace/ui_preferences.py
+msgid "No update in APT cache"
+msgstr "Aucune mise à jour dans le cache APT"
 
 #: src/ai_workspace/launcher.py
 msgid "Not created"
@@ -1451,7 +1496,7 @@ msgstr "Démarrez la machine pour consulter les versions installées."
 msgid "Start the VM to read its boot log."
 msgstr "Démarrez la VM pour accéder à son journal de démarrage."
 
-#: src/ai_workspace/launcher.py
+#: src/ai_workspace/launcher.py src/ai_workspace/provision.py
 msgid "Starting VM…"
 msgstr "Démarrage de la machine…"
 
@@ -1597,6 +1642,10 @@ msgstr "Le nom de la machine doit correspondre au nom du fichier ({name})."
 #: src/ai_workspace/machines.py
 msgid "The network is fixed when the VM is created. Restore the original settings."
 msgstr "Le réseau est défini à la création. Restaurer les valeurs initiales."
+
+#: src/ai_workspace/cli.py
+msgid "The operation timed out. Check the connection and try again."
+msgstr "Délai dépassé. Vérifiez la connexion et réessayez."
 
 #: src/ai_workspace/cli.py
 msgid "The password can only be shown in an interactive terminal."
@@ -1766,6 +1815,10 @@ msgstr "Périphérique DRM inattendu."
 msgid "Unexpected agent inventory response."
 msgstr "Réponse d’inventaire inattendue."
 
+#: src/ai_workspace/cli.py
+msgid "Unexpected error. Run spair doctor to check the VM."
+msgstr "Erreur inattendue. Vérifiez la machine avec spair doctor."
+
 #: src/ai_workspace/removal.py
 #, python-brace-format
 msgid "Unexpected local files for {machine}. Check spair -m {machine} paths."
@@ -1803,12 +1856,20 @@ msgid "Unsupported snapshot name"
 msgstr "Nom d’instantané non pris en charge"
 
 #: src/ai_workspace/ui_preferences.py
+msgid "Up to date"
+msgstr "À jour"
+
+#: src/ai_workspace/ui_preferences.py
 msgid "Update"
 msgstr "Mettre à jour"
 
 #: src/ai_workspace/ui_preferences.py
 msgid "Update agents and apps?"
 msgstr "Mettre à jour les agents et applications ?"
+
+#: src/ai_workspace/cli.py src/ai_workspace/ui_preferences.py
+msgid "Update check unavailable"
+msgstr "Vérification indisponible"
 
 #: src/ai_workspace/ui_preferences.py
 msgid "Update complete"
@@ -2034,6 +2095,10 @@ msgstr "auto, power-save, software ou un identifiant PCI"
 #: src/ai_workspace/cli.py
 msgid "automatic update frequency"
 msgstr "fréquence des mises à jour automatiques"
+
+#: src/ai_workspace/cli.py
+msgid "check selected tools against registries and the VM’s APT cache"
+msgstr "vérifier les mises à jour des outils sélectionnés dans les registres et le cache APT de la machine"
 
 #: src/ai_workspace/cli.py
 msgid "check the settings and shared folder paths"
@@ -2474,6 +2539,11 @@ msgstr "{agent} · {count} importées · {skipped} ignorées"
 #, python-brace-format
 msgid "{cpu} vCPU · {memory} GiB RAM · {disk} GiB disk"
 msgstr "{cpu} vCPU · {memory} Gio de RAM · {disk} Gio de disque"
+
+#: src/ai_workspace/ui_preferences.py
+#, python-brace-format
+msgid "{current} → {latest} · Update available"
+msgstr "{current} → {latest} · Mise à jour disponible"
 
 #: src/ai_workspace/launcher.py
 #, python-brace-format

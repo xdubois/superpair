@@ -91,6 +91,11 @@ def agents(cfg, mode, agent=None):
     run(cfg["name"], "bash", LIB + "/post-install.sh", cli, frequency(cfg), mode, *apps, admin=True)
 
 
+def valid_version(key, value):
+    pattern = r"[0-9][a-zA-Z0-9.+:~-]{0,79}" if key in config.DESKTOP_APPS else r"[0-9]+\.[0-9]+\.[0-9]+"
+    return isinstance(value, str) and len(value) <= 80 and re.fullmatch(pattern, value) is not None
+
+
 def inventory(cfg):
     # Inventory must work before the next sync deploys scripts to the guest.
     script = (ws.ROOT / "guest/agent-list.sh").read_text()
@@ -103,11 +108,44 @@ def inventory(cfg):
     for key in config.AGENTS:
         installed = info[key] is not None
         version = None if info[key] is False else info[key]
-        pattern = r"[0-9][a-zA-Z0-9.+:~-]{0,79}" if key in config.DESKTOP_APPS else r"[0-9]+\.[0-9]+\.[0-9]+"
-        if version is not None and (not isinstance(version, str) or not re.fullmatch(pattern, version)):
+        if version is not None and not valid_version(key, version):
             raise RuntimeError(_("Unknown version."))
         result.append(dict(name=key, installed=installed, version=version, enabled=cfg["agents"][key]))
     return result
+
+
+def check_updates(cfg, rows):
+    """Enrich inventory on request only. A failed check must not hide installed versions."""
+    targets = {row["name"] for row in rows if row["enabled"] and row["version"]}
+    for row in rows:
+        row.update(latest=None, update_available=None)
+    if not targets:
+        return
+    catalog = packages.load()
+    request = {
+        "registries": catalog["registries"],
+        "agents": {k: v for k, v in catalog["agents"].items() if k in targets},
+        "apps": {k: v for k, v in catalog["desktop_repositories"].items() if k in targets},
+    }
+    # Stream the current probe over the dev connection even on VMs created before this feature.
+    argv = command(cfg["name"], "/usr/bin/python3", "-I", "-", json.dumps(request))
+    try:
+        raw = subprocess.check_output(argv, input=(ws.ROOT / "guest/available.py").read_text(),
+                                      stderr=subprocess.DEVNULL, timeout=18, text=True)
+        versions = json.loads(raw)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return
+    if not isinstance(versions, dict):
+        return
+    for row in rows:
+        key = row["name"]
+        latest = versions.get(key)
+        if key not in targets or not valid_version(key, latest):
+            continue
+        comparison = subprocess.run(["dpkg", "--compare-versions", latest, "gt", row["version"]],
+                                    stderr=subprocess.DEVNULL)
+        if comparison.returncode in (0, 1):
+            row.update(latest=latest, update_available=comparison.returncode == 0)
 
 
 def sync_shares(name):
