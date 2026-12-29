@@ -4,7 +4,7 @@
 
 1. Include a higher `Version` in [packaging/control](control) in the PR you want to release. For example, `1.0.0` becomes `v1.0.0`. Use `1.1.0~rc1` for a prerelease named `v1.1.0-rc1`.
 2. Merge the reviewed PR into `main`. GitHub Actions tests the commit, builds the package, signs its checksums and creates a draft with generated notes. The version comes from the package. GitHub handles the tag.
-3. Open [Releases](https://github.com/xdubois/ai-workspace/releases), review the draft and click **Publish release**. That is the only manual release action.
+3. Open [Releases](https://github.com/xdubois/superpair/releases), review the draft and click **Publish release**. That is the only manual release action.
 
 Ordinary merges with an unchanged version only run tests. Signing is restricted to pushes on the public upstream `main` branch. Private builds, forks, pull requests and tags never enter the signing job. Make the first version increase after the repository is public. The latest download URL excludes prereleases.
 

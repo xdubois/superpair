@@ -21,7 +21,7 @@ cat > bin/cosign <<'STUB'
 set -eu
 [[ $# == 8 && $1 == verify-blob && $2 == --bundle && $3 == SHA256SUMS.sigstore.json &&
    $4 == --certificate-identity &&
-   $5 == https://github.com/xdubois/ai-workspace/.github/workflows/ci.yml@refs/heads/main &&
+   $5 == https://github.com/xdubois/superpair/.github/workflows/ci.yml@refs/heads/main &&
    $6 == --certificate-oidc-issuer && $7 == https://token.actions.githubusercontent.com &&
    $8 == SHA256SUMS ]] || exit 1
 [[ $(sha256sum "$8" | cut -d' ' -f1) == "$(cat "$3")" ]]
@@ -55,7 +55,7 @@ if [[ $1 == -fsSL && $2 == https://superpair.dev/install.sh ]]; then
     exit
 fi
 while [[ $# -gt 0 && $1 != https://* ]]; do shift; done
-[[ $1 == https://github.com/xdubois/ai-workspace/releases/latest/download/* && $2 == -o ]] || exit 1
+[[ $1 == https://github.com/xdubois/superpair/releases/latest/download/* && $2 == -o ]] || exit 1
 cp "$ASSETS/${1##*/}" "$3"
 STUB
 chmod +x bin/*

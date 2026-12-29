@@ -83,7 +83,7 @@ jobs:
         id: version
         if: >-
           github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-          github.repository == 'xdubois/ai-workspace' && github.event.repository.private == false
+          github.repository == 'xdubois/superpair' && github.event.repository.private == false
         env:
           BEFORE: ${{ github.event.before }}
         run: |
@@ -106,7 +106,7 @@ jobs:
     needs: offline-tests-and-package
     if: >-
       github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-      github.repository == 'xdubois/ai-workspace' && github.event.repository.private == false &&
+      github.repository == 'xdubois/superpair' && github.event.repository.private == false &&
       needs.offline-tests-and-package.outputs.tag != '' && needs.offline-tests-and-package.outputs.artifact != ''
     runs-on: ubuntu-26.04
     timeout-minutes: 10

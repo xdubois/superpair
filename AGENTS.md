@@ -22,7 +22,7 @@ The [README](README.md) covers installation, first use and troubleshooting.
 
 ## Branches and review
 
-- Use [xdubois/ai-workspace](https://github.com/xdubois/ai-workspace) as the private
+- Use [xdubois/superpair](https://github.com/xdubois/superpair) as the private
   upstream. Keep it private until the maintainer decides to publish it.
 - Branch from the latest `main`. Use a short, descriptive branch name such as
   `feature/clipboard-settings`, `fix/desktop-black-screen` or `release/1.0.0`.

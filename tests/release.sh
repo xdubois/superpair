@@ -24,7 +24,7 @@ assert release['needs'] == 'offline-tests-and-package'
 assert release['permissions'] == {'id-token': 'write', 'contents': 'write'}
 for step in [version, release]:
     for guard in ("github.event_name == 'push'", "github.ref == 'refs/heads/main'",
-                  "github.repository == 'xdubois/ai-workspace'", "github.event.repository.private == false"):
+                  "github.repository == 'xdubois/superpair'", "github.event.repository.private == false"):
         assert guard in step['if'], guard
 (destination / 'version').write_text(version['run'])
 for step in release['steps']:
@@ -73,7 +73,7 @@ sed -i 's/^Version:.*/Version: 1.0.0/' packaging/control
 git add packaging/control
 git -c user.name=Fixture -c user.email=test@example.invalid commit -qm 'Previous version'
 BEFORE=$(git rev-parse HEAD)
-export BEFORE GITHUB_OUTPUT="$tmp/outputs" GITHUB_REPOSITORY=xdubois/ai-workspace
+export BEFORE GITHUB_OUTPUT="$tmp/outputs" GITHUB_REPOSITORY=xdubois/superpair
 step version
 test ! -s "$GITHUB_OUTPUT"
 sed -i 's/^Version:.*/Version: 0.9.0/' packaging/control

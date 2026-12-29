@@ -2,7 +2,7 @@ Package: superpair
 Conflicts: ai-workspace
 Replaces: ai-workspace
 Version: 1.0.0~rc9
-Homepage: https://github.com/xdubois/ai-workspace
+Homepage: https://github.com/xdubois/superpair
 Architecture: amd64
 Section: devel
 Priority: optional

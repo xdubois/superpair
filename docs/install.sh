@@ -3,9 +3,9 @@
 set -euo pipefail
 
 # Only trust bundles issued to the release job's workflow on the upstream main branch.
-identity=https://github.com/xdubois/ai-workspace/.github/workflows/ci.yml@refs/heads/main
+identity=https://github.com/xdubois/superpair/.github/workflows/ci.yml@refs/heads/main
 issuer=https://token.actions.githubusercontent.com
-releases=https://github.com/xdubois/ai-workspace/releases
+releases=https://github.com/xdubois/superpair/releases
 asset=superpair-amd64.deb
 
 fail() {
