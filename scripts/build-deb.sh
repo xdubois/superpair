@@ -12,6 +12,8 @@ install -Dm644 packaging/control "$stage/DEBIAN/control"
 install -Dm644 packaging/control "$app/packaging/control"
 install -Dm644 packaging/ubuntu-cloudimage-keyring.gpg "$app/packaging/ubuntu-cloudimage-keyring.gpg"
 install -Dm644 README.md "$stage/usr/share/doc/superpair/README.md"
+install -Dm644 GUIDE.md "$stage/usr/share/doc/superpair/GUIDE.md"
+install -Dm644 docs/assets/desktop.png "$stage/usr/share/doc/superpair/docs/assets/desktop.png"
 install -Dm644 docs/install.sh "$stage/usr/share/doc/superpair/docs/install.sh"
 install -Dm644 packaging/control "$stage/usr/share/doc/superpair/packaging/control"
 install -Dm644 LICENSE "$stage/usr/share/doc/superpair/copyright"
@@ -51,6 +53,7 @@ icon="$stage/usr/share/icons/hicolor/scalable/apps/$app_id.svg"
 install -Dm644 assets/workspace.svg "$icon"
 install -d "$app/assets"
 ln -sr "$icon" "$app/assets/workspace.svg"
+ln -sr "$icon" "$stage/usr/share/doc/superpair/assets/workspace.svg"
 
 # Ubuntu's desktop installer requires Installed-Size. As in dpkg-gencontrol,
 # round each file and symlink up to KiB and count one KiB per directory.

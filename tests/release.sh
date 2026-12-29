@@ -8,7 +8,7 @@ mkdir "$tmp"/{bin,repo,home}
 export HOME="$tmp/home" PATH="$tmp/bin:/usr/bin:/bin" GIT_CONFIG_NOSYSTEM=1
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_CONFIG_GLOBAL
 unset GH_TOKEN GITHUB_TOKEN ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
-cp -r LICENSE README.md ai assets guest locale packaging scripts src templates docs "$tmp/repo/"
+cp -r LICENSE README.md GUIDE.md ai assets guest locale packaging scripts src templates docs "$tmp/repo/"
 /usr/bin/python3 - "$tmp" <<'PY'
 from pathlib import Path
 import sys
