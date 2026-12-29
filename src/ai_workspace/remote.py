@@ -101,11 +101,12 @@ def inventory(cfg):
         raise RuntimeError(_("Unexpected agent inventory response."))
     result = []
     for key in config.AGENTS:
-        version = info[key]
+        installed = info[key] is not None
+        version = None if info[key] is False else info[key]
         pattern = r"[0-9][a-zA-Z0-9.+:~-]{0,79}" if key in config.DESKTOP_APPS else r"[0-9]+\.[0-9]+\.[0-9]+"
         if version is not None and (not isinstance(version, str) or not re.fullmatch(pattern, version)):
             raise RuntimeError(_("Unknown version."))
-        result.append(dict(name=key, installed=bool(version), version=version, enabled=cfg["agents"][key]))
+        result.append(dict(name=key, installed=installed, version=version, enabled=cfg["agents"][key]))
     return result
 
 

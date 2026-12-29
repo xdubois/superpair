@@ -1,13 +1,13 @@
 """Native SuperPair panel. The CLI owns every machine-changing operation."""
 import subprocess
 
-from . import config, login, machines, workspace
+from . import activity, config, login, machines, workspace
 from .i18n import _
 from . import ui_compat as ui
 from .install import APP_ID
 from .ui_common import Adw, GLib, Gtk, Pango, background, button, confirm, icon_button, label, row
 from .ui_diagnostics import Diagnostics
-from .ui_preferences import Agents, Hardware, History, NewMachine, Shares, Snapshots, confirm_creation, sharing_summary
+from .ui_preferences import Agents, Hardware, History, NewMachine, Shares, Snapshots, confirm_creation, share_changes
 from gi.repository import Gio
 
 
@@ -53,6 +53,7 @@ class Window(ui.ApplicationWindow):
         self.changes = {}
         self.checking = self.busy = self.closed = False
         self.first_load = True
+        self.recovery = None
         self.progress = ""
         self.problem = ""
         self.toast = Adw.ToastOverlay()
@@ -102,8 +103,8 @@ class Window(ui.ApplicationWindow):
         hero.append(self.badge)
 
         self.cpu = Metric(_("CPU"), _("Average usage across virtual CPUs"))
-        self.memory = Metric(_("Memory"), _("Resident memory used by QEMU on the host"))
-        self.disk = Metric(_("Disk"), _("Space allocated to the QCOW2 disk on the host"))
+        self.memory = Metric(_("Memory"), _("Memory used on this computer"))
+        self.disk = Metric(_("Disk"), _("Disk space allocated on this computer"))
         metrics = Gtk.Box(homogeneous=True, spacing=18, margin_start=5, margin_end=5)
         for metric in (self.cpu, self.memory, self.disk):
             metrics.append(metric)
@@ -118,17 +119,16 @@ class Window(ui.ApplicationWindow):
         body.append(actions)
 
         manage = Adw.PreferencesGroup()
-        self.agents = row(manage, _("Agents, apps and updates"), "applications-engineering-symbolic",
+        self.agents = row(manage, _("Software and updates"), "applications-engineering-symbolic",
                           lambda: self.sheet(Agents))
-        self.history = row(manage, _("Agent history"), "document-open-recent-symbolic", lambda: self.sheet(History))
+        self.history = row(manage, _("Transfer conversations…"), "document-open-recent-symbolic", lambda: self.sheet(History))
         self.shares = row(manage, _("Shared folders"), "folder-symbolic", lambda: self.sheet(Shares))
         self.snapshots = row(manage, _("Snapshots"), "camera-photo-symbolic", lambda: self.sheet(Snapshots))
-        self.diagnostics = row(manage, _("Diagnostics and logs"), "system-search-symbolic",
+        self.diagnostics = row(manage, _("Diagnostics"), "system-search-symbolic",
                                lambda: self.sheet(Diagnostics))
         body.append(manage)
         access = Adw.PreferencesGroup()
-        self.password = row(access, _("Desktop password"), "view-reveal-symbolic", self.reveal, _("dev account"))
-        self.admin = row(access, _("Administration"), "security-high-symbolic", lambda: self.launch("admin"))
+        self.password = row(access, _("Initial password"), "view-reveal-symbolic", self.reveal, _("dev account"))
         body.append(access)
 
         self.power = button(_("Shut down VM"), self.confirm_shutdown, "flat", "error")
@@ -157,14 +157,13 @@ class Window(ui.ApplicationWindow):
         popover = Gtk.Popover(child=scroll)
         try:
             names = config.configured_names()
+            active = config.active_name()
         except (ValueError, OSError) as error:
             return self.error(str(error))
         for name in sorted(set(names) | {self.machine}):
-            item = button(("✓  " if name == self.machine else "") + name,
+            item = button(("✓  " if name == self.machine else "") + name + (_(" (default)") if name == active else ""),
                           lambda n=name: (popover.popdown(), self.select(n)), "flat")
             box.append(item)
-        box.append(Gtk.Separator())
-        box.append(button(_("New machine…"), lambda: (popover.popdown(), self.sheet(NewMachine)), "flat"))
         menu.set_popover(popover)
         popover.connect("closed", lambda *_args: menu.set_popover(None))
 
@@ -174,9 +173,11 @@ class Window(ui.ApplicationWindow):
         try:
             if persist:
                 config.set_active(name)
+                self.message(_("Default machine: {name}").format(name=name))
         except (ValueError, OSError, RuntimeError) as error:
             return self.error(str(error))
         self.machine = name
+        self.recovery = None
         self.cfg = None
         self.live = {}
         self.problem = ""
@@ -215,7 +216,7 @@ class Window(ui.ApplicationWindow):
         dialog.add_response("close", _("Close"))
         if self.status == "running":
             dialog.add_response("type", _("Type in VM…"))
-        dialog.add_response("copy", _("Copy password"))
+        dialog.add_response("copy", _("Copy for 30 seconds"))
         dialog.set_response_appearance("copy", ui.ResponseAppearance.SUGGESTED)
         dialog.set_close_response("close")
         dialog.set_default_response("close")
@@ -242,10 +243,19 @@ class Window(ui.ApplicationWindow):
     def message(self, text):
         self.toast.add_toast(Adw.Toast(title=GLib.markup_escape_text(text), timeout=5))
 
-    def error(self, reason):
-        dialog = ui.AlertDialog(heading=_("Operation failed"), body_use_markup=False,
-                                 body=reason.strip()[-1100:] or _("Check the VM status."))
-        dialog.add_response("diagnose", _("Diagnostics and logs"))
+    def error(self, reason, operation=None):
+        heading = _("Operation failed on {machine}").format(machine=self.machine)
+        if operation:
+            heading = _("{operation} failed on {machine}").format(operation=operation, machine=self.machine)
+        detail = activity.clean(reason.strip())[-1100:]
+        dialog = ui.AlertDialog(heading=heading, body_use_markup=False,
+                                body=detail.splitlines()[-1][:300] if detail else _("Check the VM status."))
+        if "\n" in detail or len(detail) > 300:
+            more = Gtk.Expander(label=_("Details"))
+            more.set_child(label(detail, "monospace", "caption", selectable=True, wrap=True,
+                                 wrap_mode=Pango.WrapMode.WORD_CHAR))
+            dialog.set_extra_child(more)
+        dialog.add_response("diagnose", _("Diagnostics"))
         dialog.add_response("close", _("Close"))
         dialog.set_close_response("close")
         dialog.set_default_response("close")
@@ -286,14 +296,17 @@ class Window(ui.ApplicationWindow):
         self.checked_command(draft, ["bootstrap", "--new-only"],
                              _("VM configured"))
 
-    def checked_command(self, draft, args, success):
+    def checked_command(self, draft, args, success, then=None):
         """Bind confirmation to the YAML that was shown in the dialog."""
         try:
             if draft != config.load(self.machine):
                 return self.error(_("The file has changed. Review the settings before continuing."))
         except (OSError, ValueError) as exc:
             return self.error(str(exc))
-        self.command(args, success)
+        if then:
+            self.command(args, success, then=then)
+        else:
+            self.command(args, success)
 
     def apply(self):
         if self.status != "shut off":
@@ -316,6 +329,8 @@ class Window(ui.ApplicationWindow):
                     details.append(change.format(feature=title))
                 else:
                     details.append(f"{title}   {pretty(old)} → {pretty(new)}")
+        if self.changes.get("security.clipboard", (None, False))[1]:
+            details.append(_("Agents can read text you copy on this computer."))
         if "graphics.acceleration" in self.changes:
             enabled = self.changes["graphics.acceleration"][1]
             details.append(_("Enable 3D acceleration") if enabled else _("Software rendering"))
@@ -323,16 +338,44 @@ class Window(ui.ApplicationWindow):
             old, new = self.changes["graphics.gpu"]
             details.append(f"GPU   {old or '—'} → {new}")
         if "shared_folders" in self.changes:
-            details.append(sharing_summary(self.cfg))
+            details.extend(share_changes(*self.changes["shared_folders"]))
         if "resources.disk" in self.changes:
             details.append("\n" + _("Increasing the disk size is irreversible."))
         draft = self.cfg
-        confirm(self, _("Apply settings?"), "\n".join(details), _("Apply"),
+        confirm(self, _("Apply settings to {machine}?").format(machine=self.machine), "\n".join(details), _("Apply"),
                 lambda: self.checked_command(draft, ["config", "apply"], _("Settings applied")))
 
     def notice_action(self, *_args):
         if self.problem:
             self.error(self.problem)
+        elif self.recovery == "partial":
+            self.sheet(Diagnostics)
+        elif self.recovery:
+            draft = self.cfg
+            step = self.recovery
+            if step == "install":
+                message = _("Install shortcuts and SSH aliases on this computer. The VM will stay unchanged.")
+                args = ["install"]
+            elif step == "sync":
+                message = _("Start the VM if needed and apply the saved software selection and schedule.")
+                args = ["agents", "sync"]
+            else:
+                message = _("Sign out of Ubuntu first. This starts the VM if needed, configures Ubuntu and "
+                            "the selected tools, runs checks and installs shortcuts and SSH aliases.")
+                args = ["setup"]
+
+            def resume():
+                if step != workspace.pending_step(self.machine, self.status):
+                    return self.reload()
+                if step == "setup":
+                    # Never recreate a disappeared domain while recovering.
+                    self.checked_command(draft, args, _("Ubuntu configured"), then=lambda:
+                                         self.checked_command(draft, ["install"], _("Installation complete")))
+                else:
+                    self.checked_command(draft, args, _("Installation complete"))
+
+            confirm(self, _("Continue on {machine}?").format(machine=self.machine), message,
+                    _("Continue"), resume)
         elif self.status == "shut off":
             self.apply()
         elif self.status == "running":
@@ -346,7 +389,8 @@ class Window(ui.ApplicationWindow):
         operation = args[1] if len(args) > 1 else None
         self.progress = {
             "bootstrap": _("Installing Ubuntu and tools. Keep this window open."),
-            "check": _("Checking graphics, desktop and tools…"),
+            "install": _("Installing shortcuts…"),
+            "setup": _("Configuring Ubuntu and tools…"),
             "agents": _("Updating agents and apps…") if args[1:2] == ["update"]
                       else _("Syncing selection and schedule…"),
             "config": _("Applying settings…"),
@@ -365,7 +409,10 @@ class Window(ui.ApplicationWindow):
         def complete(error):
             self.busy = False
             if error:
-                self.error(error)
+                operation = {"bootstrap": _("Installation"), "setup": _("Installation"), "install": _("Shortcut installation"),
+                             "agents": _("Software update"), "config": _("Settings change"),
+                             "start": _("Startup"), "stop": _("Shutdown"), "snapshot": _("Snapshot")}
+                self.error(error, operation[args[0]])
             else:
                 self.message(success)
                 if then:
@@ -383,7 +430,8 @@ class Window(ui.ApplicationWindow):
             def read():
                 cfg = config.load(name)
                 live = machines.inspect(name)
-                return cfg, live, machines.diff(cfg, live)
+                pending = workspace.pending_step(name, live["state"])
+                return cfg, live, machines.diff(cfg, live), pending
 
             def finish(result=None, error=""):
                 self.checking = False
@@ -394,11 +442,11 @@ class Window(ui.ApplicationWindow):
                     self.reload()
                     return
                 self.problem = error
-                self.cfg, self.live, self.changes = result or (None, {}, {})
+                self.cfg, self.live, self.changes, self.recovery = result or (None, {}, {}, None)
                 self.paint()
                 if self.first_load:
                     self.first_load = False
-                    if (self.status == "missing" and not config.path(name).exists()
+                    if (self.status == "missing" and not self.recovery and not config.path(name).exists()
                             and not self.get_visible_dialog()):
                         self.new_machine()
 
@@ -418,17 +466,17 @@ class Window(ui.ApplicationWindow):
         self.choose.set_sensitive(not self.busy)
         self.add_machine.set_sensitive(not self.busy)
         self.settings.set_sensitive(bool(self.cfg) and not self.busy)
-        self.desktop.set_sensitive(ready or (missing and not self.busy))
+        self.desktop.set_sensitive(ready or (missing and not self.busy and not self.recovery))
         self.desktop.set_label({"running": _("Open desktop"), "missing": _("Create VM…"),
-                                "paused": _("Resume session")}.get(self.status, _("Start VM")))
-        for widget in (self.admin, self.password, self.terminal, self.snapshots):
+                                "paused": _("Resume and open desktop")}.get(self.status, _("Start and open desktop")))
+        for widget in (self.password, self.terminal, self.snapshots):
             widget.set_sensitive(ready)
             widget.set_visible(not missing)
         self.history.set_sensitive(not self.busy)
         for widget in (self.agents, self.shares):
             widget.set_sensitive(bool(self.cfg) and not self.busy)
         self.power.set_sensitive(running and ready)
-        self.power.set_visible(not missing)
+        self.power.set_visible(running)
         self.spinner.set_spinning(self.busy)
         self.spinner.set_visible(self.busy)
         badge = {"running": _("Running"), "shut off": _("Off"), "paused": _("Paused"), "missing": _("Not created"),
@@ -442,6 +490,13 @@ class Window(ui.ApplicationWindow):
             notice = self.progress
         elif self.problem:
             notice, action = _("Could not read the settings or VM status"), _("Details")
+        elif self.recovery == "partial":
+            notice, action = _("Local files exist but the VM is missing."), _("Diagnostics")
+        elif self.recovery:
+            notice = {"setup": _("Ubuntu installation is incomplete."),
+                      "install": _("Host shortcuts are incomplete."),
+                      "sync": _("Selection saved. Software installation is incomplete.")}[self.recovery]
+            action = _("Continue…") if ready else None
         elif self.changes:
             if self.status == "shut off":
                 notice, action = _("Settings are ready to apply"), _("Apply")
@@ -454,22 +509,18 @@ class Window(ui.ApplicationWindow):
         self.body.set_spacing(8 if notice else 14)
         if not self.cfg:
             self.subtitle.set_text("")
-            self.admin.set_tooltip_text(None)
             self.password.set_subtitle("")
             for metric in (self.cpu, self.memory, self.disk):
                 metric.update("—")
             return
 
-        ip = self.live.get("ip") or self.cfg["network"]["ip"]
-        subtitle = f"Ubuntu  ·  GNOME  ·  {ip}"
+        subtitle = self.live.get("ip", "") if running else ""
         if self.live.get("accel3d") is False:
-            subtitle += "  ·  " + _("Software rendering")
+            subtitle = "  ·  ".join(filter(None, (subtitle, _("Software rendering"))))
         self.subtitle.set_text(subtitle)
         self.password.set_subtitle(_("dev account · Administrator") if self.live.get("dev_sudo", False)
                                    else _("dev account"))
-        self.admin.set_tooltip_text(f"spair -m {self.machine} admin")
-        self.terminal.set_tooltip_text(f"spair -m {self.machine}")
-        self.desktop.set_tooltip_text(f"spair -m {self.machine} desktop" if not missing else None)
+        self.terminal.set_tooltip_text(_("Open a shell as dev") if running else _("Start the VM and open a shell as dev"))
         desired = self.cfg["resources"]
         cpu = self.live.get("cpu_percent")
         text = f"{self.live.get('cpu') or desired['cpu']} vCPU"

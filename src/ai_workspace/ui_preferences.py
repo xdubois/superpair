@@ -9,7 +9,6 @@ from . import config, graphics, machines, workspace
 from .i18n import _
 from . import ui_compat as ui
 from .ui_common import Adw, GLib, Gtk, Sheet, background, button, confirm, icon_button, label, row
-from gi.repository import GObject
 
 AGENT_LABELS = {"codex": "Codex CLI", "claude": "Claude Code", "vibe": "Mistral Vibe",
                 "opencode": "OpenCode", "gemini": "Antigravity CLI",
@@ -77,8 +76,8 @@ def update_field(updates, title):
 def sharing_fields(add, security):
     fields = {}
     for key, title, hint in (
-            ("clipboard", _("Shared clipboard"), _("Copy and paste between this computer and the VM.")),
-            ("file_transfer", _("File transfer"), _("Drag files into the VM."))):
+            ("clipboard", _("Shared clipboard"), _("Text copied on either computer can be read on the other.")),
+            ("file_transfer", _("Drag files into the VM"), "")):
         widget = ui.SwitchRow(title=title, subtitle=hint, active=security[key])
         add(widget)
         fields[key] = widget
@@ -93,24 +92,31 @@ def set_software(cfg, agents, period):
         cfg["updates"]["channel"] = frequency
 
 
-def sharing_summary(cfg):
-    folders = cfg["shared_folders"]
-    writable = sum(not share["readonly"] for share in folders)
-    return _("Shared folders   {total} total, {writable} writable").format(total=len(folders), writable=writable)
+def share_changes(before, after):
+    """Show the actual paths and permissions, including same-count replacements."""
+    result = []
+    for sign, shares, other in (("−", before, after), ("+", after, before)):
+        for share in shares:
+            if share not in other:
+                mode = _("Read-only") if share["readonly"] else _("Read and write")
+                result.append(f"{sign} {share['source']} → {share['target']} ({mode})")
+    return result
 
 
 def confirm_creation(parent, cfg, action):
     name = cfg["name"]
     details = [_("{cpu} vCPU · {memory} GiB RAM · {disk} GiB disk").format(**cfg["resources"])]
     selected = [title for key, title in AGENT_LABELS.items() if cfg["agents"][key]]
-    details.append(", ".join(selected) if selected else _("No preinstalled agents"))
+    details.append(", ".join(selected) if selected else _("No optional agents or apps"))
     if cfg["security"]["dev_sudo"]:
         details.append(_("Administrator access is on. The dev account and its agents can change "
                          "or delete anything in the VM without a password."))
     if cfg["security"]["clipboard"]:
         details.append(_("Agents can read text you copy on this computer."))
+    if cfg["security"]["file_transfer"]:
+        details.append(_("You can drag files into the VM."))
     if cfg["shared_folders"]:
-        details.append(sharing_summary(cfg))
+        details.extend(share_changes([], cfg["shared_folders"]))
     details.append(_("Setup downloads Ubuntu and adds shortcuts and SSH aliases to this computer."))
     confirm(parent, _("Create “{name}”?").format(name=name), "\n\n".join(details),
             _("Create and install"), action, destructive=cfg["security"]["dev_sudo"])
@@ -122,7 +128,7 @@ class NewMachine(Sheet):
         software_styles(self.get_display())
         self.body.add_css_class("software-settings")
         cfg = config.from_template()
-        self.header.set_title_widget(Adw.WindowTitle(title=self.get_title(), subtitle="Ubuntu Dev"))
+        self.header.set_title_widget(Adw.WindowTitle(title=self.get_title(), subtitle=_("Ubuntu 26.04 · Swiss French language and keyboard")))
         self.body.set_spacing(8)
         self.body.set_margin_bottom(6)
         group = self.group()
@@ -150,6 +156,7 @@ class NewMachine(Sheet):
 
         group = self.group()
         self.period = update_field(cfg["updates"], _("Automatic updates"))
+        self.period.set_subtitle(_("Ubuntu and selected tools"))
         group.add(self.period)
         self.hardware = Adw.ExpanderRow(title=_("Resources"))
         group.add(self.hardware)
@@ -159,18 +166,19 @@ class NewMachine(Sheet):
         for field in self.resources.values():
             field.connect("notify::value", self.update_resources)
         self.update_resources()
-        self.sharing = Adw.ExpanderRow(title=_("Sharing with the host"))
+        self.sharing = Adw.ExpanderRow(title=_("Sharing with this computer"))
         group.add(self.sharing)
         self.switches = sharing_fields(self.sharing.add_row, cfg["security"])
         for field in self.switches.values():
             field.connect("notify::active", self.update_sharing)
         self.update_sharing()
-        self.dev_sudo = ui.SwitchRow(title=_("Administrator access"),
-                                     subtitle=_("Let dev and its agents use sudo without a password."),
+        self.dev_sudo = ui.SwitchRow(title=_("Administrator privileges for dev"),
+                                     subtitle=_("In the VM, dev and its agents can use sudo without a "
+                                                "password. This setting is fixed at creation."),
                                      active=cfg["security"]["dev_sudo"])
         group.add(self.dev_sudo)
         self.set_content_height(654)
-        self.action(_("Save settings"), self.save)
+        self.action(_("Save for later"), self.save)
         self.action(_("Create VM…"), self.review, True)
 
     def update_resources(self, *_args):
@@ -179,7 +187,10 @@ class NewMachine(Sheet):
 
     def update_toggle(self, _field, keys):
         active = all(self.agents[key].get_active() for key in keys)
-        self.toggles[keys].set_label(_("Deselect all") if active else _("Select all"))
+        title = _("Deselect all") if active else _("Select all")
+        group = next(name for name, members in AGENT_GROUPS if members == keys)
+        self.toggles[keys].set_label(title)
+        self.toggles[keys].update_property([Gtk.AccessibleProperty.LABEL], [f"{title} · {group}"])
 
     def update_sharing(self, *_args):
         enabled = [field.get_title() for field in self.switches.values() if field.get_active()]
@@ -279,17 +290,17 @@ class Locations(Sheet):
 
 class Hardware(Editor):
     def __init__(self, owner):
-        super().__init__(owner, _("Settings"))
+        super().__init__(owner, _("Machine settings"))
         self.set_content_height(560)
         group = self.group(_("Resources"))
         current = self.current = owner.live
         self.resources = resource_fields(group.add, self.original["resources"], current.get("disk") or 0)
         if all(current.get(k) for k in self.resources) and any(
                 current[k] != self.original["resources"][k] for k in self.resources):
-            group.set_header_suffix(button(_("Read from VM"), self.import_resources, "flat"))
+            group.set_header_suffix(button(_("Use current VM values"), self.import_resources, "flat"))
         self.gpu_ids, self.gpu = gpu_field(graphics.mode(self.original))
         group.add(self.gpu)
-        security = self.group(_("Sharing with the host"))
+        security = self.group(_("Sharing with this computer"))
         self.switches = sharing_fields(security.add, self.original["security"])
         advanced = Adw.PreferencesGroup(width_request=270)
         self.advanced = Gtk.MenuButton(label=_("Advanced"), popover=Gtk.Popover(child=advanced))
@@ -299,29 +310,15 @@ class Hardware(Editor):
             def activate():
                 self.advanced.popdown()
                 callback()
-            row(advanced, title, icon, activate, subtitle)
+            return row(advanced, title, icon, activate, subtitle)
 
-        item(_("File locations"), "folder-open-symbolic", lambda: Locations(owner).present(self))
         item(_("Edit YAML"), "document-edit-symbolic", self.edit_yaml)
         if owner.status != "missing":
-            item(_("Open virt-manager"), "preferences-system-symbolic", lambda: owner.launch("settings"))
-            starts_vm = _("Starts the VM") if owner.status != "running" else ""
-            item(_("Check graphics and tools"), "system-search-symbolic",
-                 lambda: self.maintenance("check", _("Desktop, graphics and tools verified")), starts_vm)
-            item(_("Run setup again"), "view-refresh-symbolic", self.retry, starts_vm)
+            item(_("Open VM settings in virt-manager"), "preferences-system-symbolic", lambda: owner.launch("settings"))
+            self.admin = item(_("Administrator terminal (ops)"), "security-high-symbolic",
+                              lambda: owner.launch("admin"), _("Passwordless sudo inside the VM"))
+            self.admin.set_tooltip_text(_("Starts the VM if needed. Gives full access inside Ubuntu."))
         self.action(_("Save"), lambda: self.save(self.read_form()), True)
-
-    def maintenance(self, command, success):
-        if self.read_form() != self.original:
-            return self.fail(_("Save your changes before running maintenance."))
-        self.close()
-        self.owner.command([command], success)
-
-    def retry(self):
-        confirm(self, _("Run setup again?"),
-                _("Sign out of the VM’s desktop. Setup will configure Ubuntu GNOME and the tools "
-                  "again, then install shortcuts and SSH aliases on the host."),
-                _("Run again"), lambda: self.maintenance("bootstrap", _("VM configured")))
 
     def import_resources(self):
         for key, field in self.resources.items():
@@ -344,7 +341,7 @@ class Hardware(Editor):
 class YamlEditor(Editor):
     def __init__(self, owner):
         super().__init__(owner, _("Edit YAML"))
-        self.body.append(label(_("Keep secrets out of this file. Comments are removed when saving."),
+        self.body.append(label(_("Keep secrets out of this file. Saving removes comments."),
                                "caption", "dim-label", wrap=True))
         self.editor = Gtk.TextView(monospace=True, accepts_tab=False, top_margin=10, left_margin=10,
                                    bottom_margin=10, right_margin=10)
@@ -361,7 +358,7 @@ class YamlEditor(Editor):
         except (ValueError, RuntimeError, OSError) as error:
             return self.fail(error)
         changed = any(cfg[k] != self.original[k] for k in ("agents", "updates"))
-        self.save(cfg, _("Apply the selection under “Agents, apps and updates”.") if changed else _("YAML saved"))
+        self.save(cfg, _("Apply the selection under “Software and updates”.") if changed else _("YAML saved"))
 
 
 class Shares(Editor):
@@ -369,8 +366,8 @@ class Shares(Editor):
         super().__init__(owner, _("Shared folders"))
         self.set_content_height(440)
         self.shares = deepcopy(self.original["shared_folders"])
-        self.items = self.group(description=_("Agents can read shared files. Write access also lets them "
-                                             "change or delete files on this computer."))
+        self.items = self.group(description=_("Agents can read shared files. Write access lets them edit or "
+                                              "delete files on this computer."))
         self.rows = []
         self.populate()
         self.action(_("Add…"), lambda: self.edit(None))
@@ -389,7 +386,7 @@ class Shares(Editor):
             widget = ui.action_row(title=f"{share['target']}  ·  {mode}", subtitle=share["source"],
                                    use_markup=False, subtitle_lines=2)
             widget.add_suffix(icon_button("document-edit-symbolic", _("Edit"), lambda i=index: self.edit(i)))
-            widget.add_suffix(icon_button("edit-delete-symbolic", _("Remove from machine"),
+            widget.add_suffix(icon_button("edit-delete-symbolic", _("Stop sharing this folder"),
                                           lambda i=index: self.remove(i)))
             self.items.add(widget)
             self.rows.append(widget)
@@ -412,13 +409,20 @@ class Shares(Editor):
         source.add_suffix(icon_button("folder-open-symbolic", _("Browse"), browse))
         group.add(source)
         group = dialog.group(_("In the VM"))
-        target = ui.EntryRow(title=_("Folder path"), text=item["target"])
-        readonly = ui.SwitchRow(title=_("Read-only"), active=item["readonly"])
+        target = ui.EntryRow(title=_("Mount point in /mnt"), text=item["target"])
+        writable = ui.SwitchRow(title=_("Read and write"), active=not item["readonly"])
+
+        def update_access(*_args):
+            writable.set_subtitle(_("Agents can change or delete files on this computer.")
+                                  if writable.get_active() else _("Read-only"))
+
+        writable.connect("notify::active", update_access)
+        update_access()
         group.add(target)
-        group.add(readonly)
+        group.add(writable)
 
         def accept():
-            share = {"source": source.get_text(), "target": target.get_text(), "readonly": readonly.get_active()}
+            share = {"source": source.get_text(), "target": target.get_text(), "readonly": not writable.get_active()}
             draft = self.shares.copy()
             if index is None:
                 draft.append(share)
@@ -432,7 +436,7 @@ class Shares(Editor):
             dialog.close()
             self.populate()
 
-        dialog.action(_("Confirm"), accept, True)
+        dialog.action(_("Add folder") if index is None else _("Save"), accept, True)
         dialog.present(self)
 
     def submit(self):
@@ -441,16 +445,18 @@ class Shares(Editor):
 
 class Agents(Editor):
     def __init__(self, owner):
-        super().__init__(owner, _("Agents, apps and updates"))
+        super().__init__(owner, _("Software and updates"))
         software_styles(self.get_display())
         self.body.add_css_class("software-settings")
         self.set_content_height(650)
-        self.header.set_title_widget(Adw.WindowTitle(
-            title=self.get_title(), subtitle=_("Turning off an agent or app stops updates and keeps its data.")))
+        if owner.status != "missing":
+            self.body.append(label(_("Turning a tool off stops managed updates. The tool and its data stay on the VM."),
+                                   "caption", "dim-label", wrap=True))
         self.body.set_spacing(5)
         self.body.set_margin_top(0)
         self.body.set_margin_bottom(3)
         self.agents = {}
+        self.updates = {}
         for heading, keys in AGENT_GROUPS:
             group = self.group(heading)
             for key in keys:
@@ -460,7 +466,8 @@ class Agents(Editor):
                     update = icon_button("view-refresh-symbolic", _("Update {agent}").format(agent=title),
                                          lambda name=key: self.update(name))
                     update.add_css_class("flat")
-                    widget.bind_property("active", update, "sensitive", GObject.BindingFlags.SYNC_CREATE)
+                    self.updates[key] = update
+                    widget.connect("notify::active", self.refresh_updates)
                     widget.add_prefix(update)
                 self.agents[key] = widget
                 group.add(widget)
@@ -471,7 +478,7 @@ class Agents(Editor):
                 command = subprocess.run(argv, text=True, capture_output=True, check=True, timeout=280)
                 return json.loads(command.stdout)
 
-            background(read, self.versions, lambda _error: self.fail(_("Versions unavailable. Check SSH access.")))
+            background(read, self.versions, lambda _error: self.fail(_("Versions unavailable. Check the SSH connection.")))
 
         group = self.group()
         self.period = update_field(self.original["updates"], _("Automatic updates"))
@@ -482,13 +489,22 @@ class Agents(Editor):
         else:
             if owner.status != "running":
                 self.body.append(label(_("These actions start the VM."), "dim-label", "caption"))
-            self.action(_("Update all"), self.update)
+            self.update_all = self.action(_("Update selected tools"), self.update)
+            self.period.connect("notify::selected", self.refresh_updates)
+            self.refresh_updates()
             self.action(_("Apply changes"), self.submit, True)
+
+    def refresh_updates(self, *_args):
+        clean = self.read_form() == self.original
+        for key, button in self.updates.items():
+            button.set_sensitive(clean and self.agents[key].get_active())
+        self.update_all.set_sensitive(clean and any(self.original["agents"].values()))
 
     def versions(self, versions):
         for entry in versions:
             if entry["name"] in self.agents:
-                self.agents[entry["name"]].set_subtitle(entry.get("version") or _("Not installed"))
+                missing = _("Version unavailable") if entry.get("installed") else _("Not installed")
+                self.agents[entry["name"]].set_subtitle(entry.get("version") or missing)
 
     def read_form(self):
         cfg = deepcopy(self.original)
@@ -511,22 +527,22 @@ class Agents(Editor):
         if self.owner.status == "missing":
             self.save(self.read_form())
         elif self.save(self.read_form(), message=None):
-            self.owner.command(["agents", "sync"], _("Selection and schedule synced"))
+            self.owner.command(["agents", "sync"], _("Selection and schedule applied"))
 
 
 class History(Sheet):
     """Transfer a selection of native stores without displaying conversation text."""
     def __init__(self, owner):
-        super().__init__(owner, _("Agent history"))
+        super().__init__(owner, _("Transfer conversations…"))
         self.machine = owner.machine
-        self.environment = combo(_("Environment"), [_("VM · {name}").format(name=self.machine), _("This PC")])
+        self.environment = combo(_("Conversations on"), [_("VM · {name}").format(name=self.machine), _("This PC")])
         self.group().add(self.environment)
         self.agents = {}
-        group = self.group(_("Include conversations from"))
+        group = self.group(_("Command-line agents"))
         for key in config.CLI_AGENTS:
             widget = ui.SwitchRow(title=AGENT_LABELS[key], active=True, use_markup=False)
             if key == "gemini":
-                widget.set_subtitle(_("Experimental · The picker may not list restored chats."))
+                widget.set_subtitle(_("Experimental. Some restored conversations may not appear."))
             group.add(widget)
             self.agents[key] = widget
         self.info = label("", "dim-label", "caption", wrap=True)
@@ -578,7 +594,8 @@ class History(Sheet):
                    _("Importing can overwrite matching conversation files in this VM."))
         text = "\n".join((_("Destination: {target}").format(target=target), path,
                           ", ".join(AGENT_LABELS[key] for key in agents), "", warning,
-                          _("Only import a trusted ZIP. It may contain secrets, tool output and Vibe plugins.")))
+                          _("Only import a trusted ZIP. It may contain secrets, tool output and Vibe plugins.")
+                          if "vibe" in agents else _("Only import a trusted ZIP. It may contain secrets and tool output.")))
         confirm(self, _("Import conversations"), text, _("Import"),
                 lambda: self.execute([*args, "--yes"]), destructive=not pc)
 
@@ -607,7 +624,7 @@ class History(Sheet):
             self.refresh()
             if failed:
                 return self.fail(text)
-            dialog = ui.AlertDialog(heading=_("Agent history"), body=text, body_use_markup=False)
+            dialog = ui.AlertDialog(heading=_("Transfer conversations…"), body=text, body_use_markup=False)
             dialog.add_response("close", _("Close"))
             dialog.present(self)
 
@@ -640,7 +657,7 @@ class Snapshots(Sheet):
                 continue
             widget = ui.action_row(title=name, use_markup=False)
             if note:
-                widget.set_subtitle(note)
+                widget.set_subtitle(note if hasattr(Adw.PreferencesRow.props, "use_markup") else GLib.markup_escape_text(note))
             restore = button(_("Restore…"), lambda n=name: self.restore(n), valign=Gtk.Align.CENTER)
             widget.add_suffix(restore)
             delete = icon_button("user-trash-symbolic", _("Delete snapshot {name}").format(name=name),

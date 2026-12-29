@@ -23,6 +23,17 @@ def state_dir(name=NAME):
     return STATE / "machines" / config.valid_name(name)
 
 
+def pending_step(name, status):
+    """Only recovery for a known installation stage is actionable."""
+    directory = state_dir(name)
+    if status == "missing":
+        return "partial" if directory.exists() or directory.is_symlink() else None
+    for step in ("setup", "install", "sync"):
+        if (directory / ("pending-" + step)).is_file():
+            return step
+    return None
+
+
 def log_path(name):
     # Creating the credentials directory before provisioning would block preflight.
     return STATE / "logs" / (config.valid_name(name) + ".log")

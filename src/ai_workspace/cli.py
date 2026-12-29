@@ -177,9 +177,12 @@ def manage_agents(cfg, args):
         else:
             for row in rows:
                 status = _("managed") if row["enabled"] else _("unmanaged")
-                print(row["name"], row["version"] or _("not installed"), status)
+                unknown = _("Version unavailable") if row["installed"] else _("not installed")
+                print(row["name"], row["version"] or unknown, status)
     elif args.op == "sync":
+        pending = ws.state_dir(cfg["name"]) / "pending-sync"
         remote.agents(cfg, "install")
+        pending.unlink(missing_ok=True)
     else:
         remote.agents(cfg, "update", args.agent)
 
@@ -317,6 +320,9 @@ def execute(name, action, args):
         install.launcher()
         if (ws.state_dir(name) / "known_hosts").is_file():
             install.install_ssh(cfg)
+            (ws.state_dir(name) / "pending-install").unlink(missing_ok=True)
+        elif (ws.state_dir(name) / "pending-install").is_file():
+            raise RuntimeError(_("Missing SSH files."))
         return
     if action in ("create", "bootstrap"):
         if not config.path(name).exists():
@@ -331,6 +337,8 @@ def execute(name, action, args):
         return manage_agents(cfg, args)
     if action in ("setup", "bootstrap"):
         return finish_setup(cfg, shortcuts=action == "bootstrap")
+    if action == "agents" and args.op == "sync" and ws.state_dir(name).is_dir():
+        config.write_private(ws.state_dir(name) / "pending-sync", "")
     remote.start(name, connect=True)
     if action == "agents":
         manage_agents(cfg, args)
@@ -343,11 +351,21 @@ def execute(name, action, args):
 
 def finish_setup(cfg, *, shortcuts=True):
     name = cfg["name"]
+    directory = ws.state_dir(name)
+    setup = directory / "pending-setup"
+    integration = directory / "pending-install"
+    if shortcuts and directory.is_dir():
+        config.write_private(setup, "")
     remote.start(name, connect=True)
     remote.setup(cfg)
+    if setup.is_file():
+        config.write_private(integration, "")
+        setup.unlink()
+    (directory / "pending-sync").unlink(missing_ok=True)
     if shortcuts:
         install.install_ssh(cfg)
         install.launcher()
+        integration.unlink(missing_ok=True)
         print(_("Ready. Run spair -m {name} for a terminal or spair -m {name} desktop.").format(name=name))
 
 

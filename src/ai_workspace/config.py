@@ -31,7 +31,8 @@ _MAX_BYTES = 65536
 
 def valid_name(name):
     if not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9-]{0,38}[a-z0-9]|[a-z]", name):
-        raise ValueError(_("Invalid name. Use 1 to 40 lowercase letters, digits or hyphens."))
+        raise ValueError(_("Use 1–40 characters (a–z, 0–9 and hyphens). Start with a letter and end with a "
+                           "letter or digit."))
     if name == "admin" or name.endswith("-admin"):
         raise ValueError(_("This name is reserved for administrator SSH aliases."))
     return name

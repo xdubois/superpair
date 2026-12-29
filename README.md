@@ -32,8 +32,8 @@ The script uses Cosign to verify the latest stable package against checksums sig
 Open **SuperPair** from the app menu or type `spair`. The first launch opens the [VM creation window](assets/new-machine.png).
 
 1. Give your VM a name, such as `studio`. Keep the preselected tools or choose a smaller set.
-2. Check **Resources** and **Sharing with the host**. Select **Create VM** and confirm **Create and install**. Setup downloads several gigabytes, installs the desktop and development tools, and runs checks.
-3. Select **Open terminal** to start working. For the graphical session, use **Open desktop** and sign in as `dev` with the initial password under **Desktop password**. Sign in to the agents you use inside the VM.
+2. Check **Resources** and **Sharing with this computer**. Select **Create VM** and confirm **Create and install**. Setup downloads several gigabytes, installs the desktop and development tools, and runs checks.
+3. Select **Open terminal** to start working. For the graphical session, use **Open desktop** and sign in as `dev` with the initial password under **Initial password**. Sign in to the agents you use inside the VM.
 
 **Working headless?** Run `spair new` from your terminal to create and select your first VM, named `studio`. For software rendering from the start, use `spair new --no-3d`. To install just Claude Code alongside the desktop and core tools, add `--agents claude`. You can start working over SSH without opening a desktop window.
 
@@ -75,13 +75,13 @@ To save a restore point, shut down the VM and take a snapshot from the app. Snap
 
 Automatic mode tries available GPUs with VirtIO and VirGL. If none work, the VM starts with software rendering. A GPU you select explicitly must work. SuperPair keeps the SPICE console local in both modes.
 
-To switch an existing VM, choose **Settings → Graphics card → Software rendering** or run `spair gpu set software`. Use `spair gpu set auto` to restore automatic selection. Changes take effect on the next cold start. Run `spair gpu retry` to retry previously failed GPUs.
+To switch an existing VM, choose **Machine settings → Graphics card → Software rendering** or run `spair gpu set software`. Use `spair gpu set auto` to restore automatic selection. Changes take effect on the next cold start. Run `spair gpu retry` to retry previously failed GPUs.
 
 `spair doctor` reports the graphics configuration without starting the VM. `spair check` starts it if needed, tests the desktop and tools and checks hardware 3D when active, even without a desktop login.
 
 ## What's installed
 
-Start with the defaults and add more apps later in **Agents, apps and updates**.
+Start with the defaults and add more apps later in **Software and updates**.
 
 | Category | Inside the VM |
 | --- | --- |
@@ -93,7 +93,7 @@ Start with the defaults and add more apps later in **Agents, apps and updates**.
 
 New VMs start with all eight options selected. You can select each tool independently. To use Codex on the desktop, open **ChatGPT** in GNOME and select **Codex** in the sidebar. Open **Claude** for Claude Desktop or **Antigravity App** for Google's desktop client. Antigravity App works independently of Antigravity CLI (`agy`) and Antigravity IDE. Sign in inside the VM.
 
-Existing VMs keep their selections. To add a desktop app, open **Agents, apps and updates**, select it and click **Apply changes**. Each app uses its publisher’s signed APT repository. Deselecting an app and applying the change stops managed updates and keeps the installed app and its data.
+Existing VMs keep their selections. To add a desktop app, open **Software and updates**, select it and click **Apply changes**. Each app uses its publisher’s signed APT repository. Deselecting an app and applying the change stops managed updates and keeps the installed app and its data.
 
 <details>
 <summary>Advanced tool selection and updates</summary>
@@ -145,7 +145,7 @@ Run `./vendor/bin/sail up -d` and open <http://127.0.0.1:8080> in the VM's brows
 
 ## Move your conversations
 
-Close the agents first. In **Agent history**, choose the VM or **This PC**, select the agents and click **Export…** to save a ZIP on this PC. Choose the destination environment and click **Import…** to open that ZIP. Start the VM only if you are transferring its conversations.
+Close the agents first. In **Transfer conversations…**, choose the VM or **This PC**, select the agents and click **Export…** to save a ZIP on this PC. Choose the destination environment and click **Import…** to open that ZIP. Start the VM only if you are transferring its conversations.
 
 **Only use ZIP files you trust.** They are unencrypted and can contain secrets, code, tool output and Vibe plugins. Importing into a VM can overwrite matching conversation files. On this PC, existing conversations are kept. Project files, accounts and settings stay separate.
 
@@ -192,7 +192,7 @@ Install a newer release to update the host app. The VM's automatic updates cover
 
 ## Troubleshooting
 
-Open **Diagnostics and logs** in the app or run `spair doctor` on your computer. It works even when the VM is off. For recent startup errors, run `spair logs`.
+Open **Diagnostics** in the app or run `spair doctor` on your computer. It works even when the VM is off. For recent startup errors, run `spair logs`.
 
 If libvirt denies access, check `virsh -c qemu:///system list --all` as your regular user. After a change to your group memberships, sign out and back in.
 

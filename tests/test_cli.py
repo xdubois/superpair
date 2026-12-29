@@ -185,9 +185,34 @@ class CommandLine(unittest.TestCase):
             self.cli("config", "edit")
         self.assertEqual(original, path.read_bytes())
 
+    def test_recovery_tracks_the_last_incomplete_stage(self):
+        state = ws.state_dir()
+        state.mkdir(parents=True)
+        self.assertEqual(ws.pending_step(ws.NAME, "missing"), "partial")
+        self.assertIsNone(ws.pending_step(ws.NAME, "running"))
+        with patch.object(remote, "start"), patch.object(remote, "setup", side_effect=RuntimeError):
+            with self.assertRaises(RuntimeError):
+                cli.finish_setup(config.load())
+        self.assertEqual(ws.pending_step(ws.NAME, "running"), "setup")
+        with patch.object(remote, "start"), patch.object(remote, "setup"):
+            self.cli("setup")
+        self.assertEqual(ws.pending_step(ws.NAME, "running"), "install")
+        (state / "known_hosts").touch()
+        with patch.object(install, "launcher"), patch.object(install, "install_ssh"):
+            self.cli("install")
+        self.assertIsNone(ws.pending_step(ws.NAME, "running"))
+        with patch.object(remote, "start", side_effect=RuntimeError):
+            with self.assertRaises(RuntimeError):
+                self.cli("agents", "sync")
+        self.assertEqual(ws.pending_step(ws.NAME, "running"), "sync")
+        with patch.object(remote, "start"), patch.object(remote, "agents"):
+            self.cli("agents", "sync")
+        self.assertIsNone(ws.pending_step(ws.NAME, "running"))
+
     def test_inventory_is_read_only(self):
         info = {k: None for k in config.AGENTS}
         info["codex"] = "1.2.3"
+        info["opencode"] = False
         info.update({"chatgpt": "26.1218.102019", "antigravity-app": "2.43.1"})
         with patch.object(remote, "start") as start, patch.object(machines, "inspect",
                 side_effect=[{"state": "running"}, {"state": "shut off"}]), \
@@ -197,7 +222,7 @@ class CommandLine(unittest.TestCase):
             self.assertEqual([row["name"] for row in rows], list(config.AGENTS))
             for row in rows:
                 version = info[row["name"]]
-                self.assertEqual(row["version"], version)
+                self.assertEqual(row["version"], version or None)
                 self.assertEqual(row["installed"], version is not None)
             with self.assertRaises(RuntimeError):
                 self.cli("agents", "list", "--json")
