@@ -86,6 +86,7 @@ class Removal(unittest.TestCase):
 
     def test_require_target_and_exact_confirmation(self):
         for args in (["delete", "--confirm", "lab"], ["-m", "lab", "delete", "--conf", "lab"],
+                     ["-m", "other", "delete", "lab"], ["delete", "lab", "-m", "other"],
                      ["-m", "lab", "delete", "--yes"], ["-m", "lab", "delete", "--dry-run", "--confirm", "lab"]):
             with self.assertRaises(SystemExit):
                 cli.main(args)
@@ -102,6 +103,21 @@ class Removal(unittest.TestCase):
                 self.assertRaises(ValueError):
             cli.main(["-m", "lab", "delete"])
         self.assert_untouched()
+
+    def test_active_vm_still_requires_typing_its_name(self):
+        with patch("sys.stdin.isatty", return_value=True), patch("builtins.input", return_value="other"), \
+                patch.object(removal.machines, "require_off") as check, self.assertRaises(ValueError):
+            cli.main(["delete"])
+        check.assert_called_once_with("lab")
+        self.rw.assert_not_called()
+        self.assert_untouched()
+
+    def test_positional_name_and_default_preview(self):
+        for args in (["delete", "lab", "--dry-run"], ["delete", "--dry-run"]):
+            cli.main(args)
+            self.conn.lookupByName.assert_called_with("lab")
+            self.rw.assert_not_called()
+            self.assert_untouched()
 
     def test_prompt_is_bound_to_original_uuid(self):
         with patch("sys.stdin.isatty", return_value=True), patch("builtins.input", return_value="lab"), \
@@ -195,7 +211,7 @@ class Removal(unittest.TestCase):
         self.net.destroy.assert_not_called()
 
     def test_forget_last_machine_and_keep_shared_files(self):
-        cli.main(["-m", "lab", "delete", "--confirm", "lab", "--uuid", "test-uuid"])
+        cli.main(["delete", "lab", "--confirm", "lab", "--uuid", "test-uuid"])
         self.dom.undefineFlags.assert_called_once_with(libvirt.VIR_DOMAIN_UNDEFINE_SNAPSHOTS_METADATA)
         self.net.destroy.assert_called_once()
         self.net.undefine.assert_called_once()

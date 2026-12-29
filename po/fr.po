@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SuperPair 1.0\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-29 21:03+0100\n"
+"POT-Creation-Date: 2026-12-29 21:19+0100\n"
 "PO-Revision-Date: 2026-12-28 19:13+0000\n"
 "Last-Translator: SuperPair contributors\n"
 "Language: fr\n"
@@ -49,6 +49,10 @@ msgstr "%(prog)s : erreur : %(message)s\n"
 #, python-format
 msgid "%(prog)s: warning: %(message)s\n"
 msgstr "%(prog)s : avertissement : %(message)s\n"
+
+#: src/ai_workspace/cli.py
+msgid "--json requires --check."
+msgstr "--json nécessite --check."
 
 #: src/ai_workspace/launcher.py
 msgid "."
@@ -202,6 +206,11 @@ msgstr "Automatique"
 #: src/ai_workspace/ui_preferences.py
 msgid "Automatic updates"
 msgstr "Mises à jour automatiques"
+
+#: src/ai_workspace/remote.py
+#, python-brace-format
+msgid "Available: {version}"
+msgstr "Version disponible : {version}"
 
 #: src/ai_workspace/launcher.py
 msgid "Average usage across virtual CPUs"
@@ -678,8 +687,8 @@ msgid "GPU selection saved. The change takes effect on the next cold start."
 msgstr "GPU enregistré. Le changement prendra effet au prochain démarrage à froid."
 
 #: src/ai_workspace/cli.py
-msgid "Give the machine name once, with new or with -m."
-msgstr "Indiquez le nom de la machine une seule fois, avec new ou avec -m."
+msgid "Give the machine name only once, as an argument or with -m."
+msgstr "Indiquez le nom de la machine une seule fois, en argument ou avec -m."
 
 #: src/ai_workspace/diagnostics.py src/ai_workspace/ui_preferences.py
 msgid "Graphics card"
@@ -883,8 +892,10 @@ msgid "Machine settings"
 msgstr "Réglages de la machine"
 
 #: src/ai_workspace/cli.py
-msgid "Manage local Ubuntu VMs with SuperPair."
-msgstr "Gérer des machines Ubuntu locales avec SuperPair."
+msgid "Manage local Ubuntu VMs with SuperPair. Use the default VM or name one, e.g. spair status lab."
+msgstr ""
+"Gérez vos VM Ubuntu locales avec SuperPair. Utilisez la VM par défaut ou précisez son nom, par "
+"exemple spair status lab."
 
 #: src/ai_workspace/machines.py
 msgid "Manage this external VirtioFS share in virt-manager."
@@ -989,10 +1000,6 @@ msgstr "Aucun instantané enregistré"
 msgid "No shared folders"
 msgstr "Aucun dossier partagé"
 
-#: src/ai_workspace/ui_preferences.py
-msgid "No update in APT cache"
-msgstr "Aucune mise à jour dans le cache APT"
-
 #: src/ai_workspace/launcher.py
 msgid "Not created"
 msgstr "À créer"
@@ -1001,7 +1008,7 @@ msgstr "À créer"
 msgid "Not created yet."
 msgstr "Pas encore créée."
 
-#: src/ai_workspace/ui_preferences.py
+#: src/ai_workspace/remote.py
 msgid "Not installed"
 msgstr "Non installé"
 
@@ -1250,6 +1257,10 @@ msgstr "Tout sélectionner"
 msgid "Select at least one agent."
 msgstr "Sélectionnez au moins un agent."
 
+#: src/ai_workspace/cli.py
+msgid "Select at least one tool in Software and updates first."
+msgstr "Sélectionnez d’abord un outil dans « Logiciels et mises à jour »."
+
 #: src/ai_workspace/launcher.py
 msgid "Select dev in Ubuntu and click the empty password field. The password goes to the focused field."
 msgstr ""
@@ -1463,8 +1474,8 @@ msgid "Specify a command to run inside the VM."
 msgstr "Indiquez la commande à exécuter dans la VM."
 
 #: src/ai_workspace/cli.py
-msgid "Specify the machine explicitly with spair -m NAME delete."
-msgstr "Indiquez la machine à supprimer avec spair -m NOM delete."
+msgid "Specify the VM twice, e.g. spair delete lab --confirm lab."
+msgstr "Indiquez deux fois le nom de la VM, par exemple spair delete lab --confirm lab."
 
 #: src/ai_workspace/launcher.py
 msgid "Start and open desktop"
@@ -1544,6 +1555,10 @@ msgstr "Système"
 #: src/ai_workspace/cli.py
 msgid "TEXT"
 msgstr "TEXTE"
+
+#: src/ai_workspace/cli.py
+msgid "TOOL"
+msgstr "OUTIL"
 
 #: src/ai_workspace/ui_preferences.py
 msgid "Text copied on either computer can be read on the other."
@@ -1855,7 +1870,7 @@ msgstr "Machine non reconnue ({name}). Vérifier le disque et le réseau dans li
 msgid "Unsupported snapshot name"
 msgstr "Nom d’instantané non pris en charge"
 
-#: src/ai_workspace/ui_preferences.py
+#: src/ai_workspace/remote.py
 msgid "Up to date"
 msgstr "À jour"
 
@@ -1867,7 +1882,16 @@ msgstr "Mettre à jour"
 msgid "Update agents and apps?"
 msgstr "Mettre à jour les agents et applications ?"
 
-#: src/ai_workspace/cli.py src/ai_workspace/ui_preferences.py
+#: src/ai_workspace/cli.py
+msgid ""
+"Update all selected tools in the VM or specify one. Starts the VM if needed. Use --check on a "
+"running VM to see available versions without installing."
+msgstr ""
+"Mettez à jour tous les outils sélectionnés dans la VM ou précisez un outil. La VM démarre si "
+"nécessaire. Sur une VM en marche, utilisez --check pour voir les versions disponibles sans rien "
+"installer."
+
+#: src/ai_workspace/remote.py
 msgid "Update check unavailable"
 msgstr "Vérification indisponible"
 
@@ -1927,11 +1951,11 @@ msgstr "Utiliser init pour créer une autre machine."
 
 #: src/ai_workspace/cli.py
 msgid ""
-"Use spair -m NAME delete. Type the name to delete the VM, disk, snapshots, settings and SSH "
-"access. Shared folders on this computer are kept."
+"Use spair delete NAME. Type the name to delete the VM, disk, snapshots, settings and SSH access. "
+"Shared folders on this computer are kept."
 msgstr ""
-"Utilisez spair -m NOM delete. Saisissez le nom pour supprimer la machine, son disque, ses "
-"instantanés, ses réglages et ses accès SSH. Les dossiers partagés sur ce poste sont conservés."
+"Utilisez spair delete NOM. Saisissez le nom pour supprimer la VM, le disque, les instantanés, les"
+" paramètres et les accès SSH. Les dossiers partagés sur cet ordinateur sont conservés."
 
 #: src/ai_workspace/config.py
 #, python-brace-format
@@ -1949,6 +1973,10 @@ msgstr "Machine configurée"
 #: src/ai_workspace/diagnostics.py
 msgid "VM missing. Check libvirt before reusing its files."
 msgstr "VM introuvable. Vérifiez libvirt avant de réutiliser ses fichiers."
+
+#: src/ai_workspace/cli.py
+msgid "VM name (default: active VM)"
+msgstr "nom de la VM (par défaut, la VM active)"
 
 #: src/ai_workspace/launcher.py
 msgid "VM started"
@@ -1976,7 +2004,7 @@ msgstr "Configuration valide"
 msgid "Validate and save"
 msgstr "Valider et enregistrer"
 
-#: src/ai_workspace/cli.py src/ai_workspace/ui_preferences.py
+#: src/ai_workspace/cli.py src/ai_workspace/remote.py
 msgid "Version unavailable"
 msgstr "Version indisponible"
 
@@ -2097,8 +2125,8 @@ msgid "automatic update frequency"
 msgstr "fréquence des mises à jour automatiques"
 
 #: src/ai_workspace/cli.py
-msgid "check selected tools against registries and the VM’s APT cache"
-msgstr "vérifier les mises à jour des outils sélectionnés dans les registres et le cache APT de la machine"
+msgid "check public registries and signed desktop app repositories"
+msgstr "consulter les registres publics et les dépôts signés des applications de bureau"
 
 #: src/ai_workspace/cli.py
 msgid "check the settings and shared folder paths"
@@ -2290,6 +2318,11 @@ msgid "number of lines (1 to 500, default: 80)"
 msgstr "nombre de lignes (1 à 500, 80 par défaut)"
 
 #: src/ai_workspace/cli.py
+#, python-brace-format
+msgid "one of {tools}"
+msgstr "un outil parmi {tools}"
+
+#: src/ai_workspace/cli.py
 msgid "open the SuperPair app"
 msgstr "ouvrir l’application SuperPair"
 
@@ -2306,12 +2339,16 @@ msgid "options"
 msgstr "options"
 
 #: src/ai_workspace/cli.py
-msgid "permanently delete a powered-off VM with -m NAME"
-msgstr "supprimer définitivement une machine éteinte avec -m NOM"
+msgid "permanently delete a powered-off VM after confirmation"
+msgstr "supprimer définitivement une VM éteinte après confirmation"
 
 #: argparse
 msgid "positional arguments"
 msgstr "arguments positionnels"
+
+#: src/ai_workspace/cli.py
+msgid "print --check results as JSON"
+msgstr "afficher les résultats de --check en JSON"
 
 #: src/ai_workspace/cli.py
 msgid "print machine-readable results"
@@ -2326,8 +2363,8 @@ msgid "program and arguments, passed directly to the VM"
 msgstr "programme et arguments transmis à la machine"
 
 #: src/ai_workspace/cli.py
-msgid "repeat the exact VM name instead of typing it"
-msgstr "répéter le nom exact de la machine pour éviter la saisie interactive"
+msgid "repeat the explicit VM name to skip the prompt"
+msgstr "répéter le nom de la VM indiquée pour éviter la demande de confirmation"
 
 #: src/ai_workspace/cli.py
 msgid "request a clean shutdown and return immediately"
@@ -2392,6 +2429,10 @@ msgstr "afficher l’état et les ressources au format JSON"
 #: src/ai_workspace/cli.py
 msgid "show activity or boot logs"
 msgstr "afficher le journal d’activité ou de démarrage"
+
+#: src/ai_workspace/cli.py
+msgid "show available versions without installing anything"
+msgstr "afficher les versions disponibles sans rien installer"
 
 #: src/ai_workspace/cli.py
 msgid "show installed versions and the saved selection in a running VM"
@@ -2500,6 +2541,10 @@ msgstr "non géré"
 msgid "unrecognized arguments: %s"
 msgstr "arguments inconnus : %s"
 
+#: src/ai_workspace/cli.py
+msgid "update VM tools or check versions with --check"
+msgstr "mettre à jour les outils de la VM ou vérifier les versions avec --check"
+
 #: argparse
 msgid "usage: "
 msgstr "utilisation : "
@@ -2540,7 +2585,7 @@ msgstr "{agent} · {count} importées · {skipped} ignorées"
 msgid "{cpu} vCPU · {memory} GiB RAM · {disk} GiB disk"
 msgstr "{cpu} vCPU · {memory} Gio de RAM · {disk} Gio de disque"
 
-#: src/ai_workspace/ui_preferences.py
+#: src/ai_workspace/remote.py
 #, python-brace-format
 msgid "{current} → {latest} · Update available"
 msgstr "{current} → {latest} · Mise à jour disponible"
@@ -2589,3 +2634,37 @@ msgstr "{total} Gio"
 #, python-brace-format
 msgid "{used} / {total} GiB"
 msgstr "{used} / {total} Gio"
+
+#~ msgid "Give the machine name once, with new or with -m."
+#~ msgstr "Indiquez le nom de la machine une seule fois, avec new ou avec -m."
+
+#~ msgid "Manage local Ubuntu VMs with SuperPair."
+#~ msgstr "Gérer des machines Ubuntu locales avec SuperPair."
+
+#~ msgid "No update in APT cache"
+#~ msgstr "Aucune mise à jour dans le cache APT"
+
+#~ msgid "Specify the machine explicitly with spair -m NAME delete."
+#~ msgstr "Indiquez la machine à supprimer avec spair -m NOM delete."
+
+#~ msgid ""
+#~ "Use spair -m NAME delete. Type the name to "
+#~ "delete the VM, disk, snapshots, settings and SSH "
+#~ "access. Shared folders on this computer are kept."
+#~ msgstr ""
+#~ "Utilisez spair -m NOM delete. Saisissez le nom "
+#~ "pour supprimer la machine, son disque, ses "
+#~ "instantanés, ses réglages et ses accès SSH. Les "
+#~ "dossiers partagés sur ce poste sont conservés."
+
+#~ msgid "check selected tools against registries and the VM’s APT cache"
+#~ msgstr ""
+#~ "vérifier les mises à jour des outils sélectionnés"
+#~ " dans les registres et le cache APT de la"
+#~ " machine"
+
+#~ msgid "permanently delete a powered-off VM with -m NAME"
+#~ msgstr "supprimer définitivement une machine éteinte avec -m NOM"
+
+#~ msgid "repeat the exact VM name instead of typing it"
+#~ msgstr "répéter le nom exact de la machine pour éviter la saisie interactive"

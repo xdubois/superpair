@@ -288,6 +288,17 @@ def check():
                                  update_available=None)])
             assert "1.2.3 → 1.3.0" in agent.agents["codex"].get_subtitle()
             assert _("Update check unavailable") in agent.agents["claude"].get_subtitle()
+            agent.versions([dict(name="chatgpt", enabled=False, installed=False, version=None,
+                                 latest="26.1218.1", update_available=None),
+                            dict(name="claude-desktop", enabled=True, installed=True, version="2.0",
+                                 latest="2.1", update_available=True),
+                            dict(name="antigravity-app", enabled=True, installed=True, version="2.43.1",
+                                 latest="2.43.1", update_available=False)])
+            assert _("Not installed") in agent.agents["chatgpt"].get_subtitle()
+            assert "26.1218.1" in agent.agents["chatgpt"].get_subtitle()
+            assert "2.0 → 2.1" in agent.agents["claude-desktop"].get_subtitle()
+            assert agent.agents["claude-desktop"].has_css_class("accent")
+            assert _("Up to date") in agent.agents["antigravity-app"].get_subtitle()
             agent.refresh.emit("clicked")
             spin()
             assert agent.refresh.get_sensitive() and agent.agents["codex"].get_subtitle() == "1.2.3"
@@ -307,7 +318,7 @@ def check():
             dialog.force_close()
             agent.force_close()
             spin()
-            for name in ("chatgpt", "antigravity-app"):
+            for name in ("chatgpt", "claude-desktop", "antigravity-app"):
                 agent = open_sheet(Agents)
                 agent.update(name)
                 dialog = window.get_visible_dialog()

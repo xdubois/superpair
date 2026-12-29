@@ -35,12 +35,22 @@ def arguments(argv):
     argv = sys.argv[1:] if argv is None else argv
     parser = HelpParser(
         prog="spair", allow_abbrev=False,
-        description=_("Manage local Ubuntu VMs with SuperPair."),
+        description=_("Manage local Ubuntu VMs with SuperPair. Use the default VM or name one, e.g. spair status lab."),
         epilog=_("Run spair to set up your first VM or open a shell. Without a display, use spair new for "
                  "initial setup."))
     parser.add_argument("--version", action="version", version=f"SuperPair {ws.VERSION}",
                         help=_("show the application version"))
-    parser.add_argument("-m", "--machine", metavar=_("NAME"), help=_("machine to use for this command"))
+
+    def machine_option(group, dest):
+        group.add_argument("-m", "--machine", dest=dest, action="append", metavar=_("NAME"),
+                           help=_("machine to use for this command"))
+
+    def vm_command(group, hint=None):
+        machine_option(group, "local_machine")
+        group.add_argument("target", nargs="?", metavar=_("NAME"), help=hint or _("VM name (default: active VM)"))
+        return group
+
+    machine_option(parser, "machine")
     parser.add_argument("--help-all", action="help", help=_("show setup, hardware and maintenance commands too"))
     actions = parser.add_subparsers(dest="action", metavar=_("command"), title=_("Commands"))
 
@@ -54,35 +64,47 @@ def arguments(argv):
             options["help"] = help_text
         return actions.add_parser(name, description=help_text, allow_abbrev=False, **options)
 
-    command(actions, "shell", _("start if needed and open a shell as dev"), aliases=["ssh"])
+    shell = vm_command(command(actions, "shell", _("start if needed and open a shell as dev")))
+    # Keep the old spelling callable without listing it in the command menu.
+    vm_command(actions.add_parser("ssh", description=shell.description, allow_abbrev=False))
     run = command(actions, "run", _("run a program in the VM"),
                   description=_("Run a program as dev in the VM. Try spair run python3 --version."))
     run.add_argument("-C", "--cwd", metavar=_("DIR"), help=_("working directory inside the VM"))
     run.add_argument("command", nargs=argparse.REMAINDER, metavar=_("COMMAND"),
                      help=_("program and arguments, passed directly to the VM"))
-    command(actions, "desktop", _("start if needed and open the Ubuntu desktop"))
+    vm_command(command(actions, "desktop", _("start if needed and open the Ubuntu desktop")))
     command(actions, "gui", _("open the SuperPair app"))
     new = command(actions, "new", _("create, install and select a VM"),
                   description=_("Create and select a VM. Downloads several GB. Clipboard sharing and file "
                                 "transfers are enabled by default."))
-    new.add_argument("name", nargs="?", metavar=_("NAME"), help=_("the first VM defaults to studio"))
+    vm_command(new, _("the first VM defaults to studio"))
     command(actions, "list", _("list configured machines and mark the default with *"))
-    command(actions, "use", _("set the default machine")).add_argument("name", metavar=_("NAME"))
-    command(actions, "status", _("show VM state and resources as JSON"))
-    command(actions, "start", _("start or resume the VM and finish pending changes"))
-    command(actions, "stop", _("request a clean shutdown and return immediately"))
-    remove = command(actions, "delete", _("permanently delete a powered-off VM with -m NAME"),
-                     description=_("Use spair -m NAME delete. Type the name to delete the VM, disk, snapshots, "
-                                   "settings and SSH access. Shared folders on this computer are kept."))
+    command(actions, "use", _("set the default machine")).add_argument("target", metavar=_("NAME"))
+    vm_command(command(actions, "status", _("show VM state and resources as JSON")))
+    vm_command(command(actions, "start", _("start or resume the VM and finish pending changes")))
+    vm_command(command(actions, "stop", _("request a clean shutdown and return immediately")))
+    update = command(actions, "update", _("update VM tools or check versions with --check"),
+                     description=_("Update all selected tools in the VM or specify one. Starts the VM if needed. "
+                                   "Use --check on a running VM to see available versions without installing."))
+    machine_option(update, "local_machine")
+    update.add_argument("agent", nargs="?", choices=config.AGENTS, metavar=_("TOOL"),
+                        help=_("one of {tools}").format(tools=", ".join(config.AGENTS)))
+    update.add_argument("--check", dest="check_updates", action="store_true",
+                        help=_("show available versions without installing anything"))
+    update.add_argument("--json", action="store_true", help=_("print --check results as JSON"))
+    remove = vm_command(command(actions, "delete", _("permanently delete a powered-off VM after confirmation"),
+                                description=_("Use spair delete NAME. Type the name to delete the VM, disk, snapshots, "
+                                              "settings and SSH access. Shared folders on this computer are kept.")))
     choice = remove.add_mutually_exclusive_group()
     choice.add_argument("--dry-run", action="store_true", help=_("check the target without deleting anything"))
-    choice.add_argument("--confirm", metavar=_("NAME"), help=_("repeat the exact VM name instead of typing it"))
+    choice.add_argument("--confirm", metavar=_("NAME"), help=_("repeat the explicit VM name to skip the prompt"))
     remove.add_argument("--uuid", help=_("require this libvirt UUID as well as the name"))
     doctor = command(actions, "doctor", _("diagnose problems without starting the VM"),
                      description=_("Check this computer and the selected VM. Running VMs are queried as dev. "
                                    "Errors return exit code 1. Warnings and skipped checks alone return 0."))
+    vm_command(doctor)
     doctor.add_argument("--json", action="store_true", help=_("print machine-readable results"))
-    logs = command(actions, "logs", _("show activity or boot logs"))
+    logs = vm_command(command(actions, "logs", _("show activity or boot logs")))
     logs.add_argument("--source", choices=("app", "libvirt", "guest"), default="app",
                       help=_("default: app. Guest logs require a running VM and use the ops account."))
     logs.add_argument("-n", "--lines", type=int, default=80, help=_("number of lines (1 to 500, default: 80)"))
@@ -98,9 +120,12 @@ def arguments(argv):
         "password": _("show the initial password for dev in a terminal"),
         "admin": _("start if needed and open a shell as ops with passwordless sudo inside the VM"),
     }.items():
-        advanced(name, help_text)
+        sub = advanced(name, help_text)
+        if name != "templates":
+            vm_command(sub)
     bootstrap = advanced("bootstrap", _("create the VM if needed, configure and check it, then install host "
                                         "shortcuts"))
+    vm_command(bootstrap)
     bootstrap.add_argument("--new-only", action="store_true",
                            help=_("stop if a VM with this name already exists"))
     gpu = advanced("gpu", _("view or select the GPU for 3D rendering")).add_subparsers(
@@ -110,6 +135,7 @@ def arguments(argv):
         "mode", help=_("auto, power-save, software or a PCI ID"))
     command(gpu, "retry", _("retry GPUs on the next VM start"))
     init = advanced("init", _("save settings only. Use spair -m NAME bootstrap --new-only to install"))
+    vm_command(init)
     for creation in (new, init):
         creation.add_argument("--template", choices=config.templates(), default=config.DEFAULT_TEMPLATE)
         creation.add_argument("--no-3d", action="store_true", help=_("use software rendering without a GPU"))
@@ -123,7 +149,7 @@ def arguments(argv):
         creation.add_argument("--updates", choices=("off", "daily", "weekly"), help=_("automatic update frequency"))
     selection = advanced("machines", _("list and select machines")).add_subparsers(dest="op", required=True)
     command(selection, "list", _("list machine names, including the original default name"))
-    command(selection, "use", _("set the default machine")).add_argument("name", metavar=_("NAME"))
+    command(selection, "use", _("set the default machine")).add_argument("target", metavar=_("NAME"))
     conf = advanced("config", _("manage YAML settings and virtual hardware")).add_subparsers(
         dest="op", required=True)
     for name, text in {
@@ -140,7 +166,7 @@ def arguments(argv):
     inventory = command(agents, "list", _("show installed versions and the saved selection in a running VM"))
     inventory.add_argument("--json", action="store_true", help=_("print machine-readable results"))
     inventory.add_argument("--check-updates", action="store_true",
-                           help=_("check selected tools against registries and the VM’s APT cache"))
+                           help=_("check public registries and signed desktop app repositories"))
     command(agents, "sync", _("start if needed, install selected tools and apply the schedule. "
                               "Deselected tools and data are kept"))
     command(agents, "update", _("start if needed and update one selected tool or all selected tools")).add_argument(
@@ -171,10 +197,20 @@ def arguments(argv):
             args.command.pop(0)
         if not args.command or not args.command[0]:
             run.error(_("Specify a command to run inside the VM."))
-    if args.action == "new" and args.machine is not None and args.name is not None:
-        parser.error(_("Give the machine name once, with new or with -m."))
-    if args.action == "delete" and not args.machine:
-        remove.error(_("Specify the machine explicitly with spair -m NAME delete."))
+    names = (args.machine or []) + (getattr(args, "local_machine", None) or [])
+    if getattr(args, "target", None) is not None:
+        names.append(args.target)
+    if len(names) > 1:
+        parser.error(_("Give the machine name only once, as an argument or with -m."))
+    args.machine = names[0] if names else None
+    if args.action == "delete" and args.confirm is not None and not args.machine:
+        remove.error(_("Specify the VM twice, e.g. spair delete lab --confirm lab."))
+    if args.action == "update":
+        if args.json and not args.check_updates:
+            update.error(_("--json requires --check."))
+        # Reuse the same operations and activity records as the software panel.
+        args.action = "agents"
+        args.op = "list" if args.check_updates else "update"
     return args
 
 
@@ -229,7 +265,7 @@ def configuration(name, op):
 
 def manage_agents(cfg, args):
     if args.op == "list":
-        rows = remote.inventory(cfg)
+        rows = remote.inventory(cfg, getattr(args, "agent", None))
         if args.check_updates:
             remote.check_updates(cfg, rows)
         if args.json:
@@ -237,13 +273,11 @@ def manage_agents(cfg, args):
         else:
             for row in rows:
                 status = _("managed") if row["enabled"] else _("unmanaged")
-                unknown = _("Version unavailable") if row["installed"] else _("not installed")
-                version = row["version"] or unknown
-                if row.get("update_available"):
-                    version += " → " + row["latest"]
-                elif args.check_updates and row["enabled"] and row["version"] and not row.get("latest"):
-                    version += " · " + _("Update check unavailable")
-                print(row["name"], version, status)
+                if args.check_updates:
+                    print(f'{row["name"]:<16} {remote.version_status(row)} · {status}')
+                else:
+                    unknown = _("Version unavailable") if row["installed"] else _("not installed")
+                    print(row["name"], row["version"] or unknown, status)
     elif args.op == "sync":
         pending = ws.state_dir(cfg["name"]) / "pending-sync"
         remote.agents(cfg, "install")
@@ -255,7 +289,7 @@ def manage_agents(cfg, args):
 def main(argv=None):
     args = arguments(argv)
     action = args.action
-    target = args.name if action == "new" and args.name is not None else args.machine
+    target = args.machine
     if action == "new" and target is None:
         if config.configured_names():
             raise ValueError(_("Choose a name for the new VM. Run spair new NAME."))
@@ -310,7 +344,7 @@ def execute(name, action, args):
         return print(*config.templates(), sep="\n")
     if action in ("machines", "list", "use"):
         if action == "use" or getattr(args, "op", None) == "use":
-            return config.set_active(args.name)
+            return config.set_active(name)
         active = config.active_name()
         names = config.machine_names() if action == "machines" else config.configured_names()
         for machine in names:
@@ -444,6 +478,11 @@ def execute(name, action, args):
         if machines.inspect(name)["state"] != "running":
             raise RuntimeError(_("Start the VM to check installed versions."))
         return manage_agents(cfg, args)
+    if action == "agents" and args.op == "update":
+        # Reject an unselected tool before starting a stopped VM.
+        remote.selected(cfg, args.agent)
+        if not any(cfg["agents"].values()):
+            raise ValueError(_("Select at least one tool in Software and updates first."))
     if action in ("setup", "bootstrap"):
         return finish_setup(cfg, shortcuts=action == "bootstrap")
     if action == "agents" and args.op == "sync" and ws.state_dir(name).is_dir():

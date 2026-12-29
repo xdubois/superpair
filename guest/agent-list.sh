@@ -60,6 +60,7 @@ if [[ "${BASH_SOURCE[0]:-$0}" == "$0" ]]; then
     sep=
     printf '{'
     for agent in "${agent_names[@]}" chatgpt claude-desktop antigravity-app; do
+        [[ $# == 0 || "${1:-}" == "$agent" ]] || continue
         printf '%s"%s":' "$sep" "$agent"
         probe=desktop_version
         if [[ ",$default_agents," == *",$agent,"* ]]; then probe=agent_version; fi

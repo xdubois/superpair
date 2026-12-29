@@ -138,6 +138,8 @@ esac""",
                              {"codex": "2.12.5", "claude": None, "vibe": None,
                               "opencode": False, "gemini": "1.6.4", "chatgpt": "26.1.2-1",
                               "claude-desktop": None, "antigravity-app": "26.1.2-1"})
+            result = subprocess.check_output(["bash", script, "chatgpt"], env={"HOME": tmp}, text=True)
+            self.assertEqual(json.loads(result), {"chatgpt": "26.1.2-1"})
 
     @unittest.skipUnless(shutil.which("jq"), "Install jq to simulate Google's release manifest")
     @unittest.skipIf(os.geteuid() == 0, "Agent hooks intentionally refuse root")

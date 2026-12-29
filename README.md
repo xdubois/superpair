@@ -53,7 +53,9 @@ spair run python3 --version
 
 Use `spair` for an interactive shell as `dev`. From a second host terminal, `spair desktop` opens the same VM graphically. Both commands start it if necessary. Sign in to optional tools inside the VM.
 
-`spair` and `superpair` are equivalent. Put `-m NAME` before the command to target one machine without changing the default. Choosing a machine in the panel or running `spair use NAME` also changes the terminal default. Bare `spair` opens the first-run window when no SSH configuration exists. An explicit `spair -m NAME` requests a shell.
+`spair` and `superpair` are equivalent. Commands use the active VM by default. Choose a machine in the panel or run `spair use lab` to change that default. Bare `spair` opens the first-run window when no SSH configuration exists.
+
+For a single command, put the VM name after the action, as in `spair status lab`, `spair start lab` or `spair shell lab`. You can also use `spair -m lab status`. Use `-m NAME` before commands that take other arguments, such as `spair -m lab run pwd` and `spair -m lab update codex`. An explicit `spair -m lab` opens a shell.
 
 `spair run` starts in the VM’s home directory. Pass `-C DIR` before the program to choose an existing directory. Arguments, standard input and exit codes pass through. To pass shell syntax, invoke the VM shell explicitly.
 
@@ -66,10 +68,12 @@ spair run bash -c 'echo "$HOME"'
 | Task | Host command |
 | --- | --- |
 | Open the Ubuntu desktop or manage VMs | `spair desktop` or `spair gui` |
-| Open a shell | `spair`, `spair shell` or `spair ssh` |
+| Open a shell | `spair` or `spair shell` |
 | List machines and select one | `spair list`, then `spair use studio` |
 | Use another VM once | `spair -m lab run pwd` |
 | Inspect or shut down the active VM | `spair status` or `spair stop` |
+| Check available tool versions in a running VM | `spair update --check` |
+| Update all selected tools or just one | `spair update` or `spair update codex` |
 | Diagnose a problem | `spair doctor` or `spair logs` |
 | See all commands, including snapshots and configuration | `spair --help-all` |
 
@@ -94,8 +98,8 @@ spair use lab
 Save your work before requesting shutdown. If the machine is paused, resume it with `spair -m lab start` first. Wait until `status` reports `shut off` before proceeding.
 
 ```bash
-spair -m lab stop
-spair -m lab status
+spair stop lab
+spair status lab
 ```
 
 ```bash
@@ -116,7 +120,7 @@ Only restore a compatible snapshot if you intend to discard subsequent VM change
 1. Shut down the VM and wait for **Off**.
 2. Open **Machine settings → Delete machine…**. Check the name, type it exactly and select **Delete permanently**.
 
-From a terminal, `spair -m lab delete --dry-run` checks the target without making changes. To delete it, run `spair -m lab delete` and type `lab` at the prompt. The command always requires an explicit machine. For unattended use, `--confirm lab` replaces the prompt. You can also require a matching `--uuid` from `spair -m lab status`.
+From a terminal, preview the operation with `spair delete lab --dry-run`. Run `spair delete lab` and type `lab` at the prompt to confirm. With no name, `spair delete` prompts for the active VM’s exact name. For unattended use, specify the target twice with `spair delete lab --confirm lab`. You can also require a matching `--uuid` from `spair status lab`.
 
 SuperPair removes the VM’s private storage, network, filter, settings, SSH keys and aliases, snapshot notes and activity log. It leaves other VMs, the application and the download cache in place. If the default VM is deleted, another configured machine becomes the default. Deleting the last VM brings back the creation wizard.
 
@@ -156,17 +160,29 @@ spair -m desktop-only init --agents chatgpt,claude-desktop,antigravity-app
 spair -m mixed init --agents codex,claude-desktop
 ```
 
-After editing the `agents` section of an existing VM's YAML file, run `spair -m NAME agents sync`. Use `spair -m NAME agents update antigravity-app` to update the desktop app alone, or `spair -m NAME agents update gemini` to update just the CLI.
+After editing the `agents` section of an existing VM's YAML file, run `spair -m NAME agents sync`. Use `spair -m NAME update antigravity-app` to update the desktop app alone, or `spair -m NAME update gemini` to update just the CLI.
 
 In the VM or over SSH, run `fnm install --lts --use` to switch to Node.js LTS or `fnm use system` to return to Ubuntu's version. In a project with a `.nvmrc` or `.node-version`, run `fnm use` to select an installed version.
 
 See the [package list and sources](guest/packages.yml). Run `spair agents list` while the VM is running to compare installed versions with the saved selection. In `--json` output, `enabled` means selected. An installed tool whose version cannot be read has `installed: true` and `version: null`.
 
-Opening **Software and updates** on a running VM also checks for updates. Use **Check for updates** in the header to repeat that check without installing anything. The VM queries the public registries for selected, installed CLI agents. Desktop app versions use the VM’s local signed APT indexes and may lag behind a publisher until APT next refreshes them. An unavailable check leaves the installed version visible. Use `spair agents list --check-updates` for the same comparison. With `--json`, `latest` and `update_available` are null if the comparison is unavailable or skipped.
+### Check and update VM tools
+
+Open **Software and updates** on a running VM or run `spair update --check`. Both show installed and published versions for all eight tools, including those you have yet to select. Use **Check for updates** in the header to repeat the check. The VM queries public registries and reads fresh, signed APT indexes in temporary directories as `dev`. This leaves the VM’s APT configuration and installed software unchanged. If a source is unavailable, the installed version remains visible.
+
+```bash
+spair update --check chatgpt       # check just ChatGPT Desktop
+spair update --check --json        # all tools, machine-readable output
+spair update claude-desktop        # update just Claude Desktop
+spair update                       # update all selected tools in the active VM
+spair -m lab update codex          # update only Codex CLI in lab
+```
+
+The JSON result includes `latest` when the publisher’s version is available. `update_available` is null when either version is unknown. The longer forms `spair agents list --check-updates` and `spair agents update [TOOL]` remain available.
 
 The default weekly schedule covers selected tools, system packages, GitLab CLI and the Rust toolchain. Choose `--updates daily`, `weekly` or `off` at creation. Inside the VM, the persistent systemd timer `aibox-update.timer` runs at midnight (Monday for weekly updates), with up to 30 minutes of randomized delay. A missed run can catch up on the next boot. Check the next run with `systemctl list-timers aibox-update.timer` inside Ubuntu. Ubuntu’s automatic security updates are independent.
 
-Use the button beside a tool to update just that tool, or **Update selected tools** for all selected agents and desktop apps. Both install updates after confirmation and check versions again. The equivalent terminal commands are `spair agents update codex` and `spair agents update`. Manual updates leave the schedule unchanged.
+Use the button beside a tool to update just that tool, or **Update selected tools** for all selected agents and desktop apps. Both ask for confirmation and check versions again. The terminal command `spair update` starts the VM if needed and installs the selected tools’ latest versions directly. Manual updates leave the schedule and the host application unchanged.
 
 </details>
 
