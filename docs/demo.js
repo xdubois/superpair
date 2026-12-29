@@ -48,5 +48,5 @@ function showExample(id) {
 for (const step of steps) {
   step.addEventListener('click', () => showExample(step.dataset.example));
 }
-showExample('shell');
+showExample('desktop');
 document.querySelector('.demo').classList.add('interactive');

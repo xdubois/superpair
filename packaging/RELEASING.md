@@ -12,13 +12,13 @@ Ordinary merges with an unchanged version only run tests. Signing is restricted 
 
 [CI](../.github/workflows/ci.yml) passes the tested package to the release job by artifact ID. It checks repository visibility, refuses existing tags or drafts, verifies the checksums, signs `SHA256SUMS` with Cosign using GitHub OIDC and runs the installer's verification mode before upload. Only this job has token issuance and release write permissions.
 
-Sigstore uses a short-lived certificate for the workflow identity and records the signing event in its public transparency log. No long-lived signing key or passphrase is needed. Keep the certificate identity in [the installer](../docs/install.sh) and [verification instructions](../README.md#verify-a-download) in sync with the upstream repository, branch and workflow path.
+Sigstore uses a short-lived certificate for the workflow identity and records the signing event in its public transparency log. No long-lived signing key or passphrase is needed. Keep the certificate identity in [the installer](../docs/install.sh) and [verification instructions](../GUIDE.md#verify-a-download) in sync with the upstream repository, branch and workflow path.
 
 The draft contains five files. Check for `install.sh`, `SHA256SUMS`, `SHA256SUMS.sigstore.json`, `superpair-amd64.deb` and a versioned copy of the same package. The target is the tested commit. If a job fails, re-run it from Actions. If an upload left an incomplete draft, inspect it before retrying. The workflow never overwrites a draft or publishes automatically. Published tags and assets are immutable. Correct mistakes with a higher version.
 
 ## First launch
 
-Confirm the published stable assets are publicly accessible. Serve the `docs` directory of `main` at `https://superpair.dev` via GitHub Pages. The checkout's `install.sh` points to the same file. Verify the served script against the release manifest and test the installation on a clean Ubuntu host before announcing the URL.
+Confirm the published stable assets are publicly accessible. Serve the `docs` directory of `main` at `https://superpair.dev` via GitHub Pages. The checkout's `install.sh` points to the same file. Verify the served script against the release manifest and test the installation on a clean Ubuntu host before announcing the URL. Remove the preview notices in the README and on the site once the public command works.
 
 ## Host compatibility
 
