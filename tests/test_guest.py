@@ -62,7 +62,12 @@ class GuestScripts(unittest.TestCase):
 
     def test_first_desktop_starts_sharing_and_uses_installed_editor(self):
         script = (GUEST / "desktop.sh").read_text()
-        self.assertLess(script.index("systemctl start spice-vdagentd.socket"), script.index("systemctl start gdm"))
+        greeter = script.index("systemctl start gdm")
+        self.assertLess(script.index("systemctl start spice-vdagentd.socket"), greeter)
+        user = "systemctl --user --machine=superpair@.host "
+        keyring = script.index(user + "start gnome-keyring-daemon.socket")
+        self.assertLess(script.index(user + "daemon-reload"), keyring)
+        self.assertLess(keyring, greeter)
         start = script.index("editor=")
         end = script.index("# The development account", start)
         favorites = script.split("<<KEYBOARD\n", 1)[1].split("\nKEYBOARD", 1)[0]
