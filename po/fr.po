@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SuperPair 1.0\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-29 21:03+0100\n"
+"POT-Creation-Date: 2026-12-29 21:31+0100\n"
 "PO-Revision-Date: 2026-12-28 19:13+0000\n"
 "Last-Translator: SuperPair contributors\n"
 "Language: fr\n"
@@ -190,10 +190,6 @@ msgstr "Appliquez la sélection dans « Logiciels et mises à jour »."
 #: src/ai_workspace/launcher.py
 msgid "Applying settings…"
 msgstr "Application des réglages…"
-
-#: src/ai_workspace/launcher.py
-msgid "Asked Ubuntu to shut down"
-msgstr "Arrêt demandé à Ubuntu"
 
 #: src/ai_workspace/graphics.py
 msgid "Automatic"
@@ -1386,6 +1382,11 @@ msgstr "Arrêter la machine ?"
 #: src/ai_workspace/launcher.py
 msgid "Shutdown"
 msgstr "Arrêt"
+
+#: src/ai_workspace/launcher.py
+#, python-brace-format
+msgid "Shutdown requested for {machine}"
+msgstr "Arrêt demandé pour {machine}"
 
 #: src/ai_workspace/cli.py
 #, python-brace-format
