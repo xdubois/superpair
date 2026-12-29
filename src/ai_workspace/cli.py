@@ -20,7 +20,7 @@ def arguments(argv):
         prog="spair", allow_abbrev=False,
         description=_("SuperPair · A dedicated Ubuntu VM for you and your coding agents."),
         epilog=_("Run spair to open a shell. On first use, spair opens the setup window. "
-                 "Try spair run codex or spair desktop."))
+                 "Try spair run claude or spair desktop."))
     parser.add_argument("--version", action="version", version=f"SuperPair {ws.VERSION}",
                         help=_("show the application version"))
     parser.add_argument("-m", "--machine", metavar=_("NAME"), help=_("machine to use for this command"))
@@ -35,7 +35,7 @@ def arguments(argv):
 
     actions.add_parser("shell", aliases=["ssh"], help=_("open a terminal as dev"))
     run = actions.add_parser("run", allow_abbrev=False, help=_("run a command or agent in the VM"),
-                             description=_("Run a program as dev. Try spair run -C projects/demo codex"))
+                             description=_("Run a program as dev. Try spair run claude"))
     run.add_argument("-C", "--cwd", metavar=_("DIR"), help=_("working directory inside the VM"))
     run.add_argument("command", nargs=argparse.REMAINDER, metavar=_("COMMAND"))
     actions.add_parser("desktop", help=_("open the Ubuntu desktop"))
@@ -54,7 +54,7 @@ def arguments(argv):
         "paths": _("show the machine’s file and volume locations"),
         "create": _("create and start the VM without installing tools"),
         "setup": _("repeat the installation steps and check the VM"),
-        "check": _("test 3D acceleration, the desktop, tools and browsers"),
+        "check": _("check graphics, the desktop, tools and browsers"),
         "settings": _("open the libvirt settings in virt-manager"),
         "password": _("show the initial password for dev in a terminal"),
         "admin": _("open a terminal as ops with sudo access"),
@@ -72,11 +72,12 @@ def arguments(argv):
     logs.add_argument("--source", choices=("app", "libvirt", "guest"), default="app")
     logs.add_argument("-n", "--lines", type=int, default=80, help=_("number of lines (1 to 500)"))
     logs.add_argument("--json", action="store_true", help=_("print machine-readable results"))
-    gpu.add_parser("set").add_argument("mode", help=_("auto, power-save or a PCI ID"))
+    gpu.add_parser("set").add_argument("mode", help=_("auto, power-save, software or a PCI ID"))
     gpu.add_parser("retry", help=_("retry GPUs on the next VM start"))
     init = advanced("init", _("save settings for a new machine"), allow_abbrev=False)
     for creation in (new, init):
         creation.add_argument("--template", choices=config.templates(), default=config.DEFAULT_TEMPLATE)
+        creation.add_argument("--no-3d", action="store_true", help=_("use software rendering without a GPU"))
         creation.add_argument("--dev-sudo", action="store_true",
                               help=_("give dev and its agents passwordless sudo in the new VM"))
         creation.add_argument("--agents", metavar=_("LIST"),
@@ -220,10 +221,10 @@ def execute(name, action, args):
         if args.op == "set":
             if args.mode not in graphics.MODES:
                 graphics.candidates(args.mode)
-            cfg["graphics"]["gpu"] = args.mode
+            cfg["graphics"] = graphics.settings(args.mode)
             config.save(cfg)
             return print(_("GPU selection saved. The change takes effect on the next cold start."))
-        print(_("Configured GPU"), cfg["graphics"]["gpu"], sep="  ")
+        print(_("Configured GPU"), graphics.mode(cfg), sep="  ")
         for card in graphics.devices():
             status = " · " + _("3D initialization failed in libvirt") if graphics.failed(card) else ""
             print(f"{card['id']}  {card['label']}  {card['node']}  {card['driver']}{status}")
@@ -242,6 +243,8 @@ def execute(name, action, args):
         if config.path(name).exists() or (ws.state_dir(name) / "ssh.conf").exists():
             raise ValueError(_("This machine already exists. Use config edit."))
         cfg = config.from_template(args.template, name)
+        if args.no_3d:
+            cfg["graphics"] = graphics.settings("software")
         cfg["security"]["dev_sudo"] = args.dev_sudo
         if args.agents is not None:
             agents = [] if args.agents == "none" else args.agents.split(",")

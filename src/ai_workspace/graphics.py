@@ -1,4 +1,4 @@
-"""Virtio GPU with a host DRM render node. No PCI passthrough or software fallback."""
+"""VirtIO video with optional VirGL acceleration and a local SPICE console."""
 from functools import lru_cache
 from pathlib import Path
 import re
@@ -91,7 +91,19 @@ def retry():
             path.unlink(missing_ok=True)
 
 
+def mode(cfg):
+    return cfg["graphics"]["gpu"] if cfg["graphics"]["acceleration"] else "software"
+
+
+def settings(selection):
+    if selection == "software":
+        return {"gpu": "auto", "acceleration": False}
+    return {"gpu": selection, "acceleration": True}
+
+
 def candidates(mode, cards=None):
+    if mode == "software":
+        return []
     cards = devices() if cards is None else cards
     if mode not in MODES:
         found = [card for card in cards if card["id"] == mode]
@@ -99,10 +111,14 @@ def candidates(mode, cards=None):
             message = _("The selected GPU is unavailable ({mode}). Choose an available GPU or use auto.")
             raise ValueError(message.format(mode=mode))
         return found
-    if not cards:
-        raise RuntimeError(_("No PCI DRM GPU detected in /dev/dri. 3D acceleration is required."))
     order = ("dedicated", "unknown", "integrated") if mode == "auto" else ("integrated", "unknown", "dedicated")
-    return sorted(cards, key=lambda c: (failed(c), order.index(c["kind"]), -c["vram"], c["id"]))
+    return sorted((card for card in cards if not failed(card)),
+                  key=lambda c: (order.index(c["kind"]), -c["vram"], c["id"]))
+
+
+def preferred_node(cfg):
+    cards = candidates(mode(cfg))
+    return cards[0]["node"] if cards else None
 
 
 def render_node(root):
@@ -121,46 +137,70 @@ def current(root, cards=None):
     return dict(id=None, label=node, node=node)
 
 
-def enabled(xml):
+def _display(root):
+    devices = root.findall("./devices/graphics")
+    spice = root.find("./devices/graphics[@type='spice']")
+    model = root.find("./devices/video/model[@type='virtio']")
+    egl = root.find("./devices/graphics[@type='egl-headless']")
+    if (model is None or spice is None or spice.find("listen[@type='none']") is None
+            or len(spice.findall("listen")) != 1 or len(devices) != (2 if egl is not None else 1)):
+        raise RuntimeError(_("VirtIO video requires a local SPICE console without a network port."))
+    return spice, model, egl
+
+
+def accelerated(xml):
+    """Validate the active backend before admitting a running guest or skipping the 3D probe."""
     root = ET.fromstring(xml)
-    return (root.find("./devices/video/model[@type='virtio']/acceleration[@accel3d='yes']") is not None
-            and root.find("./devices/graphics[@type='spice']/listen[@type='none']") is not None
-            and root.find("./devices/graphics[@type='spice']/gl[@enable='yes']") is None
-            and bool(render_node(root)))
+    spice, model, egl = _display(root)
+    if spice.find("gl[@enable='yes']") is None:
+        active = model.find("acceleration[@accel3d='yes']") is not None
+        if active and render_node(root):
+            return True
+        if not active and egl is None:
+            return False
+    raise RuntimeError(_("Inconsistent graphics settings. Shut down the VM and apply its settings."))
 
 
 def enable(xml, node):
-    if not re.fullmatch(r"/dev/dri/renderD[0-9]+", node):
+    """Configure one backend. A null render node means plain VirtIO video."""
+    if node is not None and not re.fullmatch(r"/dev/dri/renderD[0-9]+", node):
         raise ValueError(_("Unexpected DRM device."))
     root = ET.fromstring(xml)
-    spice = root.find("./devices/graphics[@type='spice']")
-    model = root.find("./devices/video/model[@type='virtio']")
-    if model is None or spice is None or spice.find("listen[@type='none']") is None:
-        raise RuntimeError(_("3D acceleration requires VirtIO with a local SPICE display and no public port."))
-    # Render with VirGL in QEMU. Send pixels over local SPICE so the viewer
-    # does not have to import a GPU buffer from a potentially different driver.
+    spice, model, egl = _display(root)
+    # Rendering and local display remain separate even on a multi-GPU host.
     for gl in spice.findall("gl"):
         spice.remove(gl)
-    egl = root.find("./devices/graphics[@type='egl-headless']")
-    if egl is None:
-        egl = ET.SubElement(root.find("devices"), "graphics", type="egl-headless")
-    gl = egl.find("gl")
-    if gl is None:
-        gl = ET.SubElement(egl, "gl")
-    gl.set("rendernode", node)
     accel = model.find("acceleration")
-    if accel is None:
-        accel = ET.SubElement(model, "acceleration")
-    accel.set("accel3d", "yes")
+    if node is None:
+        if egl is not None:
+            root.find("devices").remove(egl)
+        if accel is not None:
+            accel.attrib.pop("accel3d", None)
+            if not accel.attrib:
+                model.remove(accel)
+    else:
+        if egl is None:
+            egl = ET.SubElement(root.find("devices"), "graphics", type="egl-headless")
+        gl = egl.find("gl")
+        if gl is None:
+            gl = ET.SubElement(egl, "gl")
+        gl.set("rendernode", node)
+        if accel is None:
+            accel = ET.SubElement(model, "acceleration")
+        accel.set("accel3d", "yes")
     return ET.tostring(root, encoding="unicode")
 
 
 def ensure(name, node):
     xml = virsh("dumpxml", "--inactive", name)
-    if enabled(xml) and render_node(ET.fromstring(xml)) == node:
-        return
+    try:
+        if accelerated(xml) == (node is not None) and render_node(ET.fromstring(xml)) == node:
+            return
+    except RuntimeError:
+        # A cold start can repair stale GL settings. enable() checks console safety again.
+        pass
     if virsh("domstate", name) != "shut off":
-        raise RuntimeError(_("Shut down the VM to enable 3D acceleration."))
+        raise RuntimeError(_("Shut down the VM to change graphics settings."))
     with tempfile.TemporaryDirectory() as tmp:
         file = Path(tmp) / "domain.xml"
         file.write_text(enable(xml, node))
@@ -191,7 +231,7 @@ def start(name, mode):
                 except OSError:
                     pass
             if index + 1 == len(cards):
-                raise RuntimeError(_("No GPU is compatible with libvirt. {error}").format(error=exc)) from exc
+                break
             message = _("3D initialization failed on {gpu}. Trying {next_gpu}.")
             print(message.format(gpu=card["label"], next_gpu=cards[index + 1]["label"]), file=sys.stderr)
         else:
@@ -202,3 +242,8 @@ def start(name, mode):
                 except OSError:
                     pass
             return
+    if mode != "software":
+        print(_("No compatible GPU available. Using software rendering."), file=sys.stderr)
+    activity.stage(_("Software rendering"))
+    ensure(name, None)
+    virsh("start", name)

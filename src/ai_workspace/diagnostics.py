@@ -97,8 +97,9 @@ def doctor(name):
     add("kvm", _("Hardware virtualization"), "ok" if kvm else "error",
         "" if kvm else _("Check virtualization in the firmware and the KVM kernel modules."))
     try:
-        cards = graphics.candidates(cfg["graphics"]["gpu"] if cfg else "auto")
-        add("gpu", _("Graphics card"), "warning" if graphics.failed(cards[0]) else "ok", cards[0]["label"])
+        mode = graphics.mode(cfg) if cfg else "auto"
+        cards = graphics.candidates(mode)
+        add("gpu", _("Graphics card"), "ok", cards[0]["label"] if cards else _("Software rendering"))
     except ERRORS as exc:
         add("gpu", _("Graphics card"), "error", str(exc))
 
@@ -122,7 +123,7 @@ def doctor(name):
         add("domain", _("Virtual machine"), "ok" if state in ("running", "shut off") else "warning",
             states.get(state, state))
         if not current["accel3d"]:
-            add("3d", _("3D acceleration"), "error", _("Apply graphics settings with the VM off."))
+            add("3d", _("3D acceleration"), "skip", _("Software rendering"))
         if cfg:
             machines.require_dev_sudo(cfg, current["dev_sudo"])
             changes = machines.diff(cfg, current)

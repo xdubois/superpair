@@ -178,7 +178,9 @@ def check():
             type_password.assert_called_once_with("ai-workspace", "test-only")
         live["accel3d"] = False
         window.paint()
-        assert window.notice.get_revealed() and not window.desktop.get_sensitive()
+        assert not window.notice.get_revealed() and window.desktop.get_sensitive()
+        assert window.terminal.get_sensitive() and window.admin.get_sensitive()
+        assert _("Software rendering") in window.subtitle.get_text()
         assert window.diagnostics.get_sensitive()
         with patch.object(window, "sheet") as show:
             window.diagnostics.emit("activated")
@@ -391,7 +393,9 @@ def check():
             assert settings.advanced.get_popover().get_visible()
             settings.advanced.popdown()
             spin()
-            settings.gpu.set_selected(2)
+            settings.gpu.set_selected(settings.gpu_ids.index("software"))
+            assert settings.read_form()["graphics"] == dict(gpu="auto", acceleration=False)
+            settings.gpu.set_selected(settings.gpu_ids.index(gpu["id"]))
             assert settings.read_form()["graphics"]["gpu"] == gpu["id"]
             settings.gpu.set_selected(1)
             assert settings.read_form()["graphics"]["gpu"] == "power-save"
@@ -473,6 +477,8 @@ def check():
             assert create.resources["cpu"].get_value() == 4
             assert create.resources["memory"].get_value() == 8
             create.resources["cpu"].set_value(6)
+            create.gpu.set_selected(create.gpu_ids.index("software"))
+            assert create.draft()["graphics"] == dict(gpu="auto", acceleration=False)
             create.gpu.set_selected(1)
             create.period.set_selected(1)
             assert "6 vCPU" in create.hardware.get_subtitle()

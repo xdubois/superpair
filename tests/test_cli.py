@@ -76,12 +76,23 @@ class CommandLine(unittest.TestCase):
         cfg = config.from_template()
         for flag, access in ((False, "standard"), (True, "sudo")):
             cfg["security"]["dev_sudo"] = flag
-            with self.subTest(flag=flag), patch.object(remote, "run") as run:
+            xml = graphics.enable(ws.domain_xml(cfg), "/dev/dri/renderD128")
+            with self.subTest(flag=flag), patch.object(remote, "run") as run, \
+                    patch.object(ws, "virsh", return_value=xml):
                 remote.check(cfg)
+                self.assertEqual(run.call_count, 2)
+                self.assertEqual(run.call_args_list[0].kwargs["data"], (ws.ROOT / "guest/check-3d.sh").read_bytes())
                 self.assertEqual(run.call_args.args,
                                  (ws.NAME, "bash", "-se", "--", ",".join(config.CLI_AGENTS),
                                   access, "chatgpt", "claude-desktop", "antigravity-app"))
                 self.assertFalse(run.call_args.kwargs.get("admin"))
+
+    def test_check_software_mode_still_checks_guest_and_tools(self):
+        cfg = config.load()
+        with patch.object(remote, "run") as run, patch.object(ws, "virsh", return_value=ws.domain_xml(cfg)):
+            remote.check(cfg)
+        self.assertEqual(run.call_count, 1)
+        self.assertEqual(run.call_args.kwargs["data"], (ws.ROOT / "guest/check.sh").read_bytes())
 
     def test_customize_ubuntu_dev(self):
         for name, selection, schedule in (("empty", "none", "off"), ("pair", "claude,vibe", "daily")):
@@ -112,7 +123,7 @@ class CommandLine(unittest.TestCase):
                 self.cli("--machine", name, "init", "--agents", selection)
                 cfg = config.load(name)
                 self.assertEqual(remote.selected(cfg), (cli, apps))
-                with contextlib.redirect_stdout(io.StringIO()):
+                with contextlib.redirect_stdout(io.StringIO()), patch.object(ws, "virsh", return_value=ws.domain_xml(cfg)):
                     remote.setup(cfg)
                 run.assert_any_call(name, "bash", remote.LIB + "/post-install.sh", cli, "weekly",
                                     "install", *apps, admin=True)

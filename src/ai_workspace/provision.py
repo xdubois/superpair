@@ -110,7 +110,7 @@ def create(cfg):
     state = state_dir(name)
     activity.stage(_("Checking host requirements"))
     preflight(cfg)
-    node = graphics.candidates(cfg["graphics"]["gpu"])[0]["node"]
+    node = graphics.preferred_node(cfg)
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp)
         templates(directory, cfg, node)

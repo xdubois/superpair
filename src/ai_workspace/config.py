@@ -170,8 +170,10 @@ def validate(cfg, *, check_sources=True):
                 _("resources.{key} must be an integer from {lo} to {hi}.").format(key=key, lo=lo, hi=hi))
     gpu = cfg["graphics"]
     _fields(gpu, ("gpu", "acceleration"), "graphics")
-    if gpu["acceleration"] is not True:
-        raise ValueError(_("3D acceleration is required. Set graphics.acceleration to true."))
+    if type(gpu["acceleration"]) is not bool:
+        raise ValueError(_("graphics.acceleration must be true or false."))
+    if not gpu["acceleration"] and gpu["gpu"] != "auto":
+        raise ValueError(_("Use graphics.gpu: auto when 3D acceleration is off."))
     if not isinstance(gpu["gpu"], str) or not re.fullmatch(
             r"auto|power-save|pci-[0-9a-f]{4}:[0-9a-f]{2}:[01][0-9a-f]\.[0-7]", gpu["gpu"]):
         raise ValueError(_("Unknown GPU. Use auto, power-save or an ID from spair gpu list."))

@@ -27,7 +27,7 @@ class Graphics(unittest.TestCase):
         self.enterContext(patch.object(graphics, "devices", return_value=[RADEON, RTX]))
         self.enterContext(patch.object(graphics, "_failure", side_effect=lambda c: self.home / c["id"]))
 
-    def test_required_graphics_and_validation(self):
+    def test_graphics_defaults_and_validation(self):
         cfg = config.load()
         self.assertEqual(cfg["graphics"], {"gpu": "auto", "acceleration": True})
         import yaml
@@ -44,8 +44,12 @@ class Graphics(unittest.TestCase):
             with self.subTest(mode=mode), self.assertRaises(ValueError):
                 config.validate(cfg)
         cfg["graphics"] = {"gpu": "auto", "acceleration": False}
-        with self.assertRaises(ValueError):
-            config.validate(cfg)
+        self.assertEqual(config.parse(config.dumps(cfg)), cfg)
+        self.assertEqual(graphics.mode(cfg), "software")
+        for card, flag in ((RTX["id"], False), ("power-save", False), ("auto", 0), ("auto", "off")):
+            cfg["graphics"] = {"gpu": card, "acceleration": flag}
+            with self.assertRaises(ValueError):
+                config.validate(cfg)
 
     def test_card_priorities(self):
         self.assertEqual(graphics.candidates("auto"), [RTX, RADEON])
@@ -53,8 +57,50 @@ class Graphics(unittest.TestCase):
         self.assertEqual(graphics.candidates(RTX["id"]), [RTX])
         with self.assertRaisesRegex(ValueError, "absent" if LANGUAGE == "fr" else "unavailable"):
             graphics.candidates(RTX["id"], cards=[RADEON])
-        with self.assertRaisesRegex(RuntimeError, "obligatoire" if LANGUAGE == "fr" else "required"):
-            graphics.candidates("auto", cards=[])
+        self.assertEqual(graphics.candidates("auto", cards=[]), [])
+        self.assertEqual(graphics.candidates("software"), [])
+
+    def test_software_boot_without_host_graphics(self):
+        for mode, devices in (("software", [RTX]), ("auto", []), ("power-save", [])):
+            with self.subTest(mode=mode), patch.object(graphics, "devices", return_value=devices), \
+                    patch.object(graphics, "ensure") as ensure, patch.object(graphics, "virsh") as start:
+                graphics.start(ws.NAME, mode)
+                ensure.assert_called_once_with(ws.NAME, None)
+                start.assert_called_once_with("start", ws.NAME)
+
+    def test_all_renderers_fail_then_retry_can_restore_hardware(self):
+        cfg = config.load()
+        with patch.object(graphics, "ensure") as ensure, patch.object(graphics, "virsh", side_effect=[
+                RuntimeError("eglInitialize"), "shut off", RuntimeError("virgl"), "shut off", "ok"]):
+            graphics.start(ws.NAME, "auto")
+        self.assertEqual(ensure.call_args_list, [call(ws.NAME, RTX["node"]), call(ws.NAME, RADEON["node"]),
+                                                call(ws.NAME, None)])
+        live = dict(state="running", gpu=None, accel3d=False, shared_folders=[])
+        self.assertFalse(machines.diff(cfg, live))
+        self.assertEqual(graphics.candidates(RTX["id"]), [RTX])
+        graphics.retry()
+        self.assertEqual(machines.diff(cfg, live)["graphics.acceleration"], (False, True))
+        self.assertEqual(graphics.preferred_node(cfg), RTX["node"])
+
+    def test_round_trip_between_virgl_and_software_preserves_private_spice(self):
+        xml = graphics.enable(ws.domain_xml(config.load()), RADEON["node"])
+        soft = graphics.enable(xml, None)
+        root = ET.fromstring(soft)
+        self.assertFalse(graphics.accelerated(soft))
+        self.assertIsNone(root.find("./devices/graphics[@type='egl-headless']"))
+        self.assertIsNone(root.find("./devices/video/model/acceleration"))
+        self.assertIsNotNone(root.find("./devices/graphics[@type='spice']/listen[@type='none']"))
+        self.assertEqual(graphics.enable(soft, None), soft)
+        self.assertTrue(graphics.accelerated(graphics.enable(soft, RTX["node"])))
+        with patch.object(graphics, "virsh", return_value=soft) as run:
+            graphics.ensure(ws.NAME, None)
+            run.assert_called_once_with("dumpxml", "--inactive", ws.NAME)
+        ET.SubElement(root.find("./devices/graphics"), "gl", enable="yes")
+        with self.assertRaises(RuntimeError):
+            graphics.accelerated(ET.tostring(root))
+        ET.SubElement(root.find("devices"), "graphics", type="vnc")
+        with self.assertRaises(RuntimeError):
+            graphics.enable(ET.tostring(root), None)
 
     def test_real_hardware_classification(self):
         self.assertEqual(graphics._kind("0x10de", RTX["label"], RTX["id"][4:], 0), "dedicated")
@@ -67,7 +113,7 @@ class Graphics(unittest.TestCase):
                 side_effect=[RuntimeError("EGL_NOT_INITIALIZED"), "shut off", "ok"]):
             graphics.start(ws.NAME, "auto")
             self.assertEqual(ensure.call_args_list, [call(ws.NAME, RTX["node"]), call(ws.NAME, RADEON["node"])])
-        self.assertEqual(graphics.candidates("auto"), [RADEON, RTX])
+        self.assertEqual(graphics.candidates("auto"), [RADEON])
         self.assertEqual(graphics.candidates(RTX["id"]), [RTX])
         graphics.retry()
         self.assertEqual(graphics.candidates("auto")[0], RTX)
@@ -93,7 +139,7 @@ class Graphics(unittest.TestCase):
 
     def test_rendering_is_independent_of_local_spice(self):
         xml = graphics.enable(ws.domain_xml(config.load()), RADEON["node"])
-        self.assertTrue(graphics.enabled(xml))
+        self.assertTrue(graphics.accelerated(xml))
         root = ET.fromstring(xml)
         spice = root.find("./devices/graphics[@type='spice']")
         self.assertEqual(spice.find("listen").get("type"), "none")
@@ -101,9 +147,10 @@ class Graphics(unittest.TestCase):
         self.assertEqual(graphics.render_node(root), RADEON["node"])
         self.assertIsNotNone(root.find("./devices/video/model/acceleration[@accel3d='yes']"))
         ET.SubElement(spice, "gl", enable="yes", rendernode=RTX["node"])
-        self.assertFalse(graphics.enabled(ET.tostring(root)))
+        with self.assertRaises(RuntimeError):
+            graphics.accelerated(ET.tostring(root))
         fixed = graphics.enable(ET.tostring(root), RTX["node"])
-        self.assertTrue(graphics.enabled(fixed))
+        self.assertTrue(graphics.accelerated(fixed))
         self.assertEqual(graphics.enable(fixed, RTX["node"]), fixed)
         self.assertEqual(len(ET.fromstring(fixed).findall("./devices/graphics")), 2)
         self.assertEqual(graphics.render_node(ET.fromstring(fixed)), RTX["node"])

@@ -4,32 +4,28 @@
 
 **A second computer for you and your AI coding agents.**
 
-Start a coding agent from your terminal. Open the same project in VS Code and try it in Firefox. Everything runs in one dedicated Ubuntu VM on your computer, with a full GNOME desktop and hardware graphics. Your repositories, tools and settings stay there between sessions.
+Start Claude Code from your terminal. Open the same files in VS Code and preview your work in Firefox. Everything runs in a dedicated Ubuntu VM on your computer. Your projects, tools and settings stay there between sessions.
 
-Once the VM is set up, run any of these on the host. SuperPair starts the VM if needed.
+## Install on Ubuntu
 
-```bash
-spair              # Open a shell in the VM
-spair run codex    # Start Codex directly
-spair desktop      # Open the Ubuntu desktop
-spair gui          # Manage machines and tools
-```
-
-`superpair` is the long form of `spair`. Both commands work the same way.
-
-<br clear="right">
-
-## Install on Ubuntu 26.04
-
-**Quick install** · Coming with the first public stable release.
+Run the Bash installer as your regular user on the host.
 
 ```bash
 curl -fsSL https://github.com/xdubois/ai-workspace/releases/latest/download/install.sh | bash
 ```
 
-**Trying SuperPair today?** Run `./install.sh --from-source` from this checkout. APT installs the host app, QEMU, libvirt and virt-manager. The [older private RC9 package](https://github.com/xdubois/ai-workspace/releases/download/v1.0.0-rc9/ai-workspace-amd64.deb) is available to signed-in testers under the AI Workspace name. That release uses `aibox` and predates the commands above. See [Upgrading from RC9](#upgrading-from-rc9) if you already have it.
+The script downloads the latest stable package, verifies its signed checksum and uses APT to install SuperPair and its dependencies. Only APT needs sudo.
 
-You need an amd64 Ubuntu 26.04 desktop with hardware virtualization enabled, a GPU with hardware 3D acceleration and internet access. The default VM uses 4 virtual CPUs, 8 GiB of RAM and up to 40 GiB of disk. You can adjust them before setup.
+<br clear="right">
+
+### What you need
+
+- **Host** — Ubuntu on amd64 with hardware virtualization enabled in the firmware, KVM, internet access and a user who can run `sudo`. The [installer](install.sh) checks the Ubuntu release and architecture before installation.
+- **Before running the script** — Bash, `curl`, HTTPS certificates and `gpgv`. If the download or signature tools are missing, run `sudo apt install curl ca-certificates gpgv` first.
+- **VM resources** — 4 virtual CPUs, 8 GiB of RAM and up to 40 GiB of disk by default. Allow room for the host and several gigabytes of downloads. You can change the VM settings before creation.
+- **Graphics** — Hardware 3D is on by default when available. Software rendering works without a GPU. You can create and use the VM entirely from a terminal.
+
+**APT installs the host tools** listed in the [Debian package](packaging/control), including QEMU, libvirt, virt-manager, the SPICE and OpenGL modules, Python, GTK, SSH, cloud-init and VirtioFS. SuperPair installs [development tools and agents](#whats-installed) inside the VM during setup.
 
 ## Set up once
 
@@ -39,32 +35,33 @@ Open **SuperPair** from the app menu or type `spair`. The first launch opens the
 2. Check **Resources** and **Sharing with the host**. Select **Create VM** and confirm **Create and install**. Setup downloads several gigabytes, installs the desktop and development tools, and runs checks.
 3. Select **Open terminal** to start working. For the graphical session, use **Open desktop** and sign in as `dev` with the initial password under **Desktop password**. Sign in to the agents you use inside the VM.
 
-**Prefer the terminal?** Run `spair new` instead of the wizard. This creates your first VM as `studio` and selects it when setup succeeds. For a smaller install, use `spair new studio --agents codex,claude`. The desktop and core development tools are included either way.
+**Working headless?** Run `spair new` from your terminal to create and select your first VM, named `studio`. For software rendering from the start, use `spair new --no-3d`. To install just Claude Code alongside the desktop and core tools, add `--agents claude`. You can start working over SSH without opening a desktop window.
 
 **Clipboard sharing and file transfers are on by default.** Agents may read text you copy on the host. Turn off clipboard sharing before copying secrets. No host folders are shared by default. Add specific folders in **Shared folders**, initially read-only. The `dev` account has no sudo access unless you explicitly enable it at creation.
 
-## Work from either side
+## Start Claude Code
 
-Run these commands on the host to start a project in the VM. Replace `demo` with any project folder under the VM's `~/projects`.
+Once setup finishes, run this on the host. SuperPair starts the VM if needed.
 
 ```bash
-spair run mkdir -p projects/demo
-spair run -C projects/demo git init
-spair run -C projects/demo codex
+spair run claude
 ```
 
-In a second host terminal, run `spair desktop`. Open `~/projects/demo` in VS Code inside Ubuntu. Edits made by the agent are already there. If you start a web server in the VM, open its localhost address in the VM's Firefox.
+To work interactively, type `spair` on the host, then `claude` at the VM’s shell prompt. Sign in to Claude Code when prompted. Both routes run Claude as `dev` inside the VM.
 
-`spair run` runs as `dev` in the VM's home directory. Use `-C` before the program to change directories inside the VM. Arguments, standard input and exit codes pass through, so scripts work too.
+Ask Claude to create a simple page in `~/projects/index.html`. In another host terminal, run `spair desktop` and open that file in VS Code or Firefox. Both see the agent’s edits immediately.
+
+`superpair` and `spair` are equivalent. `spair run` starts in the VM’s home directory. Use `-C` before the program to work in an existing project. Arguments, standard input and exit codes pass through.
 
 ```bash
-spair run -C projects/demo git status --short
+spair run -C projects claude
+spair run codex
 spair run python3 --version
-spair run claude
 ```
 
 | Task | Host command |
 | --- | --- |
+| Open the Ubuntu desktop or manage VMs | `spair desktop` or `spair gui` |
 | Open a shell | `spair`, `spair shell` or `spair ssh` |
 | List machines and select one | `spair list`, then `spair use studio` |
 | Use another VM once | `spair -m lab run codex` |
@@ -74,13 +71,21 @@ spair run claude
 
 To save a restore point, shut down the VM and take a snapshot from the app. Snapshots exclude shared folders. For administration, `spair admin` opens a separate `ops` session with sudo access.
 
+### Graphics and headless use
+
+Automatic mode tries available GPUs with VirtIO and VirGL. If none work, the VM starts with software rendering. A GPU you select explicitly must work. SuperPair keeps the SPICE console local in both modes.
+
+To switch an existing VM, choose **Settings → Graphics card → Software rendering** or run `spair gpu set software`. Use `spair gpu set auto` to restore automatic selection. Changes take effect on the next cold start. Run `spair gpu retry` to retry previously failed GPUs.
+
+`spair doctor` reports the graphics configuration without starting the VM. `spair check` starts it if needed, tests the desktop and tools and checks hardware 3D when active, even without a desktop login.
+
 ## What's installed
 
 Start with the defaults and add more apps later in **Agents, apps and updates**.
 
 | Category | Inside the VM |
 | --- | --- |
-| Desktop | Ubuntu 26.04 LTS, GNOME, Firefox, VS Code |
+| Desktop | Ubuntu, GNOME, Firefox, VS Code |
 | Development | Git, GitHub CLI (`gh`), GitLab CLI (`glab`), SSH, Python, uv, PHP CLI, Composer, Rust, Cargo, Node.js, npm, pnpm, fnm |
 | Containers and testing | Rootless Docker, Compose, Playwright with its own Chromium |
 | Command-line agents | Codex CLI (`codex`), Claude Code (`claude`), Mistral Vibe (`vibe`), OpenCode (`opencode`), Google Antigravity CLI (select `gemini`, run `agy`) |
@@ -138,8 +143,6 @@ Run `./vendor/bin/sail up -d` and open <http://127.0.0.1:8080> in the VM's brows
 
 </details>
 
-**Tested with** Ubuntu 26.04.1, QEMU 10.2.1, libvirt 12.0.0 and GNOME 50.1.
-
 ## Move your conversations
 
 Close the agents first. In **Agent history**, choose the VM or **This PC**, select the agents and click **Export…** to save a ZIP on this PC. Choose the destination environment and click **Import…** to open that ZIP. Start the VM only if you are transferring its conversations.
@@ -167,30 +170,9 @@ The VM keeps existing OpenCode and Antigravity conversations and sessions alread
 
 </details>
 
-## Upgrading from RC9
+## Verify a download
 
-If you installed the old Debian package, close the app and run `sudo apt remove ai-workspace` before installing SuperPair. The new installer refuses to remove packages automatically. VM disks, keys, settings and SSH aliases stay in place. SuperPair continues to use the existing `ai-workspace` data directories. Replace `aibox ssh` with `spair` and `aibox` with `spair gui` in scripts.
-
-If you installed shortcuts from a checkout, they may still point to it. Use `./install.sh --from-source --migrate` or `bash install.sh --local --migrate` to back up matching shortcuts after a successful installation. Open a new terminal and check `command -v spair` and `spair --version`.
-
-<details>
-<summary>Release verification and manual builds</summary>
-
-For a signed SuperPair release, download `install.sh`, `superpair-amd64.deb`, `SHA256SUMS` and `SHA256SUMS.asc` together from [Releases](https://github.com/xdubois/ai-workspace/releases). Run `bash install.sh --verify` to check the signed checksum or `bash install.sh --local` to verify, install and run diagnostics. Use your regular account. Only APT needs sudo.
-
-For the old RC9 preview, use the installer and package from that release together. Its one-time test key fingerprint is `85EE 5B29 A126 D1A7 7C0C A3A3 243E 5BAA AEBB 4C55`.
-
-To build and install the SuperPair package manually from this checkout, run the following commands.
-
-```bash
-sudo apt install python3-yaml desktop-file-utils
-./scripts/build-deb.sh
-version=$(awk '/^Version: / {print $2}' packaging/control)
-sudo apt install "./dist/superpair_${version}_amd64.deb"
-spair
-```
-
-</details>
+Download `install.sh`, `superpair-amd64.deb`, `SHA256SUMS` and `SHA256SUMS.asc` from the same [release](https://github.com/xdubois/ai-workspace/releases). In that directory, run `bash install.sh --verify` to check the signature and checksum, or `bash install.sh --local` to verify, install and run diagnostics.
 
 ## Update or uninstall
 

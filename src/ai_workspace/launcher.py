@@ -315,8 +315,9 @@ class Window(Adw.ApplicationWindow):
                     details.append(change.format(feature=title))
                 else:
                     details.append(f"{title}   {pretty(old)} → {pretty(new)}")
-        if self.live.get("accel3d") is False:
-            details.append(_("Enable 3D acceleration"))
+        if "graphics.acceleration" in self.changes:
+            enabled = self.changes["graphics.acceleration"][1]
+            details.append(_("Enable 3D acceleration") if enabled else _("Software rendering"))
         if "graphics.gpu" in self.changes:
             old, new = self.changes["graphics.gpu"]
             details.append(f"GPU   {old or '—'} → {new}")
@@ -344,7 +345,7 @@ class Window(Adw.ApplicationWindow):
         operation = args[1] if len(args) > 1 else None
         self.progress = {
             "bootstrap": _("Installing Ubuntu and tools. Keep this window open."),
-            "check": _("Checking 3D, desktop and tools…"),
+            "check": _("Checking graphics, desktop and tools…"),
             "agents": _("Updating agents and apps…") if args[1:2] == ["update"]
                       else _("Syncing selection and schedule…"),
             "config": _("Applying settings…"),
@@ -416,16 +417,12 @@ class Window(Adw.ApplicationWindow):
         self.choose.set_sensitive(not self.busy)
         self.add_machine.set_sensitive(not self.busy)
         self.settings.set_sensitive(bool(self.cfg) and not self.busy)
-        incompatible = running and self.live.get("accel3d") is False
-        self.desktop.set_sensitive((ready and not incompatible) or (missing and not self.busy))
+        self.desktop.set_sensitive(ready or (missing and not self.busy))
         self.desktop.set_label({"running": _("Open desktop"), "missing": _("Create VM…"),
                                 "paused": _("Resume session")}.get(self.status, _("Start VM")))
         for widget in (self.admin, self.password, self.terminal, self.snapshots):
             widget.set_sensitive(ready)
             widget.set_visible(not missing)
-        if incompatible:
-            self.terminal.set_sensitive(False)
-            self.admin.set_sensitive(False)
         self.history.set_sensitive(not self.busy)
         for widget in (self.agents, self.shares):
             widget.set_sensitive(bool(self.cfg) and not self.busy)
@@ -444,9 +441,7 @@ class Window(Adw.ApplicationWindow):
             notice = self.progress
         elif self.problem:
             notice, action = _("Could not read the settings or VM status"), _("Details")
-        elif incompatible:
-            notice, action = _("Shut down the VM to enable the required 3D acceleration."), _("Shut down")
-        elif self.changes or self.live.get("accel3d") is False and not missing:
+        elif self.changes:
             if self.status == "shut off":
                 notice, action = _("Settings are ready to apply"), _("Apply")
             else:
@@ -465,7 +460,10 @@ class Window(Adw.ApplicationWindow):
             return
 
         ip = self.live.get("ip") or self.cfg["network"]["ip"]
-        self.subtitle.set_text(f"Ubuntu 26.04  ·  GNOME  ·  {ip}")
+        subtitle = f"Ubuntu  ·  GNOME  ·  {ip}"
+        if self.live.get("accel3d") is False:
+            subtitle += "  ·  " + _("Software rendering")
+        self.subtitle.set_text(subtitle)
         self.password.set_subtitle(_("dev account · Administrator") if self.live.get("dev_sudo", False)
                                    else _("dev account"))
         self.admin.set_tooltip_text(f"spair -m {self.machine} admin")

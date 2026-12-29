@@ -76,10 +76,10 @@ def start(name=NAME):
     if status == "shut off":
         if name not in virsh("net-list", "--name").splitlines():
             virsh("net-start", name)
-        graphics.start(name, config.load(name)["graphics"]["gpu"])
-    elif not graphics.enabled(virsh("dumpxml", name)):
-        raise RuntimeError(_("Shut down the VM before enabling VirGL."))
-    elif status == "paused":
+        graphics.start(name, graphics.mode(config.load(name)))
+        return
+    graphics.accelerated(virsh("dumpxml", name))
+    if status == "paused":
         virsh("resume", name)
     elif status != "running":
         raise RuntimeError(_("Cannot start the VM in its current state ({status}).").format(status=status))

@@ -48,14 +48,16 @@ jobs:
           test "$(./usr/bin/spair --version)" = "$(./usr/bin/superpair --version)"
           ./usr/bin/superpair --version | grep -F 'SuperPair '
           ./usr/bin/spair init
+          ./usr/bin/spair config show | grep -Fx '  acceleration: true'
           ./usr/bin/spair config show | grep -Fx '  dev_sudo: false'
           ./usr/bin/spair config show | grep -Fx '  gemini: true'
           ./usr/bin/spair logs --json | jq -e '.ok and .lines == []'
           ./usr/bin/spair --machine testadmin init --dev-sudo --agents gemini
           ./usr/bin/spair --machine testadmin config show | grep -Fx '  dev_sudo: true'
           test "$(./usr/bin/spair templates)" = ubuntu-dev
-          ./usr/bin/spair --machine labo init --template ubuntu-dev --agents none --updates daily
+          ./usr/bin/spair --machine labo init --template ubuntu-dev --agents none --updates daily --no-3d
           ./usr/bin/superpair use labo
+          ./usr/bin/spair config show | grep -Fx '  acceleration: false'
           ./usr/bin/spair list | grep -Fx "* labo"
           ./usr/bin/spair config show | grep -Fx '  codex: false'
           ./usr/bin/spair config show | grep -Fx '  channel: daily'

@@ -74,10 +74,12 @@ editing separately. Avoid legacy profile or VM compatibility code unless request
   tests. Power off before applying hardware changes or creating, restoring
   or deleting snapshots.
   Disk growth is irreversible. Restore and deletion require explicit confirmation.
-- Hardware 3D is required. Keep VirtIO/VirGL with EGL headless rendering separate
+- Prefer hardware 3D. Keep VirtIO/VirGL with EGL headless rendering separate
   from SPICE. Enabling SPICE OpenGL caused black screens across GPUs. Automatic
-  selection can retry another GPU on initialization failure. A pinned GPU must
-  fail visibly. Keep the console local.
+  selection can retry other GPUs after a graphics initialization failure and
+  fall back to plain VirtIO video. A pinned GPU must fail visibly. The explicit
+  `--no-3d` option sets `graphics.acceleration: false` with `graphics.gpu: auto`.
+  Keep the console local and check the actual running renderer before probing 3D.
 - By default `dev` has no sudo. Only the explicit creation option
   `security.dev_sudo` (`init --dev-sudo`) gives agents passwordless sudo inside
   the guest. Keep the cloud-init policy consistent with libvirt metadata and
@@ -155,13 +157,13 @@ The host installer uses APT. Run `./install.sh --from-source` only to install
 on a test host. Use `bash install.sh --verify` beside downloaded assets to
 verify a package without installing it. Leave existing shortcuts in place
 unless the user opts into `--migrate`. Keep the public curl command first in the README.
-Until a public stable release exists, label it as upcoming and link directly
-to the private preview package for signed-in testers. The latest endpoint
-excludes prereleases.
+Keep pre-release distribution notes out of the public README and landing page.
+The latest endpoint excludes prereleases. Verify a signed stable release before
+announcing the installer.
 
 RC9 uses a single-use test key. Before the next release, replace `release_key`
 in the installer with the base64 export of the project's trusted public key
-and update the fingerprint and download instructions in the README. Keep the
+and check the download instructions in the README. Keep the
 private key out of the checkout. To enable tag automation, configure the
 protected GitHub environment `release` with `RELEASE_SIGNING_KEY` (armored
 private key) and `RELEASE_SIGNING_PASSPHRASE` if needed. Set the repository

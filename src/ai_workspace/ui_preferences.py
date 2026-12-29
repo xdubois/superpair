@@ -59,6 +59,7 @@ def gpu_field(mode):
     for card in devices:
         name = card["label"]
         labels[card["id"]] = name if names.count(name) == 1 else name + " · " + card["id"][9:]
+    labels["software"] = _("Software rendering")
     if mode not in labels:
         labels[mode] = _("Missing GPU · {mode}").format(mode=mode)
     ids = list(labels)
@@ -118,7 +119,7 @@ class NewMachine(Sheet):
         software_styles(self.get_display())
         self.body.add_css_class("software-settings")
         cfg = config.from_template()
-        self.header.set_title_widget(Adw.WindowTitle(title=self.get_title(), subtitle="Ubuntu Dev · 26.04 LTS"))
+        self.header.set_title_widget(Adw.WindowTitle(title=self.get_title(), subtitle="Ubuntu Dev"))
         self.body.set_spacing(8)
         self.body.set_margin_bottom(6)
         group = self.group()
@@ -150,7 +151,7 @@ class NewMachine(Sheet):
         self.hardware = Adw.ExpanderRow(title=_("Resources"), use_markup=False)
         group.add(self.hardware)
         self.resources = resource_fields(self.hardware.add_row, cfg["resources"])
-        self.gpu_ids, self.gpu = gpu_field(cfg["graphics"]["gpu"])
+        self.gpu_ids, self.gpu = gpu_field(graphics.mode(cfg))
         self.hardware.add_row(self.gpu)
         for field in self.resources.values():
             field.connect("notify::value", self.update_resources)
@@ -192,7 +193,7 @@ class NewMachine(Sheet):
             raise ValueError(_("This name is already in use. Choose another one."))
         cfg = config.from_template(name=name)
         cfg["resources"] = values(self.resources)
-        cfg["graphics"]["gpu"] = self.gpu_ids[self.gpu.get_selected()]
+        cfg["graphics"] = graphics.settings(self.gpu_ids[self.gpu.get_selected()])
         cfg["security"].update({key: widget.get_active() for key, widget in self.switches.items()})
         cfg["security"]["dev_sudo"] = self.dev_sudo.get_active()
         set_software(cfg, self.agents, self.period)
@@ -283,7 +284,7 @@ class Hardware(Editor):
         if all(current.get(k) for k in self.resources) and any(
                 current[k] != self.original["resources"][k] for k in self.resources):
             group.set_header_suffix(button(_("Read from VM"), self.import_resources, "flat"))
-        self.gpu_ids, self.gpu = gpu_field(self.original["graphics"]["gpu"])
+        self.gpu_ids, self.gpu = gpu_field(graphics.mode(self.original))
         group.add(self.gpu)
         security = self.group(_("Sharing with the host"))
         self.switches = sharing_fields(security.add, self.original["security"])
@@ -302,8 +303,8 @@ class Hardware(Editor):
         if owner.status != "missing":
             item(_("Open virt-manager"), "preferences-system-symbolic", lambda: owner.launch("settings"))
             starts_vm = _("Starts the VM") if owner.status != "running" else ""
-            item(_("Check 3D and tools"), "system-search-symbolic",
-                 lambda: self.maintenance("check", _("Desktop, 3D and tools verified")), starts_vm)
+            item(_("Check graphics and tools"), "system-search-symbolic",
+                 lambda: self.maintenance("check", _("Desktop, graphics and tools verified")), starts_vm)
             item(_("Run setup again"), "view-refresh-symbolic", self.retry, starts_vm)
         self.action(_("Save"), lambda: self.save(self.read_form()), True)
 
@@ -326,7 +327,7 @@ class Hardware(Editor):
     def read_form(self):
         cfg = deepcopy(self.original)
         cfg["resources"] = values(self.resources)
-        cfg["graphics"]["gpu"] = self.gpu_ids[self.gpu.get_selected()]
+        cfg["graphics"] = graphics.settings(self.gpu_ids[self.gpu.get_selected()])
         cfg["security"].update({key: widget.get_active() for key, widget in self.switches.items()})
         return cfg
 

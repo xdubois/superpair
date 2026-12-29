@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SuperPair 1.0\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-29 01:01+0100\n"
+"POT-Creation-Date: 2026-12-29 17:33+0100\n"
 "PO-Revision-Date: 2026-12-28 19:13+0000\n"
 "Last-Translator: SuperPair contributors\n"
 "Language: fr\n"
@@ -36,14 +36,6 @@ msgstr ","
 #: src/ai_workspace/diagnostics.py src/ai_workspace/remote.py
 msgid "3D acceleration"
 msgstr "Accélération 3D"
-
-#: src/ai_workspace/config.py
-msgid "3D acceleration is required. Set graphics.acceleration to true."
-msgstr "La 3D est obligatoire. Utiliser graphics.acceleration: true."
-
-#: src/ai_workspace/graphics.py
-msgid "3D acceleration requires VirtIO with a local SPICE display and no public port."
-msgstr "L’accélération 3D exige VirtIO avec SPICE local sans port public."
 
 #: src/ai_workspace/cli.py
 msgid "3D initialization failed in libvirt"
@@ -152,10 +144,6 @@ msgstr "Appliquer"
 msgid "Apply changes before updating."
 msgstr "Appliquez les changements avant la mise à jour."
 
-#: src/ai_workspace/diagnostics.py
-msgid "Apply graphics settings with the VM off."
-msgstr "Éteignez la VM et appliquez les réglages graphiques."
-
 #: src/ai_workspace/launcher.py
 msgid "Apply settings?"
 msgstr "Appliquer la configuration ?"
@@ -205,14 +193,14 @@ msgstr "Annuler"
 msgid "Cannot start the VM in its current state ({status})."
 msgstr "État de la VM incompatible avec le démarrage ({status})."
 
-#: src/ai_workspace/ui_preferences.py
-msgid "Check 3D and tools"
-msgstr "Vérifier la 3D et les outils"
-
 #: src/ai_workspace/diagnostics.py
 #, python-brace-format
 msgid "Check access to qemu:///system. {error}"
 msgstr "Vérifiez l’accès à qemu:///system. {error}"
+
+#: src/ai_workspace/ui_preferences.py
+msgid "Check graphics and tools"
+msgstr "Vérifier l’affichage et les outils"
 
 #: src/ai_workspace/diagnostics.py
 msgid "Check spice-vdagentd in the VM."
@@ -243,8 +231,8 @@ msgid "Check virtualization in the firmware and the KVM kernel modules."
 msgstr "Vérifiez la virtualisation dans le BIOS ou l’UEFI et les modules KVM du noyau."
 
 #: src/ai_workspace/launcher.py
-msgid "Checking 3D, desktop and tools…"
-msgstr "Vérification de la 3D, du bureau et des outils…"
+msgid "Checking graphics, desktop and tools…"
+msgstr "Vérification de l’affichage, du bureau et des outils…"
 
 #: src/ai_workspace/provision.py
 msgid "Checking host requirements"
@@ -421,8 +409,8 @@ msgid "Desktop sharing"
 msgstr "Partage avec le bureau"
 
 #: src/ai_workspace/ui_preferences.py
-msgid "Desktop, 3D and tools verified"
-msgstr "Bureau, 3D et outils vérifiés"
+msgid "Desktop, graphics and tools verified"
+msgstr "Bureau, affichage et outils vérifiés"
 
 #: src/ai_workspace/ui_preferences.py
 #, python-brace-format
@@ -632,6 +620,10 @@ msgstr "Inclure les conversations de"
 msgid "Incompatible snapshot definition."
 msgstr "Définition d’instantané incompatible."
 
+#: src/ai_workspace/graphics.py
+msgid "Inconsistent graphics settings. Shut down the VM and apply its settings."
+msgstr "Réglages graphiques incohérents. Éteignez la VM et appliquez ses réglages."
+
 #: src/ai_workspace/launcher.py
 msgid "Increasing the disk size is irreversible."
 msgstr "L’agrandissement du disque est irréversible."
@@ -786,13 +778,8 @@ msgid "New machine…"
 msgstr "Nouvelle machine…"
 
 #: src/ai_workspace/graphics.py
-#, python-brace-format
-msgid "No GPU is compatible with libvirt. {error}"
-msgstr "Aucun GPU compatible avec libvirt. {error}"
-
-#: src/ai_workspace/graphics.py
-msgid "No PCI DRM GPU detected in /dev/dri. 3D acceleration is required."
-msgstr "Aucun GPU DRM PCI détecté dans /dev/dri. La 3D est obligatoire."
+msgid "No compatible GPU available. Using software rendering."
+msgstr "Aucun GPU compatible disponible. Passage au rendu logiciel."
 
 #: src/ai_workspace/history.py
 msgid "No conversations found for the selected agents."
@@ -986,8 +973,8 @@ msgid "Resume session"
 msgstr "Reprendre la session"
 
 #: src/ai_workspace/cli.py
-msgid "Run a program as dev. Try spair run -C projects/demo codex"
-msgstr "Exécutez un programme en tant que dev. Essayez spair run -C projects/demo codex"
+msgid "Run a program as dev. Try spair run claude"
+msgstr "Lancer un programme en tant que dev. Essayez spair run claude"
 
 #: src/ai_workspace/ui_preferences.py
 msgid "Run again"
@@ -1007,11 +994,11 @@ msgstr "Relancer l’installation ?"
 
 #: src/ai_workspace/cli.py
 msgid ""
-"Run spair to open a shell. On first use, spair opens the setup window. Try spair run codex or "
+"Run spair to open a shell. On first use, spair opens the setup window. Try spair run claude or "
 "spair desktop."
 msgstr ""
 "Lancez spair pour ouvrir un terminal. Au premier lancement, spair ouvre la fenêtre de "
-"configuration. Essayez spair run codex ou spair desktop."
+"configuration. Essayez spair run claude ou spair desktop."
 
 #: src/ai_workspace/diagnostics.py src/ai_workspace/launcher.py
 msgid "Running"
@@ -1166,10 +1153,6 @@ msgstr "Arrêter la machine"
 msgid "Shut down the VM before applying these settings."
 msgstr "Éteins la machine avant d’appliquer la configuration."
 
-#: src/ai_workspace/workspace.py
-msgid "Shut down the VM before enabling VirGL."
-msgstr "Arrêter la VM avant d’activer VirGL."
-
 #: src/ai_workspace/machines.py
 msgid "Shut down the VM before this operation."
 msgstr "Éteindre la machine avant cette opération."
@@ -1179,12 +1162,8 @@ msgid "Shut down the VM to apply the changes."
 msgstr "Éteins la machine pour appliquer les changements."
 
 #: src/ai_workspace/graphics.py
-msgid "Shut down the VM to enable 3D acceleration."
-msgstr "Éteindre la VM pour activer la 3D."
-
-#: src/ai_workspace/launcher.py
-msgid "Shut down the VM to enable the required 3D acceleration."
-msgstr "Éteins la machine pour activer la 3D requise."
+msgid "Shut down the VM to change graphics settings."
+msgstr "Éteignez la VM pour modifier les réglages graphiques."
 
 #: src/ai_workspace/ui_preferences.py
 msgid "Shut down the VM to manage snapshots."
@@ -1233,6 +1212,11 @@ msgstr "Instantané restauré"
 #: src/ai_workspace/launcher.py src/ai_workspace/ui_preferences.py
 msgid "Snapshots"
 msgstr "Instantanés"
+
+#: src/ai_workspace/diagnostics.py src/ai_workspace/graphics.py src/ai_workspace/launcher.py
+#: src/ai_workspace/remote.py src/ai_workspace/ui_preferences.py
+msgid "Software rendering"
+msgstr "Rendu logiciel"
 
 #: src/ai_workspace/ui_preferences.py
 msgid "Source folder"
@@ -1578,6 +1562,10 @@ msgstr ""
 msgid "Use /mnt/<name> with a name of up to 32 letters, digits, underscores or hyphens."
 msgstr "Cible attendue sous /mnt/<nom>, 32 caractères simples au maximum."
 
+#: src/ai_workspace/config.py
+msgid "Use graphics.gpu: auto when 3D acceleration is off."
+msgstr "Utilisez graphics.gpu: auto quand l’accélération 3D est désactivée."
+
 #: src/ai_workspace/cli.py
 msgid "Use init to create another machine."
 msgstr "Utiliser init pour créer une autre machine."
@@ -1628,6 +1616,10 @@ msgstr "Valider et enregistrer"
 #: src/ai_workspace/ui_preferences.py
 msgid "Versions unavailable. Check SSH access."
 msgstr "Versions indisponibles. Vérifie l’accès SSH."
+
+#: src/ai_workspace/graphics.py
+msgid "VirtIO video requires a local SPICE console without a network port."
+msgstr "La vidéo VirtIO nécessite une console SPICE locale sans port réseau."
 
 #: src/ai_workspace/machines.py
 msgid "VirtioFS requires shared memfd memory."
@@ -1724,12 +1716,16 @@ msgid "argument %(argument_name)s: %(message)s"
 msgstr "argument %(argument_name)s : %(message)s"
 
 #: src/ai_workspace/cli.py
-msgid "auto, power-save or a PCI ID"
-msgstr "auto, power-save ou identifiant PCI"
+msgid "auto, power-save, software or a PCI ID"
+msgstr "auto, power-save, software ou un identifiant PCI"
 
 #: src/ai_workspace/cli.py
 msgid "automatic update frequency"
 msgstr "fréquence des mises à jour automatiques"
+
+#: src/ai_workspace/cli.py
+msgid "check graphics, the desktop, tools and browsers"
+msgstr "vérifier l’affichage, le bureau, les outils et les navigateurs"
 
 #: src/ai_workspace/cli.py
 msgid "command"
@@ -1788,6 +1784,10 @@ msgstr "exporter les conversations dans un nouveau fichier ZIP"
 #: src/ai_workspace/cli.py
 msgid "give dev and its agents passwordless sudo in the new VM"
 msgstr "autoriser dev et ses agents à utiliser sudo sans mot de passe dans la nouvelle VM"
+
+#: src/ai_workspace/config.py
+msgid "graphics.acceleration must be true or false."
+msgstr "graphics.acceleration doit valoir true ou false."
 
 #: argparse
 #, python-format
@@ -1992,10 +1992,6 @@ msgstr "resynchroniser les montages actifs"
 msgid "sync selected tools and the update schedule"
 msgstr "synchroniser les outils sélectionnés et le calendrier des mises à jour"
 
-#: src/ai_workspace/cli.py
-msgid "test 3D acceleration, the desktop, tools and browsers"
-msgstr "tester la 3D, le bureau, les outils et les navigateurs"
-
 #: src/ai_workspace/config.py
 msgid "the configuration"
 msgstr "la configuration"
@@ -2030,6 +2026,10 @@ msgstr "mettre à jour les agents et applications sélectionnés"
 #: argparse
 msgid "usage: "
 msgstr "utilisation : "
+
+#: src/ai_workspace/cli.py
+msgid "use software rendering without a GPU"
+msgstr "utiliser le rendu logiciel sans GPU"
 
 #: src/ai_workspace/history.py
 msgid "use this PC instead of the VM"
@@ -2098,6 +2098,12 @@ msgstr "{total} Gio"
 msgid "{used} / {total} GiB"
 msgstr "{used} / {total} Gio"
 
+#~ msgid "3D acceleration is required. Set graphics.acceleration to true."
+#~ msgstr "La 3D est obligatoire. Utiliser graphics.acceleration: true."
+
+#~ msgid "3D acceleration requires VirtIO with a local SPICE display and no public port."
+#~ msgstr "L’accélération 3D exige VirtIO avec SPICE local sans port public."
+
 #~ msgid "3D failed in libvirt · {gpus}."
 #~ msgstr "Échec 3D avec libvirt · {gpus}."
 
@@ -2135,11 +2141,20 @@ msgstr "{used} / {total} Gio"
 #~ msgid "Allow files to be dropped into the VM through SPICE."
 #~ msgstr "Autoriser le dépôt de fichiers dans la machine via SPICE."
 
+#~ msgid "Apply graphics settings with the VM off."
+#~ msgstr "Éteignez la VM et appliquez les réglages graphiques."
+
 #~ msgid "Available snapshots"
 #~ msgstr "Instantanés disponibles"
 
 #~ msgid "CLI {cli} · Desktop {app}"
 #~ msgstr "CLI {cli} · Application {app}"
+
+#~ msgid "Check 3D and tools"
+#~ msgstr "Vérifier la 3D et les outils"
+
+#~ msgid "Checking 3D, desktop and tools…"
+#~ msgstr "Vérification de la 3D, du bureau et des outils…"
 
 #~ msgid "Choose a non-hidden folder in your home directory."
 #~ msgstr "Choisis un dossier personnel non masqué."
@@ -2152,6 +2167,9 @@ msgstr "{used} / {total} Gio"
 
 #~ msgid "Create VM?"
 #~ msgstr "Créer la machine ?"
+
+#~ msgid "Desktop, 3D and tools verified"
+#~ msgstr "Bureau, 3D et outils vérifiés"
 
 #~ msgid "Frequency"
 #~ msgstr "Fréquence"
@@ -2189,8 +2207,26 @@ msgstr "{used} / {total} Gio"
 #~ msgid "New snapshot"
 #~ msgstr "Nouvel instantané"
 
+#~ msgid "No GPU is compatible with libvirt. {error}"
+#~ msgstr "Aucun GPU compatible avec libvirt. {error}"
+
+#~ msgid "No PCI DRM GPU detected in /dev/dri. 3D acceleration is required."
+#~ msgstr "Aucun GPU DRM PCI détecté dans /dev/dri. La 3D est obligatoire."
+
 #~ msgid "On the host"
 #~ msgstr "Sur le poste"
+
+#~ msgid "Run a program as dev. Try spair run -C projects/demo codex"
+#~ msgstr "Exécutez un programme en tant que dev. Essayez spair run -C projects/demo codex"
+
+#~ msgid ""
+#~ "Run spair to open a shell. On first use, "
+#~ "spair opens the setup window. Try spair run "
+#~ "codex or spair desktop."
+#~ msgstr ""
+#~ "Lancez spair pour ouvrir un terminal. Au premier "
+#~ "lancement, spair ouvre la fenêtre de configuration. "
+#~ "Essayez spair run codex ou spair desktop."
 
 #~ msgid "SSH terminal"
 #~ msgstr "Terminal SSH"
@@ -2215,11 +2251,20 @@ msgstr "{used} / {total} Gio"
 #~ msgid "Setup will add shortcuts and SSH aliases on the host. Keep this window open."
 #~ msgstr "L’installation ajoutera les raccourcis et les alias SSH sur le poste. Garde la fenêtre ouverte."
 
+#~ msgid "Shut down the VM before enabling VirGL."
+#~ msgstr "Arrêter la VM avant d’activer VirGL."
+
 #~ msgid "Shut down the VM to apply SPICE changes."
 #~ msgstr "Éteins la machine pour appliquer les changements SPICE."
 
 #~ msgid "Shut down the VM to create, restore or delete snapshots."
 #~ msgstr "Éteins la machine pour créer, restaurer ou supprimer des instantanés."
+
+#~ msgid "Shut down the VM to enable 3D acceleration."
+#~ msgstr "Éteindre la VM pour activer la 3D."
+
+#~ msgid "Shut down the VM to enable the required 3D acceleration."
+#~ msgstr "Éteins la machine pour activer la 3D requise."
 
 #~ msgid "Start VM and open desktop"
 #~ msgstr "Démarrer et ouvrir le bureau"
@@ -2287,6 +2332,9 @@ msgstr "{used} / {total} Gio"
 #~ "none. Codex et Claude incluent les applications "
 #~ "graphiques."
 
+#~ msgid "auto, power-save or a PCI ID"
+#~ msgstr "auto, power-save ou identifiant PCI"
+
 #~ msgid "install missing agents and apply the update schedule"
 #~ msgstr "installer les agents absents et appliquer le calendrier"
 
@@ -2301,6 +2349,9 @@ msgstr "{used} / {total} Gio"
 
 #~ msgid "open the local graphical console"
 #~ msgstr "ouvrir la console graphique locale"
+
+#~ msgid "test 3D acceleration, the desktop, tools and browsers"
+#~ msgstr "tester la 3D, le bureau, les outils et les navigateurs"
 
 #~ msgid "update selected agents"
 #~ msgstr "mettre à jour les agents sélectionnés"

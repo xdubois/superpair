@@ -18,7 +18,6 @@ class Diagnostics(unittest.TestCase):
         self.enterContext(patch.object(config, "BASE", root / "config"))
         self.enterContext(patch.object(ws, "STATE", root / "state"))
         self.enterContext(patch.object(graphics, "candidates", return_value=[{"label": "GPU"}]))
-        self.enterContext(patch.object(graphics, "failed", return_value=False))
         self.virsh = self.enterContext(patch.object(ws, "virsh", return_value=ws.NAME))
         self.current = dict(state="running", accel3d=True, dev_sudo=False)
         self.inspect = self.enterContext(patch.object(machines, "inspect", return_value=self.current))
@@ -41,6 +40,13 @@ class Diagnostics(unittest.TestCase):
         ws.state_dir().mkdir(parents=True)
         for item in ("ssh.conf", "known_hosts", "dev", "ops"):
             (ws.state_dir() / item).touch(mode=0o600)
+
+    def test_software_rendering_is_healthy_without_a_gpu(self):
+        with patch.object(graphics, "candidates", return_value=[]):
+            self.current["accel3d"] = False
+            checks = self.keys()
+            self.assertEqual(checks["gpu"], "ok")
+            self.assertEqual(checks["3d"], "skip")
 
     def test_stopped_machine_never_starts(self):
         self.current["state"] = "shut off"

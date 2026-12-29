@@ -73,6 +73,17 @@ class SuperPair(unittest.TestCase):
                 cli.main(["list"])
             self.assertEqual(out.getvalue(), "* studio\n")
 
+    def test_new_and_init_support_software_rendering(self):
+        with patch.object(provision, "create") as create, patch.object(cli, "finish_setup"):
+            cli.main(["new", "--no-3d"])
+            self.assertEqual(create.call_args.args[0]["graphics"], dict(acceleration=False, gpu="auto"))
+        cli.main(["-m", "lab", "init", "--no-3d"])
+        self.assertFalse(config.load("lab")["graphics"]["acceleration"])
+        for mode, active in (("auto", True), ("software", False), ("power-save", True)):
+            cli.main(["-m", "lab", "gpu", "set", mode])
+            self.assertEqual(config.load("lab")["graphics"]["acceleration"], active)
+        self.assertEqual(config.load("lab")["graphics"]["gpu"], "power-save")
+
     def test_help_keeps_advanced_actions_discoverable(self):
         for flag, advanced in (("--help", False), ("--help-all", True)):
             with contextlib.redirect_stdout(io.StringIO()) as output, self.assertRaises(SystemExit) as exit:

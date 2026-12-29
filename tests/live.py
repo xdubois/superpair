@@ -14,8 +14,9 @@ def run():
     cfg = config.load(ws.NAME)
     gateway = cfg["network"]["gateway"]
     assert not machines.diff(cfg)
-    assert graphics.enabled(ws.virsh("dumpxml", ws.NAME))
-    domain = ET.fromstring(ws.virsh("dumpxml", ws.NAME))
+    xml = ws.virsh("dumpxml", ws.NAME)
+    assert graphics.accelerated(xml) == (graphics.preferred_node(cfg) is not None)
+    domain = ET.fromstring(xml)
     assert domain.find(".//interface/filterref").get("filter") == ws.NAME
     assert domain.find(".//filesystem") is None
     assert domain.find(".//graphics/listen").get("type") == "none"
