@@ -5,20 +5,28 @@ on: [push, pull_request]
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   offline-tests-and-package:
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '0' || '1' }}
       - name: Install test dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             python3-yaml python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 libgtk-4-bin \
-            desktop-file-utils libvirt-clients python3-libvirt openssh-client cloud-init-base jq python3-babel gnupg gpgv
+            desktop-file-utils libvirt-clients python3-libvirt openssh-client cloud-init-base jq python3-babel python3-yaml
       - name: Test without KVM or a live VM
         run: |
           for file in install.sh scripts/*.sh guest/*.sh tests/*.sh update.sh; do bash -n "$file"; done
@@ -69,3 +77,83 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           apt-get -s --no-remove install "$deb"
           apt-get -s --no-remove --no-install-recommends install "$deb"
+      - name: Stage the tested package and installer
+        run: ./scripts/prepare-release.sh
+      - name: Detect a new package version on public main
+        id: version
+        if: >-
+          github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+          github.repository == 'xdubois/ai-workspace' && github.event.repository.private == false
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          previous=$(git show "$BEFORE:packaging/control" | awk '/^Version: / {print $2}')
+          version=$(awk '/^Version: / {print $2}' packaging/control)
+          if [[ "$previous" != "$version" ]]; then
+            dpkg --compare-versions "$version" gt "$previous"
+            echo "tag=v${version/\~/-}" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        if: steps.version.outputs.tag != ''
+        with:
+          name: release-${{ github.run_attempt }}
+          path: dist/release/
+          if-no-files-found: error
+          retention-days: 7
+
+  draft-release:
+    needs: offline-tests-and-package
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.repository == 'xdubois/ai-workspace' && github.event.repository.private == false &&
+      needs.offline-tests-and-package.outputs.tag != '' && needs.offline-tests-and-package.outputs.artifact != ''
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+    concurrency: superpair-${{ needs.offline-tests-and-package.outputs.tag }}
+    env:
+      TAG: ${{ needs.offline-tests-and-package.outputs.tag }}
+    steps:
+      - name: Check visibility and refuse duplicate releases
+        id: preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?$ ]]
+          repo="repos/$GITHUB_REPOSITORY"
+          [[ $(gh api "$repo" --jq .visibility) == public ]]
+          refs=$(gh api "$repo/git/matching-refs/tags/$TAG" --jq '.[].ref')
+          releases=$(gh api --paginate "$repo/releases?per_page=100" --jq '.[].tag_name')
+          if grep -Fxq "refs/tags/$TAG" <<< "$refs" || grep -Fxq "$TAG" <<< "$releases"; then
+            echo "::error::$TAG already has a tag, release or draft."
+            exit 1
+          fi
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.offline-tests-and-package.outputs.artifact }}
+          merge-multiple: true
+          path: release
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.7
+      - name: Sign the checksums with GitHub OIDC and verify the installer
+        id: sign
+        working-directory: release
+        run: |
+          sha256sum --check --strict SHA256SUMS
+          cosign sign-blob --yes --bundle SHA256SUMS.sigstore.json SHA256SUMS
+          bash install.sh --verify
+      - name: Create an unpublished draft for the tested commit
+        id: draft
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          if [[ "$TAG" == *-rc* ]]; then flags+=(--prerelease); fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --draft --generate-notes "${flags[@]}" install.sh SHA256SUMS SHA256SUMS.sigstore.json \
+            superpair-amd64.deb "superpair_${TAG#v}_amd64.deb"

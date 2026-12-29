@@ -1,53 +1,21 @@
 # Publishing SuperPair
 
-GitHub Actions tests each change using disposable keys. The maintainer signs on a trusted Ubuntu workstation. GitHub receives six public files and creates a draft. Only **Publish release** makes the version available.
+## Release a new version
 
-Install Git, GitHub CLI (`gh`), GnuPG with a working pinentry, `gpgv`, `dpkg-dev`, `desktop-file-utils` and `python3-yaml`. Run commands from the repository root as your regular user. Authenticate GitHub CLI with `gh auth login` if needed.
+1. Include a higher `Version` in [packaging/control](control) in the PR you want to release. For example, `1.0.0` becomes `v1.0.0`. Use `1.1.0~rc1` for a prerelease named `v1.1.0-rc1`.
+2. Merge the reviewed PR into `main`. GitHub Actions tests the commit, builds the package, signs its checksums and creates a draft with generated notes. The version comes from the package. GitHub handles the tag.
+3. Open [Releases](https://github.com/xdubois/ai-workspace/releases), review the draft and click **Publish release**. That is the only manual release action.
 
-## Set up the key once
+Ordinary merges with an unchanged version only run tests. Signing is restricted to pushes on the public upstream `main` branch. Private builds, forks, pull requests and tags never enter the signing job. Make the first version increase after the repository is public. The latest download URL excludes prereleases.
 
-1. Start a release branch from current `main`. Mount an encrypted removable drive and choose an existing writable folder on it, outside any Git checkout. The script cannot check whether the drive is encrypted.
-2. Run the helper below. Paste the absolute path of the backup folder at the prompt. Enter a unique long passphrase (at least 14 characters) directly in GPG. Save it in your password manager separately from the backup. Never paste it in a shell command, issue or chat.
+## What the workflow verifies
 
-```bash
-./scripts/release-key.sh
-```
+[CI](../.github/workflows/ci.yml) passes the tested package to the release job by artifact ID. It checks repository visibility, refuses existing tags or drafts, verifies the checksums, signs `SHA256SUMS` with Cosign using GitHub OIDC and runs the installer's verification mode before upload. Only this job has token issuance and release write permissions.
 
-The helper creates one Ed25519 signing key named **SuperPair Release Signing** in `~/.local/share/superpair/release-gnupg`. It has no scheduled expiry. Record its full fingerprint. The helper exports the protected private key, the public key and the revocation certificate into a new backup folder. Keep all three files together on the encrypted drive. Treat the revocation certificate as confidential.
+Sigstore uses a short-lived certificate for the workflow identity and records the signing event in its public transparency log. No long-lived signing key or passphrase is needed. Keep the certificate identity in [the installer](../docs/install.sh) and [verification instructions](../README.md#verify-a-download) in sync with the upstream repository, branch and workflow path.
 
-GPG may ask for the passphrase again. The helper imports the backup in a temporary keyring, signs a test file and verifies it against the original public key. Wait for **Backup verified** before ejecting the drive. If interrupted, run the same helper again. It reuses the existing key and creates a fresh backup directory.
+The draft contains five files. Check for `install.sh`, `SHA256SUMS`, `SHA256SUMS.sigstore.json`, `superpair-amd64.deb` and a versioned copy of the same package. The target is the tested commit. If a job fails, re-run it from Actions. If an upload left an incomplete draft, inspect it before retrying. The workflow never overwrites a draft or publishes automatically. Published tags and assets are immutable. Correct mistakes with a higher version.
 
-3. Review only the three generated public files. `docs/superpair.asc` is the public key. `install.sh` and `docs/install.sh` contain the same public key and must be identical. Publish the fingerprint separately through a trusted channel. Keep backups and the signing directory outside Git and GitHub.
-4. Set `Version:` in `packaging/control` to the intended version. For example, `1.0.0` produces `v1.0.0` and `1.0.1~rc1` produces a prerelease named `v1.0.1-rc1`. Commit the public files and version on the branch and open a PR into `main`. Test the full build locally with `./scripts/release.sh --dry-run` from a clean commit. This signs files under `dist/` without calling GitHub.
+## First launch
 
-## Each release
-
-Change the version through a PR. When editing the installer, also copy it with `cp install.sh docs/install.sh`. Merge the reviewed PR, wait for the **push** workflow on `main` to pass, and update your local `main` to that commit. Run one command.
-
-```bash
-./scripts/release.sh
-```
-
-The script checks the GitHub commit, CI result, release immutability and tag availability. It builds from a clean Git archive, asks GPG to sign the checksums and verifies them. It then creates a GitHub **draft** targeting that commit with generated notes. No manual tag push or signing secret in Actions is needed.
-
-Check the notes, target commit, version and six attachments before publishing. Expect `install.sh`, `superpair.asc`, `SHA256SUMS`, `SHA256SUMS.asc`, `superpair-amd64.deb` and the versioned copy of the package. Download the draft files to a clean directory and [verify the signature and checksums](../README.md#verify-a-download). Test installation on a clean host. If an upload fails, inspect the incomplete draft before retrying.
-
-Use **Publish release** on GitHub after review. Published files and tags are immutable. Fix mistakes with a new version. The installer downloads from GitHub's latest stable release, which excludes prereleases.
-
-For the first launch, confirm public access to the stable files, configure GitHub Pages to serve `main` → `/docs` at `superpair.dev` over HTTPS and compare the served installer with the signed one before announcing the URL. Run the public command on a clean Ubuntu host.
-
-## Recovery
-
-On a replacement workstation, use a trusted checkout containing the public key. Mount the encrypted backup, set `backup` to the specific folder containing `private.asc`, and compare the public fingerprint with your saved copy before importing. Use a new, empty signing directory.
-
-```bash
-export GNUPGHOME="$HOME/.local/share/superpair/release-gnupg"
-mkdir -p "$(dirname "$GNUPGHOME")"
-mkdir -m 700 "$GNUPGHOME" &&
-gpg --import "$backup/private.asc" &&
-mkdir -p -m 700 "$GNUPGHOME/openpgp-revocs.d" &&
-cp "$backup/"*.rev "$GNUPGHOME/openpgp-revocs.d/" &&
-./scripts/release.sh --dry-run
-```
-
-If the key is compromised, stop releases, revoke it using the saved certificate and announce the affected fingerprint and versions. Replace the public key in the installers and the published certificate in a reviewed PR. Notify users independently so they can replace their trusted copies. The embedded verifier does not fetch revocations.
+Confirm the published stable assets are publicly accessible. Serve the `docs` directory of `main` at `https://superpair.dev` via GitHub Pages. The checkout's `install.sh` points to the same file. Verify the served script against the release manifest and test the installation on a clean Ubuntu host before announcing the URL.

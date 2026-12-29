@@ -154,14 +154,13 @@ libvirt metadata were tested separately. No Google account was used.
 
 ## Release distribution
 
-Follow [the signing and release guide](packaging/RELEASING.md). The signed
-installer uses APT. Keep the public curl command first in the README.
-Only run `./install.sh --from-source` on a test host. Leave shortcuts in place
-unless the user opts into `--migrate`. Keep pre-release distribution notes out
-of the public README and site.
+Follow [the release guide](packaging/RELEASING.md). Keep the public curl command
+first in the README. The root `install.sh` points to the script served by Pages
+from `docs/install.sh`. Only use `--from-source` on a test host. Leave existing
+shortcuts in place unless the user opts into `--migrate`.
 
-The maintainer creates and backs up the signing key locally. Commit only the
-public files. CI uses throwaway keys, tests the package and has read-only access.
-Never put a production private key or passphrase in Git, GitHub Actions or chat.
-Run `./scripts/release.sh` on the reviewed main commit after CI passes. It signs
-locally and creates a draft. The maintainer reviews and publishes it on GitHub.
+For a release, increase `Version` in `packaging/control` through a PR. After
+merge on public main, the CI workflow signs the manifest with keyless Cosign
+and creates a draft. Keep signing and write permissions out of tests and PRs.
+Changing the workflow path or upstream requires updating the pinned identity
+in the installer and README. Leave **Publish release** to the maintainer.

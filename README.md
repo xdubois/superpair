@@ -14,14 +14,14 @@ Run the Bash installer as your regular user on the host.
 curl -fsSL https://superpair.dev/install.sh | bash
 ```
 
-The script downloads the latest stable package, verifies its signed checksum and uses APT to install SuperPair and its dependencies. Only APT needs sudo. You can also [verify the installer before running it](#verify-a-download).
+The script uses Cosign to verify the latest stable package against checksums signed by SuperPair’s GitHub Actions workflow. It installs Cosign from Ubuntu if needed, then uses APT to install SuperPair and its dependencies. Only APT needs sudo. You can also [verify the installer before running it](#verify-a-download).
 
 <br clear="right">
 
 ### What you need
 
-- **Host** — Ubuntu on amd64 with hardware virtualization enabled in the firmware, KVM, internet access and a user who can run `sudo`. The [installer](install.sh) checks the Ubuntu release and architecture before installation.
-- **Before running the script** — Bash, `curl`, HTTPS certificates and `gpgv`. If the download or signature tools are missing, run `sudo apt install curl ca-certificates gpgv` first.
+- **Host** — Ubuntu on amd64 with hardware virtualization enabled in the firmware, KVM, internet access and a user who can run `sudo`. The [installer](docs/install.sh) checks the Ubuntu release and architecture before installation.
+- **Before running the script** — Bash, `curl` and HTTPS certificates. If needed, run `sudo apt install curl ca-certificates` first. Cosign is available in Ubuntu’s Universe repository.
 - **VM resources** — 4 virtual CPUs, 8 GiB of RAM and up to 40 GiB of disk by default. Allow room for the host and several gigabytes of downloads. You can change the VM settings before creation.
 - **Graphics** — Hardware 3D is on by default when available. Software rendering works without a GPU. You can create and use the VM entirely from a terminal.
 
@@ -172,22 +172,19 @@ The VM keeps existing OpenCode and Antigravity conversations and sessions alread
 
 ## Verify a download
 
-The quick install command trusts the website to deliver the installer. For an independent check, download `install.sh`, `superpair-amd64.deb`, `SHA256SUMS` and `SHA256SUMS.asc` from one [GitHub release](https://github.com/xdubois/ai-workspace/releases). In a clean directory with these files and a trusted copy of `superpair.asc`, use GnuPG to inspect the key.
+The quick install command trusts the website to deliver the installer. To check both the script and the package first, download `install.sh`, `superpair-amd64.deb`, `SHA256SUMS` and `SHA256SUMS.sigstore.json` from the same [GitHub release](https://github.com/xdubois/ai-workspace/releases) into a clean directory.
+
+Use Cosign 2.5 or newer (`sudo apt install cosign` on Ubuntu). These commands verify the GitHub issuer and the exact workflow on `main`, then check both downloaded files against the signed manifest.
 
 ```bash
-gpg --show-keys --fingerprint superpair.asc
-```
-
-Check that there is exactly one key and that its full fingerprint matches one you obtained independently from the maintainer. Keep that public key for future releases. If the fingerprint matches, verify the signature and files **before** running the installer.
-
-```bash
-gpg --dearmor --output superpair.gpg superpair.asc &&
-gpgv --keyring "$PWD/superpair.gpg" SHA256SUMS.asc SHA256SUMS &&
+cosign verify-blob --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity 'https://github.com/xdubois/ai-workspace/.github/workflows/ci.yml@refs/heads/main' \
+  --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' SHA256SUMS &&
 sha256sum --check --strict --ignore-missing SHA256SUMS &&
 bash install.sh --local
 ```
 
-Use `bash install.sh --verify` to check the package alone with an already trusted installer. It leaves the host unchanged.
+With an already trusted installer and Cosign installed, run `bash install.sh --verify` to check the package without installing anything. Verification may need internet access to refresh Sigstore trust data.
 
 ## Update or uninstall
 
