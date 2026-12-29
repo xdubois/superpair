@@ -26,6 +26,10 @@ set -eu
    $8 == SHA256SUMS ]] || exit 1
 [[ $(sha256sum "$8" | cut -d' ' -f1) == "$(cat "$3")" ]]
 STUB
+cat > bin/apt-cache <<'STUB'
+#!/bin/bash
+echo "  Candidate: ${CANDIDATE-3.1.7}"
+STUB
 cat > bin/sudo <<'STUB'
 #!/bin/bash
 [[ $1 == apt-get && $2 == --no-remove && $3 == install ]] || exit 1
@@ -50,6 +54,10 @@ echo "${CURRENT:-}"
 STUB
 cat > bin/curl <<'STUB'
 #!/bin/bash
+if [[ $* == *sigstore/cosign/releases/download/* ]]; then
+    echo invalid > "${!#}"
+    exit
+fi
 if [[ $1 == -fsSL && $2 == https://superpair.dev/install.sh ]]; then
     cat "$ASSETS/install.sh"
     exit
@@ -80,10 +88,12 @@ test ! -e "$HOME/actions"
 # The documented pipe installs a missing Cosign, but --verify never uses sudo.
 mv bin/cosign cosign-fixture
 mkdir limited
-for tool in bash dirname realpath mktemp rm cp chmod dpkg dpkg-deb sha256sum grep cat cut awk tar; do
+for tool in apt-get bash dirname realpath mktemp rm cp chmod dpkg dpkg-deb sha256sum grep cat cut awk tar; do
     ln -s "/usr/bin/$tool" "limited/$tool"
 done
 if PATH="$testdir/bin:$testdir/limited" "$installer" --verify; then exit 1; fi
+if CANDIDATE= "$installer" --local 2>"$testdir/result"; then exit 1; fi
+grep -Fq "Cosign checksum mismatch" "$testdir/result"
 url=$(awk '/^curl -fsSL .* [|] bash$/ {print $3}' README.md)
 curl -fsSL "$url" | PATH="$testdir/bin:$testdir/limited" bash
 test "$(cat "$HOME/actions")" = $'apt\ndoctor\ncosign\napt\ndoctor'

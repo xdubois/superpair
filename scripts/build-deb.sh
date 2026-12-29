@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rootless build for Ubuntu 26.04 amd64. No maintainer scripts or VM state.
+# Rootless build for Debian-based amd64 systems. No maintainer scripts or VM state.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 umask 022
@@ -10,6 +10,7 @@ app="$stage/usr/lib/superpair"
 
 install -Dm644 packaging/control "$stage/DEBIAN/control"
 install -Dm644 packaging/control "$app/packaging/control"
+install -Dm644 packaging/ubuntu-cloudimage-keyring.gpg "$app/packaging/ubuntu-cloudimage-keyring.gpg"
 install -Dm644 README.md "$stage/usr/share/doc/superpair/README.md"
 install -Dm644 LICENSE "$stage/usr/share/doc/superpair/copyright"
 ln -s copyright "$stage/usr/share/doc/superpair/LICENSE"
@@ -19,7 +20,7 @@ install -Dm755 ai "$app/ai"
 install -Dm755 scripts/image.sh "$app/scripts/image.sh"
 # Keep this list explicit so local scripts, keys and build products stay out.
 for module in __init__ activity cli config diagnostics graphics history history_store i18n install launcher login \
-              machines packages provision remote ui_common ui_diagnostics ui_preferences workspace; do
+              machines packages provision remote ui_compat ui_common ui_diagnostics ui_preferences workspace; do
     install -Dm644 "src/ai_workspace/$module.py" "$app/src/ai_workspace/$module.py"
 done
 for file in templates/*.yaml guest/packages.yml guest/*.sh guest/*.py locale/fr/LC_MESSAGES/ai-workspace.mo; do

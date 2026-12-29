@@ -61,7 +61,6 @@ def seed(directory, cfg):
     data = cloud_data(keys, hashed, cfg)
     for file, value in data.items():
         (directory / file).write_text(value)
-    run("cloud-init", "schema", "--config-file", "user-data", cwd=directory)
     run("genisoimage", "-quiet", "-output", "seed.iso", "-volid", "cidata",
         "-joliet", "-rock", *data, cwd=directory)
 
@@ -87,7 +86,8 @@ def upload(file, fmt, cfg):
 
 def preflight(cfg):
     name = cfg["name"]
-    run("kvm-ok")
+    if not Path("/dev/kvm").is_char_device():
+        raise RuntimeError(_("Check virtualization in the firmware and the KVM kernel modules."))
     for cmd in ("list", "net-list", "pool-list", "nwfilter-list"):
         args = ["--all", "--name"] if cmd != "nwfilter-list" else []
         if name in virsh(cmd, *args).split():

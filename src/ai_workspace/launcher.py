@@ -3,6 +3,7 @@ import subprocess
 
 from . import config, login, machines, workspace
 from .i18n import _
+from . import ui_compat as ui
 from .install import APP_ID
 from .ui_common import Adw, GLib, Gtk, Pango, background, button, confirm, icon_button, label, row
 from .ui_diagnostics import Diagnostics
@@ -43,7 +44,7 @@ def pretty(value):
     return f"{value:.1f}".removesuffix(".0").replace(".", _("."))
 
 
-class Window(Adw.ApplicationWindow):
+class Window(ui.ApplicationWindow):
     def __init__(self, app, machine=None):
         super().__init__(application=app, title="SuperPair", default_width=560, default_height=724)
         self.machine = machine or config.active_name()
@@ -56,7 +57,7 @@ class Window(Adw.ApplicationWindow):
         self.problem = ""
         self.toast = Adw.ToastOverlay()
         self.set_content(self.toast)
-        toolbar = Adw.ToolbarView()
+        toolbar = ui.ToolbarView()
         self.toast.set_child(toolbar)
         header = Adw.HeaderBar()
         header.set_title_widget(label("SuperPair", "heading"))
@@ -68,7 +69,7 @@ class Window(Adw.ApplicationWindow):
         self.about_button = icon_button("help-about-symbolic", _("About SuperPair"), self.about)
         header.pack_end(self.about_button)
         toolbar.add_top_bar(header)
-        self.notice = Adw.Banner(use_markup=False)
+        self.notice = ui.Banner(use_markup=False)
         self.notice.connect("button-clicked", self.notice_action)
         toolbar.add_top_bar(self.notice)
         self.spinner = Gtk.Spinner()
@@ -194,7 +195,7 @@ class Window(Adw.ApplicationWindow):
         icons = Gtk.IconTheme.get_for_display(self.get_display())
         if not icons.has_icon(APP_ID):
             icons.add_search_path(str(workspace.ROOT / "assets"))
-        dialog = Adw.AboutDialog(
+        dialog = ui.AboutDialog(
             application_name="SuperPair", application_icon=APP_ID if icons.has_icon(APP_ID) else "workspace",
             developer_name="xdubois", version=workspace.VERSION,
             comments=_("An Ubuntu desktop for coding with AI agents."),
@@ -209,13 +210,13 @@ class Window(Adw.ApplicationWindow):
             secret = (workspace.state_dir(machine) / "desktop-password").read_text().strip()
         except OSError as exc:
             return self.error(str(exc))
-        dialog = Adw.AlertDialog(heading=_("dev account"), body=_("Initial desktop password"))
+        dialog = ui.AlertDialog(heading=_("dev account"), body=_("Initial desktop password"))
         dialog.set_extra_child(label(secret, "monospace", "title-3", selectable=True, halign=Gtk.Align.CENTER))
         dialog.add_response("close", _("Close"))
         if self.status == "running":
             dialog.add_response("type", _("Type in VM…"))
         dialog.add_response("copy", _("Copy password"))
-        dialog.set_response_appearance("copy", Adw.ResponseAppearance.SUGGESTED)
+        dialog.set_response_appearance("copy", ui.ResponseAppearance.SUGGESTED)
         dialog.set_close_response("close")
         dialog.set_default_response("close")
 
@@ -242,7 +243,7 @@ class Window(Adw.ApplicationWindow):
         self.toast.add_toast(Adw.Toast(title=GLib.markup_escape_text(text), timeout=5))
 
     def error(self, reason):
-        dialog = Adw.AlertDialog(heading=_("Operation failed"), body_use_markup=False,
+        dialog = ui.AlertDialog(heading=_("Operation failed"), body_use_markup=False,
                                  body=reason.strip()[-1100:] or _("Check the VM status."))
         dialog.add_response("diagnose", _("Diagnostics and logs"))
         dialog.add_response("close", _("Close"))
@@ -257,7 +258,7 @@ class Window(Adw.ApplicationWindow):
     def launch(self, action):
         command = self.cli(action)
         if action in ("shell", "admin"):
-            command = ["ptyxis", "--new-window", "--", *command]
+            command = ["x-terminal-emulator", "-e", *command]
         try:
             subprocess.Popen(command)
         except OSError as error:

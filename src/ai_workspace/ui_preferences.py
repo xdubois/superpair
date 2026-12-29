@@ -7,6 +7,7 @@ from functools import cache
 
 from . import config, graphics, machines, workspace
 from .i18n import _
+from . import ui_compat as ui
 from .ui_common import Adw, GLib, Gtk, Sheet, background, button, confirm, icon_button, label, row
 from gi.repository import GObject
 
@@ -23,10 +24,14 @@ PERIODS = ("off", "daily", "weekly")
 def software_styles(display):
     # Keep both tool groups and the schedule visible at the default window size.
     provider = Gtk.CssProvider()
-    provider.load_from_string("""
+    css = """
         .software-settings row > box.header { min-height: 42px; }
         .software-settings row > box.header > box.title { margin: 3px 0; border-spacing: 2px; }
-    """)
+    """
+    if hasattr(provider, "load_from_string"):
+        provider.load_from_string(css)
+    else:
+        provider.load_from_data(css.encode())
     Gtk.StyleContext.add_provider_for_display(display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
 
@@ -39,11 +44,9 @@ def resource_fields(add, resources, disk_min=0):
     for key, (low, high) in config.LIMITS.items():
         if key == "disk":
             low = max(low, disk_min)
-        widget = Adw.SpinRow.new_with_range(low, high, 1)
-        widget.set_title(RESOURCE_LABELS[key])
+        widget = ui.spin_field(add, RESOURCE_LABELS[key], low, high)
         widget.set_numeric(True)
         widget.set_value(resources[key])
-        add(widget)
         fields[key] = widget
     return fields
 
@@ -76,7 +79,7 @@ def sharing_fields(add, security):
     for key, title, hint in (
             ("clipboard", _("Shared clipboard"), _("Copy and paste between this computer and the VM.")),
             ("file_transfer", _("File transfer"), _("Drag files into the VM."))):
-        widget = Adw.SwitchRow(title=title, subtitle=hint, active=security[key])
+        widget = ui.SwitchRow(title=title, subtitle=hint, active=security[key])
         add(widget)
         fields[key] = widget
     return fields
@@ -123,7 +126,7 @@ class NewMachine(Sheet):
         self.body.set_spacing(8)
         self.body.set_margin_bottom(6)
         group = self.group()
-        self.name = Adw.EntryRow(title=_("Machine name"), text=name)
+        self.name = ui.EntryRow(title=_("Machine name"), text=name)
         group.add(self.name)
 
         self.agents = {}
@@ -148,7 +151,7 @@ class NewMachine(Sheet):
         group = self.group()
         self.period = update_field(cfg["updates"], _("Automatic updates"))
         group.add(self.period)
-        self.hardware = Adw.ExpanderRow(title=_("Resources"), use_markup=False)
+        self.hardware = Adw.ExpanderRow(title=_("Resources"))
         group.add(self.hardware)
         self.resources = resource_fields(self.hardware.add_row, cfg["resources"])
         self.gpu_ids, self.gpu = gpu_field(graphics.mode(cfg))
@@ -162,7 +165,7 @@ class NewMachine(Sheet):
         for field in self.switches.values():
             field.connect("notify::active", self.update_sharing)
         self.update_sharing()
-        self.dev_sudo = Adw.SwitchRow(title=_("Administrator access"),
+        self.dev_sudo = ui.SwitchRow(title=_("Administrator access"),
                                      subtitle=_("Let dev and its agents use sudo without a password."),
                                      active=cfg["security"]["dev_sudo"])
         group.add(self.dev_sudo)
@@ -267,7 +270,7 @@ class Locations(Sheet):
                            ("active", _("Active machine")), ("state", _("Private credentials")),
                            ("cache", _("Downloaded images and GPU cache")), ("log", _("Activity log"))):
             if files[key]:
-                item = Adw.ActionRow(title=title, subtitle=files[key], use_markup=False,
+                item = ui.action_row(title=title, subtitle=files[key], use_markup=False,
                                      subtitle_selectable=True, subtitle_lines=1, tooltip_text=files[key])
                 item.add_suffix(icon_button("edit-copy-symbolic", _("Copy path"),
                                            lambda value=files[key]: self.get_clipboard().set(value)))
@@ -378,12 +381,12 @@ class Shares(Editor):
             self.items.remove(widget)
         self.rows.clear()
         if not self.shares:
-            empty = Adw.ActionRow(title=_("No shared folders"), activatable=False)
+            empty = ui.action_row(title=_("No shared folders"), activatable=False)
             self.items.add(empty)
             self.rows.append(empty)
         for index, share in enumerate(self.shares):
             mode = _("Read-only") if share["readonly"] else _("Read and write")
-            widget = Adw.ActionRow(title=f"{share['target']}  ·  {mode}", subtitle=share["source"],
+            widget = ui.action_row(title=f"{share['target']}  ·  {mode}", subtitle=share["source"],
                                    use_markup=False, subtitle_lines=2)
             widget.add_suffix(icon_button("document-edit-symbolic", _("Edit"), lambda i=index: self.edit(i)))
             widget.add_suffix(icon_button("edit-delete-symbolic", _("Remove from machine"),
@@ -400,24 +403,17 @@ class Shares(Editor):
         dialog = Sheet(self, _("Shared folder"))
         dialog.set_content_height(390)
         group = dialog.group(_("On this computer"))
-        source = dialog.source = Adw.EntryRow(title=_("Source folder"), text=item["source"])
-
-        def selected(chooser, result):
-            try:
-                folder = chooser.select_folder_finish(result)
-            except GLib.Error:
-                return
-            if folder is not None and folder.get_path():
-                source.set_text(folder.get_path())
+        source = dialog.source = ui.EntryRow(title=_("Source folder"), text=item["source"])
 
         def browse():
-            Gtk.FileDialog(title=_("Select a folder")).select_folder(self.owner, None, selected)
+            ui.choose_file(dialog, _("Select a folder"), Gtk.FileChooserAction.SELECT_FOLDER,
+                           lambda path: source.set_text(path) if path else dialog.fail(_("Choose a local file.")))
 
         source.add_suffix(icon_button("folder-open-symbolic", _("Browse"), browse))
         group.add(source)
         group = dialog.group(_("In the VM"))
-        target = Adw.EntryRow(title=_("Folder path"), text=item["target"])
-        readonly = Adw.SwitchRow(title=_("Read-only"), active=item["readonly"])
+        target = ui.EntryRow(title=_("Folder path"), text=item["target"])
+        readonly = ui.SwitchRow(title=_("Read-only"), active=item["readonly"])
         group.add(target)
         group.add(readonly)
 
@@ -459,7 +455,7 @@ class Agents(Editor):
             group = self.group(heading)
             for key in keys:
                 title = AGENT_LABELS[key]
-                widget = Adw.SwitchRow(title=title, active=self.original["agents"][key], use_markup=False)
+                widget = ui.SwitchRow(title=title, active=self.original["agents"][key], use_markup=False)
                 if owner.status != "missing":
                     update = icon_button("view-refresh-symbolic", _("Update {agent}").format(agent=title),
                                          lambda name=key: self.update(name))
@@ -528,7 +524,7 @@ class History(Sheet):
         self.agents = {}
         group = self.group(_("Include conversations from"))
         for key in config.CLI_AGENTS:
-            widget = Adw.SwitchRow(title=AGENT_LABELS[key], active=True, use_markup=False)
+            widget = ui.SwitchRow(title=AGENT_LABELS[key], active=True, use_markup=False)
             if key == "gemini":
                 widget.set_subtitle(_("Experimental · The picker may not list restored chats."))
             group.add(widget)
@@ -555,23 +551,19 @@ class History(Sheet):
             return self.fail(_("Select at least one agent."))
         pc = self.environment.get_selected() == 1
         exporting = op == "export"
-        chooser = Gtk.FileDialog(title=_("Export conversations") if exporting else _("Import conversations"))
+        title = _("Export conversations") if exporting else _("Import conversations")
 
-        def selected(dialog, result):
-            try:
-                file = dialog.save_finish(result) if exporting else dialog.open_finish(result)
-            except GLib.Error:
-                return
-            if not file or not file.get_path():
+        def selected(path):
+            if not path:
                 return self.fail(_("Choose a local file."))
-            self.review(op, file.get_path(), pc, agents)
+            self.review(op, path, pc, agents)
 
         if exporting:
             stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-            chooser.set_initial_name(f"{'pc' if pc else self.machine}-{stamp}.zip")
-            chooser.save(self.owner, None, selected)
+            ui.choose_file(self, title, Gtk.FileChooserAction.SAVE, selected,
+                           f"{'pc' if pc else self.machine}-{stamp}.zip")
         else:
-            chooser.open(self.owner, None, selected)
+            ui.choose_file(self, title, Gtk.FileChooserAction.OPEN, selected)
 
     def review(self, op, path, pc, agents):
         args = ["history", op, path]
@@ -615,7 +607,7 @@ class History(Sheet):
             self.refresh()
             if failed:
                 return self.fail(text)
-            dialog = Adw.AlertDialog(heading=_("Agent history"), body=text, body_use_markup=False)
+            dialog = ui.AlertDialog(heading=_("Agent history"), body=text, body_use_markup=False)
             dialog.add_response("close", _("Close"))
             dialog.present(self)
 
@@ -626,7 +618,7 @@ class Snapshots(Sheet):
     def __init__(self, owner):
         super().__init__(owner, _("Snapshots"))
         self.set_content_height(540)
-        self.name = Adw.EntryRow(title=_("Snapshot name"),
+        self.name = ui.EntryRow(title=_("Snapshot name"),
                                  text=datetime.datetime.now().strftime("base-%Y%m%d-%H%M%S"))
         self.actions = []
         self.settings = self.group()
@@ -639,14 +631,14 @@ class Snapshots(Sheet):
 
     def populate(self, snapshots):
         if not snapshots:
-            self.items.add(Adw.ActionRow(title=_("No saved snapshots")))
+            self.items.add(ui.action_row(title=_("No saved snapshots")))
         for name in snapshots:
             try:
                 note = machines.snapshot_note(self.owner.machine, name)
             except ValueError:
-                self.items.add(Adw.ActionRow(title=name, subtitle=_("Unsupported snapshot name"), use_markup=False))
+                self.items.add(ui.action_row(title=name, subtitle=_("Unsupported snapshot name"), use_markup=False))
                 continue
-            widget = Adw.ActionRow(title=name, use_markup=False)
+            widget = ui.action_row(title=name, use_markup=False)
             if note:
                 widget.set_subtitle(note)
             restore = button(_("Restore…"), lambda n=name: self.restore(n), valign=Gtk.Align.CENTER)

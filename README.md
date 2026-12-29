@@ -6,7 +6,7 @@
 
 Start Claude Code from your terminal. Open the same files in VS Code and preview your work in Firefox. Everything runs in a dedicated Ubuntu VM on your computer. Your projects, tools and settings stay there between sessions.
 
-## Install on Ubuntu
+## Install on Debian, Ubuntu or a derivative
 
 Run the Bash installer as your regular user on the host.
 
@@ -14,18 +14,18 @@ Run the Bash installer as your regular user on the host.
 curl -fsSL https://superpair.dev/install.sh | bash
 ```
 
-The script uses Cosign to verify the latest stable package against checksums signed by SuperPair’s GitHub Actions workflow. It installs Cosign from Ubuntu if needed, then uses APT to install SuperPair and its dependencies. Only APT needs sudo. You can also [verify the installer before running it](#verify-a-download).
+The script uses Cosign to verify the latest stable package against checksums signed by SuperPair’s GitHub Actions workflow. If Cosign is missing, it uses APT when a suitable version is available or checks a temporary Cosign binary against a pinned SHA-256 digest. APT installs SuperPair and its dependencies. Only APT needs sudo. You can also [verify the installer before running it](#verify-a-download).
 
 <br clear="right">
 
 ### What you need
 
-- **Host** — Ubuntu on amd64 with hardware virtualization enabled in the firmware, KVM, internet access and a user who can run `sudo`. The [installer](docs/install.sh) checks the Ubuntu release and architecture before installation.
-- **Before running the script** — Bash, `curl` and HTTPS certificates. If needed, run `sudo apt install curl ca-certificates` first. Cosign is available in Ubuntu’s Universe repository.
+- **Host** — Debian, Ubuntu or a derivative on x86-64 (amd64), with KVM enabled, internet access, APT and sudo. Your repositories must provide Python 3.10+, GTK 4.6+, libadwaita 1.1+ and the virtualization packages below. The [installer](docs/install.sh) checks the architecture. APT resolves the dependencies without a distribution allowlist.
+- **Before running the script** — Bash, `curl` and HTTPS certificates. If needed, run `sudo apt install curl ca-certificates` first.
 - **VM resources** — 4 virtual CPUs, 8 GiB of RAM and up to 40 GiB of disk by default. Allow room for the host and several gigabytes of downloads. You can change the VM settings before creation.
 - **Graphics** — Hardware 3D is on by default when available. Software rendering works without a GPU. You can create and use the VM entirely from a terminal.
 
-**APT installs the host tools** listed in the [Debian package](packaging/control), including QEMU, libvirt, virt-manager, the SPICE and OpenGL modules, Python, GTK, SSH, cloud-init and VirtioFS. SuperPair installs [development tools and agents](#whats-installed) inside the VM during setup.
+**APT installs the host tools** listed in the [Debian package](packaging/control), including QEMU, libvirt, virt-manager, the SPICE and OpenGL modules, Python, GTK, SSH and VirtioFS. The guest is Ubuntu 26.04 GNOME. Its cloud image is verified with the bundled Ubuntu cloud image keyring. Cloud-init runs inside the VM. SuperPair installs [development tools and agents](#whats-installed) inside the VM during setup.
 
 ## Set up once
 
@@ -174,7 +174,7 @@ The VM keeps existing OpenCode and Antigravity conversations and sessions alread
 
 The quick install command trusts the website to deliver the installer. To check both the script and the package first, download `install.sh`, `superpair-amd64.deb`, `SHA256SUMS` and `SHA256SUMS.sigstore.json` from the same [GitHub release](https://github.com/xdubois/superpair/releases) into a clean directory.
 
-Use Cosign 2.5 or newer (`sudo apt install cosign` on Ubuntu). These commands verify the GitHub issuer and the exact workflow on `main`, then check both downloaded files against the signed manifest.
+Use Cosign 2.5 or newer. Install it from APT if available or use a verified upstream binary. These commands verify the GitHub issuer and the exact workflow on `main`, then check both downloaded files against the signed manifest.
 
 ```bash
 cosign verify-blob --bundle SHA256SUMS.sigstore.json \

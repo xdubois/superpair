@@ -1,12 +1,10 @@
 """Shared native widgets and dispatch onto GTK's main thread."""
 import threading
 
-import gi
 from .i18n import _
+from . import ui_compat as ui
 
-gi.require_version("Gtk", "4.0")
-gi.require_version("Adw", "1")
-from gi.repository import Adw, GLib, Gtk, Pango
+from .ui_compat import Adw, GLib, Gtk, Pango
 
 
 def label(text, *styles, **kwargs):
@@ -27,7 +25,7 @@ def icon_button(icon, description, action):
 
 
 def row(group, title, icon, action, subtitle=""):
-    widget = Adw.ActionRow(title=title, subtitle=subtitle, activatable=True,
+    widget = ui.action_row(title=title, subtitle=subtitle, activatable=True,
                            use_markup=False, subtitle_lines=1)
     if icon:
         widget.add_prefix(Gtk.Image.new_from_icon_name(icon))
@@ -55,10 +53,10 @@ def background(work, done, failed):
 
 
 def confirm(parent, title, details, accept, action, *, destructive=False):
-    dialog = Adw.AlertDialog(heading=title, body=details, body_use_markup=False)
+    dialog = ui.AlertDialog(heading=title, body=details, body_use_markup=False)
     dialog.add_response("no", _("Cancel"))
     dialog.add_response("yes", accept)
-    appearance = Adw.ResponseAppearance
+    appearance = ui.ResponseAppearance
     dialog.set_response_appearance("yes", appearance.DESTRUCTIVE if destructive else appearance.SUGGESTED)
     dialog.set_default_response("no")
     dialog.set_close_response("no")
@@ -66,13 +64,13 @@ def confirm(parent, title, details, accept, action, *, destructive=False):
     dialog.present(parent)
 
 
-class Sheet(Adw.Dialog):
+class Sheet(ui.Dialog):
     """A scrollable preferences page, with actions always within reach."""
     def __init__(self, owner, title):
         super().__init__(title=title, content_width=510, content_height=606)
         self.owner = owner
         self.header = Adw.HeaderBar()
-        toolbar = Adw.ToolbarView()
+        toolbar = ui.ToolbarView()
         toolbar.add_top_bar(self.header)
         self.body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin_start=18,
                             margin_end=18, margin_top=10, margin_bottom=12)

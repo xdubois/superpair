@@ -19,3 +19,9 @@ The draft contains five files. Check for `install.sh`, `SHA256SUMS`, `SHA256SUMS
 ## First launch
 
 Confirm the published stable assets are publicly accessible. Serve the `docs` directory of `main` at `https://superpair.dev` via GitHub Pages. The checkout's `install.sh` points to the same file. Verify the served script against the release manifest and test the installation on a clean Ubuntu host before announcing the URL.
+
+## Host compatibility
+
+The package must install with APT on the Debian and Ubuntu matrix before a draft can be created. The tests exercise both languages and validate libvirt XML without a VM. Separately test a clean installation on a Debian and Ubuntu KVM host and a derivative such as Mint. Check first boot, the desktop, both terminals, folder access and shutdown with a disposable guest.
+
+The bundled public cloud image keyring comes from Ubuntu's `ubuntu-keyring` package (2023.11.28.1build1, `/usr/share/keyrings/ubuntu-cloudimage-keyring.gpg`). Verify its provenance and fingerprints independently before rotating keys. Never add the Ubuntu archive to the host's package sources. Keep the pinned Cosign fallback URL and digest in the installer aligned with the signing job.

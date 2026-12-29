@@ -4,10 +4,11 @@ import subprocess
 
 from . import diagnostics
 from .i18n import _
+from . import ui_compat as ui
 from .ui_common import Adw, Gtk, Pango, background, icon_button, label
 
 
-class Diagnostics(Adw.Dialog):
+class Diagnostics(ui.Dialog):
     def __init__(self, owner):
         super().__init__(title=_("Diagnostics and logs"), content_width=540, content_height=610)
         self.owner = owner
@@ -15,7 +16,7 @@ class Diagnostics(Adw.Dialog):
                       ("logs", "--source", "guest"))
         self.revision = 0
         self.report = ""
-        toolbar = Adw.ToolbarView()
+        toolbar = ui.ToolbarView()
         header = Adw.HeaderBar()
         toolbar.add_top_bar(header)
         self.copy = icon_button("edit-copy-symbolic", _("Copy report"), self.copy_report)

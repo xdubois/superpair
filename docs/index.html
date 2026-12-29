@@ -119,7 +119,7 @@
 
     <section class="wrap block setup" id="install" aria-labelledby="install-heading">
       <div class="tag"><svg class="icon"><use href="#spark"/></svg> Get started</div>
-      <h2 id="install-heading">Install on Ubuntu.</h2>
+      <h2 id="install-heading">Install on Debian or Ubuntu.</h2>
       <p>Run this in your host terminal. The installer uses Cosign to verify the release, then APT installs SuperPair, QEMU, libvirt and the other dependencies.</p>
       <div class="source terminal">
         <div class="bar">Bash installer<button hidden class="copy" type="button" data-copy="#instructions"><svg class="icon"><use href="#copy"/></svg><span>Copy command</span></button></div>
@@ -139,7 +139,7 @@
           <p>SuperPair runs a full Ubuntu guest locally with KVM and libvirt. It has its own OS, disk and GNOME desktop. You can run containers inside the VM with rootless Docker.</p>
         </details>
         <details><summary>What do I need on my host?</summary>
-          <p>Use Ubuntu on amd64 with hardware virtualization enabled, internet access and sudo for APT. You’ll need Bash, curl and HTTPS certificates. The installer checks your Ubuntu release and installs Cosign from Ubuntu if needed.</p>
+          <p>Use a Debian-based x86-64 host with KVM, APT, sudo, Bash, curl and HTTPS certificates. Your repositories must provide Python 3.10+, GTK 4.6+, libadwaita 1.1+ and the virtualization packages. Ubuntu 26.04 GNOME runs inside the VM.</p>
         </details>
         <details><summary>Can I run it without a GPU or display?</summary>
           <p>Yes. SuperPair uses hardware 3D when available and falls back to software rendering in automatic mode. Use <code>spair new --no-3d</code> to skip GPU selection. You can use Claude Code over SSH without opening the desktop.</p>

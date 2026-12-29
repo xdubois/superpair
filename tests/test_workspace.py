@@ -138,7 +138,8 @@ class ConfigTests(unittest.TestCase):
             vm.start()
             start.assert_called_once_with(vm.NAME, "software")
 
-    def test_creation_refuses_existing_vm(self):
+    @patch.object(Path, "is_char_device", return_value=True)
+    def test_creation_refuses_existing_vm(self, _kvm):
         with patch.object(provision, "run"), patch.object(provision, "virsh", return_value=vm.NAME) as run:
             with patch.object(provision.os, "umask"), self.assertRaises(RuntimeError):
                 provision.create(self.cfg)

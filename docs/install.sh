@@ -24,14 +24,32 @@ Usage: bash install.sh [--local | --from-source | --verify] [--migrate]
 HELP
 }
 
-signed_package() {
-    local file
-    if ! command -v cosign >/dev/null; then
-        [[ $mode != verify ]] || fail "Install Cosign first with sudo apt install cosign."
-        echo "Installing Cosign from Ubuntu to verify the release."
+# Keep the fallback aligned with the release workflow. The digest comes from
+# sigstore/cosign v3.1.7 cosign_checksums.txt, never from the download request.
+verifier() {
+    verifier_path=cosign
+    if command -v cosign >/dev/null; then return; fi
+    [[ $mode != verify ]] || fail "Install Cosign 2.5 or newer before verifying offline."
+    local candidate
+    candidate=$(LC_ALL=C apt-cache policy cosign | awk '/Candidate:/ {print $2}')
+    if [[ $candidate =~ ^[0-9] ]] && dpkg --compare-versions "$candidate" ge 2.5; then
         sudo apt-get --no-remove install cosign
         command -v cosign >/dev/null || fail "Cosign is required to verify this release."
+        return
     fi
+    echo "Downloading a temporary copy of Cosign to verify the package."
+    verifier_path=$tmp/cosign
+    curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+        --connect-timeout 20 --retry 2 \
+        https://github.com/sigstore/cosign/releases/download/v3.1.7/cosign-linux-amd64 -o "$verifier_path"
+    echo "51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe  $verifier_path" | \
+        sha256sum --check --status || fail "Cosign checksum mismatch."
+    chmod 700 "$verifier_path"
+}
+
+signed_package() {
+    local file verifier_path
+    verifier
     for file in SHA256SUMS SHA256SUMS.sigstore.json "$asset"; do
         if [[ $mode == download ]]; then
             curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
@@ -43,7 +61,7 @@ signed_package() {
     done
     (
         cd "$tmp"
-        cosign verify-blob --bundle SHA256SUMS.sigstore.json \
+        "$verifier_path" verify-blob --bundle SHA256SUMS.sigstore.json \
             --certificate-identity "$identity" --certificate-oidc-issuer "$issuer" SHA256SUMS
         # Check only the known package name, never arbitrary paths from a manifest.
         sha256sum "$asset" | grep -Fxq -f - SHA256SUMS || fail "Package checksum mismatch."
@@ -106,10 +124,10 @@ main() {
     done
     if [[ $mode != verify ]]; then
         [[ $EUID != 0 ]] || fail "Run as your regular user. Only APT needs sudo."
-        # shellcheck disable=SC1091
-        . /etc/os-release
-        [[ $ID == ubuntu && $VERSION_ID == 26.04 && $(dpkg --print-architecture) == amd64 ]] ||
-            fail "Requires Ubuntu 26.04 on amd64."
+        for tool in dpkg dpkg-deb apt-get apt-cache sudo; do
+            command -v "$tool" >/dev/null || fail "Missing $tool. Use a Debian-based host with APT and sudo."
+        done
+        [[ $(dpkg --print-architecture) == amd64 ]] || fail "This package requires an x86-64 (amd64) host."
     fi
     if [[ $mode == download ]]; then
         command -v curl >/dev/null || fail "Install curl or download the release files and use --local."
@@ -140,7 +158,8 @@ main() {
     # Allow the _apt sandbox to read the package without listing the directory.
     chmod 644 "$deb"
     chmod 711 "$tmp"
-    sudo apt-get --no-remove install "$deb"
+    sudo apt-get --no-remove install "$deb" ||
+        fail "APT could not install SuperPair. Check the package errors above and run sudo apt update."
     source_shortcuts ch.local.AIWorkspace aibox
     source_shortcuts dev.superpair.SuperPair spair superpair
     if ! /usr/bin/spair doctor; then

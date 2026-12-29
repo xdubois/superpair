@@ -12,7 +12,8 @@ from .i18n import _
 from . import workspace as ws
 
 ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError, ElementTree.ParseError)
-TOOLS = ("virsh", "virt-manager", "qemu-system-x86_64", "qemu-img", "ssh", "cloud-init", "genisoimage")
+TOOLS = ("virsh", "virt-manager", "qemu-system-x86_64", "qemu-img", "ssh", "x-terminal-emulator",
+         "genisoimage", "virt-xml-validate", "gpgv")
 # Do not run third-party binaries, contact providers or request guest admin access for doctor.
 GUEST = """set -eu
 test "$(id -un)" = dev
@@ -93,7 +94,7 @@ def doctor(name):
 
     missing = [tool for tool in TOOLS if not shutil.which(tool)]
     add("tools", _("Host tools"), "error" if missing else "ok", ", ".join(missing))
-    kvm = Path("/dev/kvm").exists()
+    kvm = Path("/dev/kvm").is_char_device()
     add("kvm", _("Hardware virtualization"), "ok" if kvm else "error",
         "" if kvm else _("Check virtualization in the firmware and the KVM kernel modules."))
     try:
