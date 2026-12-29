@@ -261,6 +261,40 @@ class CommandLine(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.cli("password")
 
+    def test_exact_confirmation_is_required_by_the_parser(self):
+        for command in (("snapshot", "restore", "base"), ("snapshot", "delete", "base"),
+                        ("history", "import", "conversations.zip")):
+            for args in ([], ["--y"], ["--ye"]):
+                with self.subTest(command=command, args=args), contextlib.redirect_stderr(io.StringIO()):
+                    with self.assertRaises(SystemExit) as exc:
+                        cli.arguments([*command, *args])
+                    self.assertEqual(exc.exception.code, 2)
+            self.assertTrue(cli.arguments([*command, "--yes"]).yes)
+
+    def test_creation_sharing_options_are_independent(self):
+        for i, options in enumerate(([], ["--no-clipboard"], ["--no-file-transfer"],
+                                     ["--no-clipboard", "--no-file-transfer"])):
+            name = f"vm{i}"
+            self.cli("-m", name, "init", *options)
+            self.assertEqual(config.load(name)["security"], {
+                "clipboard": "--no-clipboard" not in options,
+                "file_transfer": "--no-file-transfer" not in options,
+                "dev_sudo": False})
+        with patch.object(provision, "create") as create, patch.object(cli, "finish_setup"):
+            self.cli("new", "private", "--no-clipboard", "--no-file-transfer")
+        self.assertEqual(create.call_args.args[0]["security"],
+                         {"clipboard": False, "file_transfer": False, "dev_sudo": False})
+
+    def test_stop_does_not_report_success_for_a_paused_vm(self):
+        with patch.object(machines, "verify_domain"), patch.object(ws, "virsh") as virsh, \
+                patch.object(ws, "state", side_effect=["paused", "shut off", "running"]):
+            with self.assertRaisesRegex(RuntimeError, "spair -m lab start"):
+                self.cli("-m", "lab", "stop")
+            self.assertIn("lab", self.cli("-m", "lab", "stop"))
+            virsh.assert_not_called()
+            self.assertIn("spair -m lab status", self.cli("-m", "lab", "stop"))
+            virsh.assert_called_once_with("shutdown", "lab")
+
     def test_delete_cli_requires_confirmation(self):
         with patch.object(machines, "snapshot_delete", return_value="OK") as delete:
             with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):

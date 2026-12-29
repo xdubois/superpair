@@ -64,7 +64,7 @@
         <p>Once you’ve set up your VM, run these commands on your host. SuperPair starts the VM if needed.</p>
         <div class="steps" role="group" aria-label="Command examples">
           <button type="button" aria-pressed="true" data-example="shell"><span>01</span>Enter the VM<svg class="icon"><use href="#arrow"/></svg></button>
-          <button type="button" aria-pressed="false" data-example="agent"><span>02</span>Run Claude directly<svg class="icon"><use href="#arrow"/></svg></button>
+          <button type="button" aria-pressed="false" data-example="agent"><span>02</span>Run a command<svg class="icon"><use href="#arrow"/></svg></button>
           <button type="button" aria-pressed="false" data-example="desktop"><span>03</span>Open the desktop<svg class="icon"><use href="#arrow"/></svg></button>
         </div>
       </div>
@@ -74,21 +74,18 @@
           <div class="sample" id="shell">
             <pre><span>$</span> <code>spair</code>
 
-<em>dev@studio</em><b> ~</b> $ claude
-
-<em>›</em> Make a homepage in ~/projects/index.html<i></i></pre>
-            <p>Type <code>spair</code> on your host, then <code>claude</code> inside the VM. Sign in to Claude Code when prompted. You can work entirely from the terminal.</p>
+<em>dev@studio</em><b> ~</b> $ pwd
+/home/dev<i></i></pre>
+            <p>Type <code>spair</code> on your host. You can use the terminal inside the VM to run your tools and sign in to any coding agent you selected.</p>
           </div>
           <div class="sample" id="agent">
-            <pre><span>$</span> <code>spair run claude</code>
-
-<em>›</em> Make a homepage in ~/projects/index.html<i></i></pre>
-            <p>Launch Claude Code inside the VM with one command from your host. To use Codex instead, run <code>spair run codex</code>.</p>
+            <pre><span>$</span> <code>spair run python3 --version</code><i></i></pre>
+            <p>Run a program from the host and see its output here. This command checks Python inside the VM, even if you skipped all optional agents.</p>
           </div>
           <div class="sample" id="desktop">
             <pre><span>$</span> <code>spair desktop</code></pre>
             <div class="desktop-art" aria-hidden="true"><span class="editor">VS Code<code>&lt;h1&gt;Hello&lt;/h1&gt;</code></span><span class="browser">Firefox<b>Hello</b></span></div>
-            <p>Sign in as <code>dev</code> using the password from <code>spair gui</code>. Open <code>~/projects/index.html</code> in VS Code and view it in Firefox. Your agent’s edits are already there.</p>
+            <p>Sign in as <code>dev</code> with the initial password shown in <code>spair gui</code>. Open a project in VS Code and preview your work in Firefox. Your terminal and desktop share the same files.</p>
           </div>
         </div>
         <div class="terminal-foot"><span>On your host</span><button hidden class="copy" type="button" data-copy=".sample:not([hidden]) pre code"><svg class="icon"><use href="#copy"/></svg><span>Copy command</span></button></div>
@@ -100,7 +97,7 @@
         <div class="tools-copy">
           <div class="tag"><svg class="icon"><use href="#spark"/></svg> What’s inside</div>
           <h2>Start with your tools installed.</h2>
-          <p>Choose your agents and apps during setup. Open <code>spair gui</code> to add more later, change the update schedule or take a snapshot.</p>
+          <p>All five agents and three desktop apps are selected by default. Keep only the tools you need. Open <code>spair gui</code> to add more later, change the update schedule or take a snapshot.</p>
         </div>
         <div class="inventory">
           <h3>AI coding agents</h3>
@@ -120,14 +117,14 @@
     <section class="wrap block setup" id="install" aria-labelledby="install-heading">
       <div class="tag"><svg class="icon"><use href="#spark"/></svg> Get started</div>
       <h2 id="install-heading">Install on Debian or Ubuntu.</h2>
-      <p>Run this in your host terminal. The installer uses Cosign to verify the release, then APT installs SuperPair, QEMU, libvirt and the other dependencies.</p>
+      <p>Run this as your regular user to install the latest public stable release. The installer verifies it with Cosign. APT installs SuperPair and its dependencies.</p>
       <div class="source terminal">
         <div class="bar">Bash installer<button hidden class="copy" type="button" data-copy="#instructions"><svg class="icon"><use href="#copy"/></svg><span>Copy command</span></button></div>
         <pre><code id="instructions">curl -fsSL https://superpair.dev/install.sh | bash</code></pre>
       </div>
       <p>Type <code>spair</code>, choose your tools and select <strong>Create VM</strong>. The defaults are <strong>4 vCPUs, 8 GiB of RAM and 40 GiB of disk</strong>. On a headless host, use <code>spair new</code> to set up the VM from the terminal.</p>
       <div class="links">
-        <a class="more" href="https://github.com/xdubois/superpair#install-on-ubuntu">Installation guide <svg class="icon"><use href="#external"/></svg></a>
+        <a class="more" href="https://github.com/xdubois/superpair#install-on-debian-ubuntu-or-a-derivative">Installation guide <svg class="icon"><use href="#external"/></svg></a>
         <a class="more" href="https://github.com/xdubois/superpair/releases">GitHub releases <svg class="icon"><use href="#external"/></svg></a>
       </div>
     </section>
@@ -142,7 +139,7 @@
           <p>Use a Debian-based x86-64 host with KVM, APT, sudo, Bash, curl and HTTPS certificates. Your repositories must provide Python 3.10+, GTK 4.6+, libadwaita 1.1+ and the virtualization packages. Ubuntu 26.04 GNOME runs inside the VM.</p>
         </details>
         <details><summary>Can I run it without a GPU or display?</summary>
-          <p>Yes. SuperPair uses hardware 3D when available and falls back to software rendering in automatic mode. Use <code>spair new --no-3d</code> to skip GPU selection. You can use Claude Code over SSH without opening the desktop.</p>
+          <p>Yes. SuperPair uses hardware 3D when available and falls back to software rendering in automatic mode. Use <code>spair new --no-3d</code> to skip GPU selection. You can use the terminal over SSH without opening the desktop.</p>
         </details>
         <details><summary>Can an agent access my computer?</summary>
           <p>By default, the <code>dev</code> account has no sudo access and no host folders are mounted. Folders you add start read-only. Clipboard sharing and file transfers are enabled by default. Turn off clipboard sharing before copying secrets.</p>

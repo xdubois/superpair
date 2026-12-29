@@ -48,6 +48,25 @@ class Diagnostics(unittest.TestCase):
             self.assertEqual(checks["gpu"], "ok")
             self.assertEqual(checks["3d"], "skip")
 
+    def test_remedies_always_target_the_machine_being_diagnosed(self):
+        self.virsh.return_value = "lab"
+        config.save(config.from_template(name="lab"))
+
+        def details():
+            return {c["id"]: c["detail"] for c in self.invoke("-m", "lab", "doctor")["checks"]}
+
+        self.assertIn("spair -m lab paths", details()["credentials"])
+        state = ws.state_dir("lab")
+        state.mkdir(parents=True)
+        for item in ("ssh.conf", "known_hosts", "dev", "ops", "pending-install"):
+            (state / item).touch(mode=0o600)
+        self.ssh.return_value = "connected\n"
+        self.assertIn("spair -m lab setup", details()["setup"])
+        self.assertIn("spair -m lab install", details()["pending"])
+        self.ssh.return_value += "setup\n"
+        self.assertIn("spair -m lab agents sync", details()["agents"])
+        self.start.assert_not_called()
+
     def test_stopped_machine_never_starts(self):
         self.current["state"] = "shut off"
         self.keys_on_disk()

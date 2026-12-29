@@ -93,7 +93,7 @@ editing separately. Avoid legacy profile or VM compatibility code unless request
 
 ## Checks before review
 
-Use Ubuntu's system Python for GI and libvirt. See [CI](.github/workflows/ci.yml)
+Use the distribution’s system Python for GI and libvirt. See [CI](.github/workflows/ci.yml)
 for dependencies and package inspection. These checks need no live VM.
 
 ```bash
@@ -131,6 +131,10 @@ timer updates the installed stable toolchain. Keep the Bash hook above Ubuntu's
 non-interactive return so SSH commands can use `fnm` and Cargo-installed tools.
 
 ## Handoff
+
+RC10 supports Debian-based amd64 hosts. Ubuntu 26.04 is the guest image.
+The CI matrix installs the package and checks GTK, the CLI and XML without a live guest.
+Use `update.sh NAME` only for development when you intend to reconfigure that guest.
 
 RC8 adds the guest package catalog and GitLab CLI. Test a clean installation
 on a disposable guest after changing the catalog or the APT preferences.

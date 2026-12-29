@@ -18,13 +18,17 @@ def commands(add_command):
         dest="op", required=True)
     for op, text in (("export", _("export conversations to a new ZIP file")),
                      ("import", _("import conversations from a trusted ZIP file"))):
-        parser = ops.add_parser(op, help=text, allow_abbrev=False)
+        details = (_("Close the agents first. The new ZIP is unencrypted. Keep it private.") if op == "export" else
+                   _("Close the agents and use a trusted ZIP. Import can replace VM files. "
+                     "On this PC, existing conversations are kept."))
+        parser = ops.add_parser(op, help=text, allow_abbrev=False, description=details,
+                                epilog=_("The VM must be running unless you use --pc."))
         parser.add_argument("file", type=Path, metavar=_("FILE"))
         parser.add_argument("--pc", action="store_true", help=_("use this PC instead of the VM"))
         parser.add_argument("--agent", choices=config.CLI_AGENTS, action="append",
                             help=_("select an agent, repeat to select more (default: all)"))
         if op == "import":
-            parser.add_argument("--yes", action="store_true",
+            parser.add_argument("--yes", action="store_true", required=True,
                                 help=_("confirm import. Matching conversation files in the VM may be overwritten."))
 
 

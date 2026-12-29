@@ -109,7 +109,7 @@ def wait_ssh(name=NAME, timeout=160):
                               stdout=subprocess.DEVNULL).returncode:
             return
         time.sleep(2)
-    raise RuntimeError(_("SSH is unavailable. Open the console with spair desktop."))
+    raise RuntimeError(_("SSH is unavailable. Open the console with spair -m {machine} desktop.").format(machine=name))
 
 
 def ssh_config(cfg=None):

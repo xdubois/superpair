@@ -18,66 +18,79 @@ def arguments(argv):
     argv = sys.argv[1:] if argv is None else argv
     parser = argparse.ArgumentParser(
         prog="spair", allow_abbrev=False,
-        description=_("SuperPair · A dedicated Ubuntu VM for you and your coding agents."),
-        epilog=_("Run spair to open a shell. On first use, spair opens the setup window. "
-                 "Try spair run claude or spair desktop."))
+        description=_("Manage local Ubuntu VMs with SuperPair."),
+        epilog=_("Run spair to set up your first VM or open a shell. Without a display, use spair new for "
+                 "initial setup."))
     parser.add_argument("--version", action="version", version=f"SuperPair {ws.VERSION}",
                         help=_("show the application version"))
     parser.add_argument("-m", "--machine", metavar=_("NAME"), help=_("machine to use for this command"))
     parser.add_argument("--help-all", action="help", help=_("show setup, hardware and maintenance commands too"))
-    actions = parser.add_subparsers(dest="action", metavar=_("command"))
+    actions = parser.add_subparsers(dest="action", metavar=_("command"), title=_("Commands"))
+
+    def command(group, name, summary, **options):
+        options.setdefault("description", summary)
+        return group.add_parser(name, help=summary, allow_abbrev=False, **options)
 
     # Keep advanced operations callable from scripts and the GTK panel.
     def advanced(name, help_text, **options):
         if "--help-all" in argv:
             options["help"] = help_text
-        return actions.add_parser(name, description=help_text, **options)
+        return actions.add_parser(name, description=help_text, allow_abbrev=False, **options)
 
-    actions.add_parser("shell", aliases=["ssh"], help=_("open a terminal as dev"))
-    run = actions.add_parser("run", allow_abbrev=False, help=_("run a command or agent in the VM"),
-                             description=_("Run a program as dev. Try spair run claude"))
+    command(actions, "shell", _("start if needed and open a shell as dev"), aliases=["ssh"])
+    run = command(actions, "run", _("run a program in the VM"),
+                  description=_("Run a program as dev in the VM. Try spair run python3 --version."))
     run.add_argument("-C", "--cwd", metavar=_("DIR"), help=_("working directory inside the VM"))
-    run.add_argument("command", nargs=argparse.REMAINDER, metavar=_("COMMAND"))
-    actions.add_parser("desktop", help=_("open the Ubuntu desktop"))
-    actions.add_parser("gui", help=_("open the SuperPair app"))
-    new = actions.add_parser("new", allow_abbrev=False, help=_("create a VM, install tools and select it"),
-                             description=_("Downloads several GB. Clipboard and file transfers are on by default."))
-    new.add_argument("name", nargs="?", metavar=_("NAME"))
-    actions.add_parser("list", help=_("list configured machines"))
-    actions.add_parser("use", help=_("select the active machine")).add_argument("name", metavar=_("NAME"))
-    actions.add_parser("status", help=_("show current VM resources and status"))
-    actions.add_parser("start", help=_("start the VM and apply pending mounts"))
-    actions.add_parser("stop", help=_("request a clean shutdown"))
+    run.add_argument("command", nargs=argparse.REMAINDER, metavar=_("COMMAND"),
+                     help=_("program and arguments, passed directly to the VM"))
+    command(actions, "desktop", _("start if needed and open the Ubuntu desktop"))
+    command(actions, "gui", _("open the SuperPair app"))
+    new = command(actions, "new", _("create, install and select a VM"),
+                  description=_("Create and select a VM. Downloads several GB. Clipboard sharing and file "
+                                "transfers are enabled by default."))
+    new.add_argument("name", nargs="?", metavar=_("NAME"), help=_("the first VM defaults to studio"))
+    command(actions, "list", _("list configured machines and mark the default with *"))
+    command(actions, "use", _("set the default machine")).add_argument("name", metavar=_("NAME"))
+    command(actions, "status", _("show VM state and resources as JSON"))
+    command(actions, "start", _("start or resume the VM and finish pending changes"))
+    command(actions, "stop", _("request a clean shutdown and return immediately"))
+    doctor = command(actions, "doctor", _("diagnose problems without starting the VM"),
+                     description=_("Check this computer and the selected VM. Running VMs are queried as dev. "
+                                   "Errors return exit code 1. Warnings and skipped checks alone return 0."))
+    doctor.add_argument("--json", action="store_true", help=_("print machine-readable results"))
+    logs = command(actions, "logs", _("show activity or boot logs"))
+    logs.add_argument("--source", choices=("app", "libvirt", "guest"), default="app",
+                      help=_("default: app. Guest logs require a running VM and use the ops account."))
+    logs.add_argument("-n", "--lines", type=int, default=80, help=_("number of lines (1 to 500, default: 80)"))
+    logs.add_argument("--json", action="store_true", help=_("print machine-readable results"))
     for name, help_text in {
-        "install": _("install shortcuts and SSH aliases for initialized VMs"),
+        "install": _("install host shortcuts and SSH aliases for the selected VM when initialized"),
         "templates": _("list available templates"),
         "paths": _("show the machine’s file and volume locations"),
         "create": _("create and start the VM without installing tools"),
-        "setup": _("repeat the installation steps and check the VM"),
-        "check": _("check graphics, the desktop, tools and browsers"),
+        "setup": _("start if needed, reconfigure Ubuntu and its tools, then check the VM"),
+        "check": _("start if needed and test the desktop, tools, browsers and active 3D acceleration"),
         "settings": _("open the libvirt settings in virt-manager"),
         "password": _("show the initial password for dev in a terminal"),
-        "admin": _("open a terminal as ops with sudo access"),
+        "admin": _("start if needed and open a shell as ops with passwordless sudo inside the VM"),
     }.items():
         advanced(name, help_text)
-    bootstrap = advanced("bootstrap", _("create the VM if needed, install tools and run checks"))
+    bootstrap = advanced("bootstrap", _("create the VM if needed, configure and check it, then install host "
+                                        "shortcuts"))
     bootstrap.add_argument("--new-only", action="store_true",
                            help=_("stop if a VM with this name already exists"))
     gpu = advanced("gpu", _("view or select the GPU for 3D rendering")).add_subparsers(
         dest="op", required=True)
-    gpu.add_parser("list")
-    doctor = actions.add_parser("doctor", help=_("diagnose problems without starting the VM"))
-    doctor.add_argument("--json", action="store_true", help=_("print machine-readable results"))
-    logs = advanced("logs", _("show recent activity or boot logs"))
-    logs.add_argument("--source", choices=("app", "libvirt", "guest"), default="app")
-    logs.add_argument("-n", "--lines", type=int, default=80, help=_("number of lines (1 to 500)"))
-    logs.add_argument("--json", action="store_true", help=_("print machine-readable results"))
-    gpu.add_parser("set").add_argument("mode", help=_("auto, power-save, software or a PCI ID"))
-    gpu.add_parser("retry", help=_("retry GPUs on the next VM start"))
-    init = advanced("init", _("save settings for a new machine"), allow_abbrev=False)
+    command(gpu, "list", _("list host GPUs and the saved selection"))
+    command(gpu, "set", _("save the graphics mode for the next cold start")).add_argument(
+        "mode", help=_("auto, power-save, software or a PCI ID"))
+    command(gpu, "retry", _("retry GPUs on the next VM start"))
+    init = advanced("init", _("save settings only. Use spair -m NAME bootstrap --new-only to install"))
     for creation in (new, init):
         creation.add_argument("--template", choices=config.templates(), default=config.DEFAULT_TEMPLATE)
         creation.add_argument("--no-3d", action="store_true", help=_("use software rendering without a GPU"))
+        creation.add_argument("--no-clipboard", action="store_true", help=_("disable shared clipboard"))
+        creation.add_argument("--no-file-transfer", action="store_true", help=_("disable file transfers"))
         creation.add_argument("--dev-sudo", action="store_true",
                               help=_("give dev and its agents passwordless sudo in the new VM"))
         creation.add_argument("--agents", metavar=_("LIST"),
@@ -85,30 +98,45 @@ def arguments(argv):
                               .format(agents=", ".join(config.AGENTS)))
         creation.add_argument("--updates", choices=("off", "daily", "weekly"), help=_("automatic update frequency"))
     selection = advanced("machines", _("list and select machines")).add_subparsers(dest="op", required=True)
-    selection.add_parser("list")
-    selection.add_parser("use").add_argument("name", metavar=_("NAME"))
-    conf = advanced("config", _("manage YAML settings and virtual hardware"))
-    conf.add_argument("op", choices=("path", "show", "edit", "validate", "diff", "apply"))
+    command(selection, "list", _("list machine names, including the original default name"))
+    command(selection, "use", _("set the default machine")).add_argument("name", metavar=_("NAME"))
+    conf = advanced("config", _("manage YAML settings and virtual hardware")).add_subparsers(
+        dest="op", required=True)
+    for name, text in {
+        "path": _("print the path to the machine settings"),
+        "show": _("show saved settings or template defaults as YAML"),
+        "edit": _("edit and validate YAML. Changes are saved without applying them"),
+        "validate": _("check the settings and shared folder paths"),
+        "diff": _("compare hardware and sharing settings with the VM. Software is excluded"),
+        "apply": _("apply hardware and sharing changes while powered off. Disk growth is irreversible"),
+    }.items():
+        command(conf, name, text)
     agents = advanced("agents", _("manage agents and desktop apps")).add_subparsers(
         dest="op", required=True)
-    agents.add_parser("list").add_argument("--json", action="store_true")
-    agents.add_parser("sync", help=_("sync selected tools and the update schedule"))
-    agents.add_parser("update", help=_("update selected agents and apps")).add_argument(
+    command(agents, "list", _("show installed versions and the saved selection in a running VM")).add_argument(
+        "--json", action="store_true", help=_("print machine-readable results"))
+    command(agents, "sync", _("start if needed, install selected tools and apply the schedule. "
+                              "Deselected tools and data are kept"))
+    command(agents, "update", _("start if needed and update one selected tool or all selected tools")).add_argument(
         "agent", nargs="?", choices=config.AGENTS)
     history.commands(advanced)
-    advanced("shares", _("sync active mounts again")).add_argument("op", choices=("sync",))
+    shares = advanced("shares", _("manage shared folders")).add_subparsers(dest="op", required=True)
+    command(shares, "sync", _("start if needed and remount the folders already attached to the VM"))
     snapshots = advanced("snapshot", _("manage offline snapshots")).add_subparsers(
         dest="op", required=True)
-    snapshots.add_parser("list")
-    note = snapshots.add_parser("note", help=_("add a local note to a restore point"))
+    command(snapshots, "list", _("list offline snapshots and local notes"))
+    note = command(snapshots, "note", _("save a local note of up to 200 characters"))
     note.add_argument("label", metavar=_("LABEL"))
     note.add_argument("text", metavar=_("TEXT"))
-    snapshots.add_parser("create").add_argument("label", metavar=_("LABEL"))
-    restore = snapshots.add_parser("restore")
+    command(snapshots, "create", _("save the powered-off VM. Shared folders are excluded")).add_argument(
+        "label", metavar=_("LABEL"))
+    restore = command(snapshots, "restore", _("restore the powered-off VM. Later changes will be lost. "
+                                               "Shared folders are unaffected"))
     restore.add_argument("label", metavar=_("LABEL"))
-    restore.add_argument("--yes", action="store_true",
+    restore.add_argument("--yes", action="store_true", required=True,
                          help=_("accept the loss of changes made after the snapshot"))
-    delete = snapshots.add_parser("delete", help=_("permanently delete one snapshot while the VM is off"))
+    delete = command(snapshots, "delete", _("delete a snapshot and its note while powered off. "
+                                             "Keep the current disk and other snapshots"))
     delete.add_argument("label", metavar=_("LABEL"))
     delete.add_argument("--yes", action="store_true", required=True, help=_("confirm snapshot deletion"))
     args = parser.parse_args(argv)
@@ -152,7 +180,9 @@ def configuration(name, op):
     if op == "diff":
         current = machines.inspect(name)
         if current["state"] == "missing":
-            return print(_("Run bootstrap to create the VM."))
+            if ws.pending_step(name, "missing"):
+                raise RuntimeError(_("Local files exist but the VM is missing."))
+            return print(_("To create this VM, run spair -m {machine} bootstrap --new-only.").format(machine=name))
         changes = machines.diff(cfg, current)
     else:
         state = ws.state_dir(name)
@@ -244,11 +274,16 @@ def execute(name, action, args):
         return
     if action in ("new", "init"):
         if config.path(name).exists() or (ws.state_dir(name) / "ssh.conf").exists():
-            raise ValueError(_("This machine already exists. Use config edit."))
+            raise ValueError(_("Settings or files already exist for {machine}. Check spair -m {machine} doctor.")
+                             .format(machine=name))
         cfg = config.from_template(args.template, name)
         if args.no_3d:
             cfg["graphics"] = graphics.settings("software")
         cfg["security"]["dev_sudo"] = args.dev_sudo
+        if args.no_clipboard:
+            cfg["security"]["clipboard"] = False
+        if args.no_file_transfer:
+            cfg["security"]["file_transfer"] = False
         if args.agents is not None:
             agents = [] if args.agents == "none" else args.agents.split(",")
             if len(set(agents)) != len(agents) or not set(agents).issubset(config.AGENTS):
@@ -262,7 +297,11 @@ def execute(name, action, args):
         path = config.save(cfg, new=True)
         if action == "init":
             return print(path)
-        print(_("Installing Ubuntu and tools. Clipboard and file transfers are enabled."))
+        print(_("Installing Ubuntu and tools on {machine}.").format(machine=name))
+        if cfg["security"]["clipboard"]:
+            print(_("Agents can read text you copy on this computer."))
+        if cfg["security"]["file_transfer"]:
+            print(_("You can drag files into the VM."))
         with activity.operation(name, "bootstrap"):
             provision.create(cfg)
             finish_setup(cfg)
@@ -277,9 +316,16 @@ def execute(name, action, args):
         return print(json.dumps(machines.inspect(name), ensure_ascii=False, indent=2))
     if action == "stop":
         machines.verify_domain(name)
-        if ws.state(name) == "running":
-            print(ws.virsh("shutdown", name))
-        return
+        state = ws.state(name)
+        if state == "shut off":
+            return print(_("{machine} is already off.").format(machine=name))
+        if state == "paused":
+            raise RuntimeError(_("Resume with spair -m {machine} start before requesting shutdown.")
+                               .format(machine=name))
+        if state != "running":
+            raise RuntimeError(_("Cannot request shutdown in state {state}.").format(state=state))
+        ws.virsh("shutdown", name)
+        return print(_("Shutdown requested for {machine}. Check spair -m {machine} status.").format(machine=name))
     if action == "snapshot":
         if args.op == "list":
             for label in machines.snapshot_list(name):
