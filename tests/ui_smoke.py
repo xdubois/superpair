@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from ai_workspace.i18n import LANGUAGE, _
-from ai_workspace import config, graphics, launcher, machines, workspace
+from ai_workspace import config, graphics, launcher, machines, provision, workspace
 from ai_workspace.launcher import Adw, GLib, Gtk, ui
 from ai_workspace.ui_preferences import Agents, Hardware, History, Locations, NewMachine, Shares, Snapshots, YamlEditor
 from gi.repository import Gio
@@ -104,6 +104,7 @@ def check():
         spin(650)
         print("GTK", window.get_width(), window.get_height())
         assert window.desktop.get_sensitive() and window.power.get_sensitive()
+        assert not window.rename.get_visible() and window.name.get_visible()
         assert window.badge.get_text().endswith("En marche" if fr else "Running")
         assert window.memory.value.get_text() == ("5,9 / 8 Gio" if fr else "5.9 / 8 GiB")
         assert abs(window.disk.meter.get_fraction() - 0.49) < 0.001
@@ -265,6 +266,13 @@ def check():
         spin(300)
         assert not window.busy and window.desktop.get_sensitive()
         assert execute.call_args.args[0][-2:] == ["agents", "update"]
+        with patch.object(window, "message") as message:
+            window.power.emit("clicked")
+            click_response(window.get_visible_dialog(), "yes")
+            spin(300)
+            assert execute.call_args.args[0][-3:] == ["--machine", window.machine, "stop"]
+            expected = "Arrêt demandé pour" if fr else "Shutdown requested for"
+            message.assert_called_once_with(f"{expected} {window.machine}")
         with patch.object(window, "command") as command:
             window.power.emit("clicked")
             dialog = window.get_visible_dialog()
@@ -431,6 +439,7 @@ def check():
             snap.force_close()
             spin()
             assert not window.power.get_sensitive() and window.desktop.get_sensitive()
+            assert not window.rename.get_visible()
             window.desktop.emit("clicked")
             assert command.call_args.args[0] == ["start"]
 
@@ -652,11 +661,50 @@ def check():
             assert not config.load("empty")["updates"]["enabled"]
             assert saved == config.load("test-gnome")
 
+            # A saved, uncreated VM has separate edit and selection buttons.
+            assert window.rename.get_visible() and not window.name.get_visible()
+            window.choose.popup()
+            spin()
+            assert window.choose.get_popover()
+            window.choose.popdown()
+            spin()
+            window.rename.emit("clicked")
+            dialog = window.get_visible_dialog()
+            assert dialog.get_heading() == _("Rename machine")
+            entry = dialog.get_extra_child()
+            assert entry.get_text() == "empty" and not dialog.get_response_enabled("rename")
+            for value in ("test-gnome", "bad.name", ""):
+                entry.set_text(value)
+                assert not dialog.get_response_enabled("rename")
+                assert dialog.get_body() != _("Machine name")
+            entry.set_text("lab")
+            assert dialog.get_body() == _("Machine name")
+            assert dialog.get_response_enabled("rename")
+            command.reset_mock()
+            click_response(dialog, "cancel")
+            command.assert_not_called()
+            window.rename.emit("clicked")
+            dialog = window.get_visible_dialog()
+            dialog.get_extra_child().set_text("lab")
+            click_response(dialog, "rename")
+            assert command.call_args.args[0] == ["rename", "lab"]
+            with patch.object(provision, "virsh", return_value=""):
+                provision.rename_draft("empty", "lab")
+            command.call_args.kwargs["then"]()
+            spin(300)
+            assert window.machine == config.active_name() == window.draft_name.get_text() == "lab"
+            assert not config.path("empty").exists()
+            assert not any(config.load("lab")["agents"].values())
+            window.recovery = "partial"
+            window.paint()
+            assert not window.rename.get_visible()
+
             # On a fresh install the main Create VM button also offers the agent choices.
             with patch.object(config, "BASE", Path(root) / "fresh"), patch.object(
                     workspace, "STATE", Path(root) / "fresh-state"):
                 window.select(config.DEFAULT_NAME)
                 spin()
+                assert not window.rename.get_visible()
                 window.desktop.emit("clicked")
                 spin()
                 create = window.get_visible_dialog()

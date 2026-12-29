@@ -89,6 +89,14 @@ class Window(ui.ApplicationWindow):
         hero.append(icon)
         info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3,
                        valign=Gtk.Align.CENTER, hexpand=True)
+        title = Gtk.Box(halign=Gtk.Align.START)
+        self.draft_name = label("", "title-2", ellipsize=Pango.EllipsizeMode.END, max_width_chars=20)
+        editable = Gtk.Box(spacing=8)
+        editable.append(self.draft_name)
+        editable.append(Gtk.Image(icon_name="document-edit-symbolic", css_classes=["dim-label"]))
+        self.rename = button("", self.rename_draft, "flat", tooltip_text=_("Rename machine"))
+        self.rename.set_child(editable)
+        title.append(self.rename)
         self.choose = Gtk.MenuButton(css_classes=["flat"], halign=Gtk.Align.START,
                                      tooltip_text=_("Switch machine"))
         self.choose.set_create_popup_func(self.machine_menu)
@@ -96,7 +104,8 @@ class Window(ui.ApplicationWindow):
         self.choose.set_child(self.name)
         self.choose.set_always_show_arrow(True)
         self.subtitle = label("", "dim-label", "caption", margin_start=10, wrap=True)
-        info.append(self.choose)
+        title.append(self.choose)
+        info.append(title)
         info.append(self.subtitle)
         hero.append(info)
         self.badge = label(_("Connecting…"), "caption-heading", valign=Gtk.Align.CENTER)
@@ -189,6 +198,54 @@ class Window(ui.ApplicationWindow):
 
         popover.connect("closed", lambda *_args: GLib.idle_add(detach))
 
+    def can_rename(self):
+        return (self.status == "missing" and not self.recovery and self.cfg is not None
+                and config.path(self.machine).is_file())
+
+    def rename_draft(self):
+        if self.busy or not self.can_rename():
+            return
+        original = self.cfg
+        name = self.machine
+        dialog = ui.AlertDialog(heading=_("Rename machine"), body=_("Machine name"), body_use_markup=False)
+        entry = Gtk.Entry(text=name, activates_default=True, hexpand=True)
+        dialog.set_extra_child(entry)
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("rename", _("Rename"))
+        dialog.set_response_appearance("rename", ui.ResponseAppearance.SUGGESTED)
+        dialog.set_close_response("cancel")
+        dialog.set_default_response("rename")
+
+        def validate(*_args):
+            try:
+                new = config.valid_name(entry.get_text().strip())
+                if new != name and config.path(new).exists():
+                    raise ValueError(_("This name is already in use. Choose another one."))
+            except (OSError, ValueError) as error:
+                entry.add_css_class("error")
+                dialog.set_body(str(error))
+                dialog.set_response_enabled("rename", False)
+                return
+            entry.remove_css_class("error")
+            dialog.set_body(_("Machine name"))
+            dialog.set_response_enabled("rename", new != name)
+
+        def respond(_dialog, choice):
+            if choice != "rename" or not dialog.get_response_enabled("rename"):
+                return
+            if self.machine != name or not self.can_rename() or self.busy:
+                return self.error(_("The VM changed. Reopen its settings."))
+            new = entry.get_text().strip()
+            self.checked_command(original, ["rename", new], _("Machine renamed to {name}").format(name=new),
+                                 then=lambda: self.select(new, persist=False))
+
+        entry.connect("changed", validate)
+        validate()
+        dialog.connect("response", respond)
+        dialog.present(self)
+        entry.grab_focus()
+        entry.select_region(0, -1)
+
     def select(self, name, *, persist=True):
         if self.busy:
             return
@@ -259,8 +316,11 @@ class Window(ui.ApplicationWindow):
         dialog.present(self)
 
     def confirm_shutdown(self):
+        def request_shutdown():
+            self.command(["stop"], _("Shutdown requested for {machine}").format(machine=self.machine))
+
         confirm(self, _("Shut down the VM?"), _("Save your work first. SSH sessions will close."),
-                _("Shut down"), lambda: self.command(["stop"], _("Asked Ubuntu to shut down")), destructive=True)
+                _("Shut down"), request_shutdown, destructive=True)
 
     def message(self, text):
         self.toast.add_toast(Adw.Toast(title=GLib.markup_escape_text(text), timeout=5))
@@ -422,6 +482,7 @@ class Window(ui.ApplicationWindow):
                       else _("Syncing selection and schedule…"),
             "config": _("Applying settings…"),
             "delete": _("Deleting machine…"),
+            "rename": _("Renaming machine…"),
             "snapshot": {"restore": _("Restoring snapshot…"), "delete": _("Deleting snapshot…")}
                         .get(operation, _("Creating snapshot…")),
             "start": _("Starting VM…"),
@@ -440,7 +501,7 @@ class Window(ui.ApplicationWindow):
                 operation = {"bootstrap": _("Installation"), "setup": _("Installation"), "install": _("Shortcut installation"),
                              "agents": _("Software update"), "config": _("Settings change"),
                              "start": _("Startup"), "stop": _("Shutdown"), "snapshot": _("Snapshot"),
-                             "delete": _("Deletion")}
+                             "delete": _("Deletion"), "rename": _("Rename")}
                 self.error(error, operation[args[0]])
             else:
                 self.message(success)
@@ -494,6 +555,11 @@ class Window(ui.ApplicationWindow):
         missing = self.status == "missing"
         ready = not self.busy and self.status in ("shut off", "running", "paused")
         self.name.set_text(self.machine)
+        draft = self.can_rename()
+        self.draft_name.set_text(self.machine)
+        self.rename.set_visible(draft)
+        self.rename.set_sensitive(not self.busy)
+        self.name.set_visible(not draft)
         self.choose.set_sensitive(not self.busy)
         self.add_machine.set_sensitive(not self.busy)
         self.settings.set_sensitive(bool(self.cfg) and not self.busy)

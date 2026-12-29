@@ -216,6 +216,7 @@ class Storage(unittest.TestCase):
 
     @patch.object(Path, "is_char_device", return_value=True)
     def test_fresh_machine_uses_libvirt_for_both_volumes(self, _kvm):
+        config.save(self.cfg)
         base = self.home / "base.img"
         base.write_bytes(b"test-image")
 

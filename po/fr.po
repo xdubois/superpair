@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SuperPair 1.0\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-29 21:19+0100\n"
+"POT-Creation-Date: 2026-12-29 21:42+0100\n"
 "PO-Revision-Date: 2026-12-28 19:13+0000\n"
 "Last-Translator: SuperPair contributors\n"
 "Language: fr\n"
@@ -195,10 +195,6 @@ msgstr "Appliquez la sélection dans « Logiciels et mises à jour »."
 msgid "Applying settings…"
 msgstr "Application des réglages…"
 
-#: src/ai_workspace/launcher.py
-msgid "Asked Ubuntu to shut down"
-msgstr "Arrêt demandé à Ubuntu"
-
 #: src/ai_workspace/graphics.py
 msgid "Automatic"
 msgstr "Automatique"
@@ -228,7 +224,7 @@ msgstr "COMMANDE"
 msgid "CPU"
 msgstr "Processeur"
 
-#: src/ai_workspace/ui_common.py src/ai_workspace/ui_preferences.py
+#: src/ai_workspace/launcher.py src/ai_workspace/ui_common.py src/ai_workspace/ui_preferences.py
 msgid "Cancel"
 msgstr "Annuler"
 
@@ -878,14 +874,19 @@ msgstr "État existant dans {state}. Ne pas écraser les clés."
 msgid "Local state is missing. Apply the settings from the account that created the VM."
 msgstr "État local absent. Appliquer depuis le compte qui a créé la VM."
 
-#: src/ai_workspace/ui_preferences.py
+#: src/ai_workspace/launcher.py src/ai_workspace/ui_preferences.py
 msgid "Machine name"
 msgstr "Nom de la machine"
 
-#: src/ai_workspace/config.py
+#: src/ai_workspace/config.py src/ai_workspace/provision.py
 #, python-brace-format
 msgid "Machine not found ({name})."
 msgstr "Machine introuvable ({name})."
+
+#: src/ai_workspace/cli.py src/ai_workspace/launcher.py
+#, python-brace-format
+msgid "Machine renamed to {name}"
+msgstr "Machine renommée en {name}"
 
 #: src/ai_workspace/diagnostics.py src/ai_workspace/launcher.py src/ai_workspace/ui_preferences.py
 msgid "Machine settings"
@@ -947,6 +948,10 @@ msgstr "Point de montage dans /mnt"
 #: src/ai_workspace/cli.py
 msgid "NAME"
 msgstr "NOM"
+
+#: src/ai_workspace/cli.py
+msgid "NEW_NAME"
+msgstr "NOUVEAU_NOM"
 
 #: src/ai_workspace/diagnostics.py src/ai_workspace/provision.py src/ai_workspace/remote.py
 msgid "Network"
@@ -1138,6 +1143,18 @@ msgstr "VM prête. Lancez spair -m {name} pour le terminal ou spair -m {name} de
 #: src/ai_workspace/ui_diagnostics.py
 msgid "Refresh"
 msgstr "Actualiser"
+
+#: src/ai_workspace/launcher.py
+msgid "Rename"
+msgstr "Renommer"
+
+#: src/ai_workspace/launcher.py
+msgid "Rename machine"
+msgstr "Renommer la machine"
+
+#: src/ai_workspace/launcher.py
+msgid "Renaming machine…"
+msgstr "Renommage de la machine…"
 
 #: src/ai_workspace/cli.py
 msgid "Repeat the machine name with --confirm NAME."
@@ -1398,6 +1415,11 @@ msgstr "Arrêter la machine ?"
 msgid "Shutdown"
 msgstr "Arrêt"
 
+#: src/ai_workspace/launcher.py
+#, python-brace-format
+msgid "Shutdown requested for {machine}"
+msgstr "Arrêt demandé pour {machine}"
+
 #: src/ai_workspace/cli.py
 #, python-brace-format
 msgid "Shutdown requested for {machine}. Check spair -m {machine} status."
@@ -1580,7 +1602,7 @@ msgstr "La configuration SSH est un lien symbolique. Ajouter les lignes suivante
 msgid "The SSH configuration changed during deletion."
 msgstr "La configuration SSH a changé pendant la suppression."
 
-#: src/ai_workspace/removal.py src/ai_workspace/ui_preferences.py
+#: src/ai_workspace/launcher.py src/ai_workspace/removal.py src/ai_workspace/ui_preferences.py
 msgid "The VM changed. Reopen its settings."
 msgstr "La machine a changé. Rouvrez ses réglages."
 
@@ -1641,7 +1663,7 @@ msgstr "La configuration YAML est limitée à 64 Kio."
 msgid "The file has changed. Reopen settings before continuing."
 msgstr "Le fichier a changé. Rouvrez les réglages avant de continuer."
 
-#: src/ai_workspace/launcher.py src/ai_workspace/ui_preferences.py
+#: src/ai_workspace/launcher.py src/ai_workspace/provision.py src/ai_workspace/ui_preferences.py
 msgid "The file has changed. Review the settings before continuing."
 msgstr "Le fichier a changé. Vérifiez les réglages avant de continuer."
 
@@ -1716,7 +1738,8 @@ msgstr "Ce PC"
 msgid "This machine requires Ubuntu 26.04 GNOME in Swiss French (fr_CH, ch-fr)."
 msgstr "Cette machine nécessite Ubuntu 26.04 GNOME en français de Suisse (fr_CH, ch-fr)."
 
-#: src/ai_workspace/config.py src/ai_workspace/ui_preferences.py
+#: src/ai_workspace/config.py src/ai_workspace/launcher.py src/ai_workspace/provision.py
+#: src/ai_workspace/ui_preferences.py
 msgid "This name is already in use. Choose another one."
 msgstr "Ce nom est déjà utilisé. Choisissez-en un autre."
 
@@ -1825,6 +1848,10 @@ msgstr "Indisponible"
 #: src/ai_workspace/graphics.py
 msgid "Unexpected DRM device."
 msgstr "Périphérique DRM inattendu."
+
+#: src/ai_workspace/provision.py
+msgid "Unexpected activity log. Rename canceled."
+msgstr "Journal d’activité inattendu. Renommage annulé."
 
 #: src/ai_workspace/remote.py
 msgid "Unexpected agent inventory response."
@@ -2363,6 +2390,10 @@ msgid "program and arguments, passed directly to the VM"
 msgstr "programme et arguments transmis à la machine"
 
 #: src/ai_workspace/cli.py
+msgid "rename a saved machine before creating the VM"
+msgstr "renommer une machine enregistrée avant de créer la VM"
+
+#: src/ai_workspace/cli.py
 msgid "repeat the explicit VM name to skip the prompt"
 msgstr "répéter le nom de la VM indiquée pour éviter la demande de confirmation"
 
@@ -2612,8 +2643,8 @@ msgstr "{machine} est déjà à l’arrêt."
 
 #: src/ai_workspace/provision.py
 #, python-brace-format
-msgid "{name} already exists ({cmd}). Creation canceled."
-msgstr "{name} existe déjà ({cmd}). Création annulée."
+msgid "{name} already exists in libvirt."
+msgstr "{name} existe déjà dans libvirt."
 
 #: src/ai_workspace/launcher.py
 #, python-brace-format
@@ -2634,37 +2665,3 @@ msgstr "{total} Gio"
 #, python-brace-format
 msgid "{used} / {total} GiB"
 msgstr "{used} / {total} Gio"
-
-#~ msgid "Give the machine name once, with new or with -m."
-#~ msgstr "Indiquez le nom de la machine une seule fois, avec new ou avec -m."
-
-#~ msgid "Manage local Ubuntu VMs with SuperPair."
-#~ msgstr "Gérer des machines Ubuntu locales avec SuperPair."
-
-#~ msgid "No update in APT cache"
-#~ msgstr "Aucune mise à jour dans le cache APT"
-
-#~ msgid "Specify the machine explicitly with spair -m NAME delete."
-#~ msgstr "Indiquez la machine à supprimer avec spair -m NOM delete."
-
-#~ msgid ""
-#~ "Use spair -m NAME delete. Type the name to "
-#~ "delete the VM, disk, snapshots, settings and SSH "
-#~ "access. Shared folders on this computer are kept."
-#~ msgstr ""
-#~ "Utilisez spair -m NOM delete. Saisissez le nom "
-#~ "pour supprimer la machine, son disque, ses "
-#~ "instantanés, ses réglages et ses accès SSH. Les "
-#~ "dossiers partagés sur ce poste sont conservés."
-
-#~ msgid "check selected tools against registries and the VM’s APT cache"
-#~ msgstr ""
-#~ "vérifier les mises à jour des outils sélectionnés"
-#~ " dans les registres et le cache APT de la"
-#~ " machine"
-
-#~ msgid "permanently delete a powered-off VM with -m NAME"
-#~ msgstr "supprimer définitivement une machine éteinte avec -m NOM"
-
-#~ msgid "repeat the exact VM name instead of typing it"
-#~ msgstr "répéter le nom exact de la machine pour éviter la saisie interactive"
