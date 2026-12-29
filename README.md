@@ -1,10 +1,12 @@
-# <img src="assets/workspace.svg" width="46" alt=""> SuperPair
+# SuperPair
 
-**A local Ubuntu desktop for you and your AI coding agents.**
+![SuperPair — A second computer for you and your AI agents. A pixel cat and a terminal share a retro computer at sunset.](docs/assets/social.png)
 
-<img src="assets/launcher.png" width="254" align="right" alt="SuperPair lets you open the desktop or a terminal in the same VM">
+**Your own Ubuntu development box, right on your Linux PC.**
 
-Start Claude Code or Codex from your terminal. [Edit the same project in VS Code and try it in Firefox](docs/assets/desktop.png), or switch to Claude Desktop. All of them run inside one virtual machine on your Linux PC.
+<img src="assets/launcher.png" alt="SuperPair panel with VM status, desktop and terminal shortcuts" width="264" align="right">
+
+Run Claude Code or Codex from your terminal. Edit the same project in VS Code and try it in Firefox, or switch to Claude Desktop. The editor, browser and AI tools all run inside one local virtual machine.
 
 - **Pick your tools.** SuperPair installs the desktop, development tools and selected agents. Weekly updates are on by default.
 - **Come back tomorrow.** Your projects, apps and settings stay on the VM’s disk when you shut down.
@@ -12,15 +14,26 @@ Start Claude Code or Codex from your terminal. [Edit the same project in VS Code
 
 <br clear="right">
 
-## Install
+## Install on Debian, Ubuntu or a derivative
 
-On **Debian, Ubuntu or a derivative** with x86-64 and KVM, run the installer as your regular user. APT handles dependencies. The VM defaults to 4 vCPUs, 8 GiB of RAM and 40 GiB of disk.
-
-> **Preview.** The command below needs the first public stable release and website. Until then, use `./ai` from a checkout with the [host dependencies](GUIDE.md#what-you-need) installed.
+You need an x86-64 Linux PC with KVM. Run the installer as your regular user. APT handles dependencies. The VM defaults to 4 vCPUs, 8 GiB of RAM and 40 GiB of disk.
 
 ```bash
 curl -fsSL https://superpair.dev/install.sh | bash
 ```
+
+<details>
+<summary>Install from source</summary>
+
+Build and install the Debian package from a checkout you trust. This uses your local code and skips release signature verification.
+
+```bash
+git clone https://github.com/xdubois/superpair.git
+cd superpair
+./install.sh --from-source
+```
+
+</details>
 
 ## Create your first box
 
@@ -28,12 +41,14 @@ Open **SuperPair**, pick your tools and click **Create VM**. Or run `spair new s
 
 | From your PC | What happens |
 | --- | --- |
-| `spair` | Open a shell in the VM as `dev`. |
-| `spair desktop` | Open the same VM in a window. Sign in as `dev` with **Initial password** from the panel. |
+| `spair` | Open a terminal inside your box. |
+| `spair desktop` | Open the same box in a window. Select **SuperPair** and use **Initial password** from the panel. |
 | `spair update` | Update the selected agents and desktop apps now. |
 | `spair stop` | Request a clean shutdown. The next shell or desktop session starts the VM again. |
 
-**Sharing is optional.** No host folders are mounted and `dev` has no sudo by default. Clipboard sharing and file transfers start **on**. Disable them before copying secrets. Sign in to AI tools inside the VM. Their providers may receive prompts and code.
+The terminal and desktop both use the Ubuntu account `superpair`. It has no sudo access by default. Sign in to AI tools inside the VM. Their providers may receive prompts and code.
+
+**Sharing is optional.** No host folders are mounted by default. Clipboard sharing and file transfers start **on**. Disable them before copying secrets.
 
 [User guide](GUIDE.md) · [Verify a download](GUIDE.md#verify-a-download) · [Troubleshooting](GUIDE.md#troubleshooting) · [Apache 2.0](LICENSE)
 

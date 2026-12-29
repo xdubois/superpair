@@ -19,7 +19,7 @@ installer=$ASSETS/install.sh
 # Minimal Ubuntu containers can exclude /usr/share/doc during installation.
 # Check every README target in the actual release archive.
 dpkg-deb --extract "$ASSETS/superpair-amd64.deb" extracted
-for file in GUIDE.md assets/workspace.svg docs/install.sh docs/assets/desktop.png packaging/control \
+for file in GUIDE.md docs/assets/social.png docs/install.sh packaging/control \
             guest/packages.yml assets/launcher.png assets/new-machine.png LICENSE; do
     test -r "extracted/usr/share/doc/superpair/$file"
 done

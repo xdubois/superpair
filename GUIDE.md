@@ -12,7 +12,7 @@ curl -fsSL https://superpair.dev/install.sh | bash
 
 The script uses Cosign to verify the latest stable package against checksums signed by SuperPair’s GitHub Actions workflow. If Cosign is missing, it uses APT when a suitable version is available or checks a temporary Cosign binary against a pinned SHA-256 digest. APT installs SuperPair and its dependencies. Only APT needs sudo. You can also [verify the installer before running it](#verify-a-download).
 
-For a release candidate, use the versioned files from the [same signed release](#verify-a-download). If no public stable release exists, the quick command cannot install one. For local development, use `./ai` from a checkout. On a disposable test host, `./install.sh --from-source` builds and installs that checkout without a release signature.
+To install from a checkout, see [Install from source](README.md#install-on-debian-ubuntu-or-a-derivative). For local development, run `./ai` from the project root.
 
 ### What you need
 
@@ -31,11 +31,11 @@ The panel follows the host language (English or French). The **Ubuntu Dev** imag
 
 1. Give your VM a name, such as `studio`. Keep the preselected tools or choose a smaller set.
 2. Check **Resources** and **Sharing with this computer**. Select **Create VM** and confirm **Create and install**. Setup downloads several gigabytes, installs the desktop and development tools, and runs checks.
-3. Select **Open terminal** to start working. For the graphical session, use **Open desktop** and sign in as `dev` with the initial password under **Initial password**. Sign in to the agents you use inside the VM.
+3. Select **Open terminal** to start working. For the graphical session, use **Open desktop** and sign in as `superpair` with the initial password under **Initial password**. Sign in to the agents you use inside the VM.
 
 **Working headless?** Run `spair new` to create and select the first VM, named `studio` by default. Give additional machines a name, for example `spair new lab`. Use `--no-3d` for software rendering, `--agents none` to skip the optional tools, or `--no-clipboard` and `--no-file-transfer` to turn off either sharing feature at creation.
 
-**Clipboard sharing and file transfers are on by default.** Agents may read text you copy on the host. Turn off clipboard sharing before copying secrets. No host folders are shared by default. Add specific folders in **Shared folders**, initially read-only. The `dev` account has no sudo access unless you explicitly enable it at creation.
+**Clipboard sharing and file transfers are on by default.** Agents may read text you copy on the host. Turn off clipboard sharing before copying secrets. No host folders are shared by default. Add specific folders in **Shared folders**, initially read-only. The `superpair` account has no sudo access unless you explicitly enable it at creation.
 
 ## Work from the terminal
 
@@ -45,7 +45,7 @@ From your host, check the version of Python inside the VM. This works with any t
 spair run python3 --version
 ```
 
-Use `spair` for an interactive shell as `dev`. From a second host terminal, `spair desktop` opens the same VM graphically. Both commands start it if necessary. Sign in to optional tools inside the VM.
+Use `spair` for an interactive shell as `superpair`. From a second host terminal, `spair desktop` opens the same VM graphically. Both commands start it if necessary. Sign in to optional tools inside the VM.
 
 `spair` and `superpair` are equivalent. Commands use the active VM by default. Choose a machine in the panel or run `spair use lab` to change that default. Bare `spair` opens the first-run window when no SSH configuration exists.
 
@@ -71,9 +71,11 @@ spair run bash -c 'echo "$HOME"'
 | Diagnose a problem | `spair doctor` or `spair logs` |
 | See all commands, including snapshots and configuration | `spair --help-all` |
 
-To save a restore point, shut down the VM and take a snapshot from the app. Snapshots exclude shared folders. For administration, **Machine settings → Advanced → Administrator terminal (ops)** or `spair admin` starts the VM if needed and opens a separate `ops` session with passwordless sudo inside Ubuntu. The `--dev-sudo` creation option permanently grants the same privilege to `dev` and its programs. Leave it disabled unless required.
+To save a restore point, shut down the VM and take a snapshot from the app. Snapshots exclude shared folders. For administration, **Machine settings → Advanced → Administrator terminal (ops)** or `spair admin` starts the VM if needed and opens a separate `ops` session with passwordless sudo inside Ubuntu. The `--dev-sudo` creation option permanently grants the same privilege to `superpair` and its programs. Leave it disabled unless required.
 
 ### Create a machine in stages
+
+In a terminal, `spair list` marks configurations without local VM files as **settings only**. Both `spair list` and `spair machines list` print just the names and selection marker when piped to a script.
 
 For a one-step installation use `spair new NAME`. For a review before installation, save settings first and inspect them. This example creates a machine named `lab` with both sharing switches off.
 
@@ -122,7 +124,7 @@ SuperPair refuses to delete a running or paused VM, an unrecognized VM or one wi
 
 ### Graphics and headless use
 
-Automatic mode tries available GPUs with VirtIO and VirGL. If none work, the VM starts with software rendering. A GPU you select explicitly must work. SuperPair keeps the SPICE console local in both modes.
+Automatic mode tries available GPUs with VirtIO and VirGL. On mixed hosts it tries Mesa renderers before the proprietary NVIDIA driver. If none work, the VM starts with software rendering. A GPU you select explicitly must work. SuperPair keeps the SPICE console local in both modes.
 
 To switch an existing VM, choose **Machine settings → Graphics card → Software rendering** or run `spair gpu set software`. Use `spair gpu set auto` to restore automatic selection. Changes take effect on the next cold start. Run `spair gpu retry` to retry previously failed GPUs.
 
@@ -162,7 +164,7 @@ See the [package list and sources](guest/packages.yml). Run `spair agents list` 
 
 ### Check and update VM tools
 
-Open **Software and updates** on a running VM or run `spair update --check`. Both show installed and published versions for all eight tools, including those you have yet to select. Use **Check for updates** in the header to repeat the check. The VM queries public registries and reads fresh, signed APT indexes in temporary directories as `dev`. This leaves the VM’s APT configuration and installed software unchanged. If a source is unavailable, the installed version remains visible.
+Open **Software and updates** on a running VM or run `spair update --check`. Both show installed and published versions for all eight tools, including those you have yet to select. Use **Check for updates** in the header to repeat the check. The VM queries public registries and reads fresh, signed APT indexes in temporary directories as `superpair`. This leaves the VM’s APT configuration and installed software unchanged. If a source is unavailable, the installed version remains visible.
 
 ```bash
 spair update --check chatgpt       # check just ChatGPT Desktop
@@ -187,7 +189,7 @@ Setup installs PHP CLI and Composer. If either is missing, run `spair -m NAME se
 
 In the VM, run `composer install` in a project that already uses [Laravel Sail](https://laravel.com/docs/sail). Sail uses the VM's Docker daemon directly. The first image build needs several gigabytes of free space.
 
-Use a port above 1023 and let Sail's CLI write files as `dev`. Set these values in the project's local `.env` file.
+Use a port above 1023 and let Sail's CLI write files as `superpair`. Set these values in the project's local `.env` file.
 
 ```dotenv
 APP_PORT=8080
@@ -204,7 +206,7 @@ services:
       SUPERVISOR_PHP_USER: root
 ```
 
-Keep these settings local to this VM. With [rootless Docker](https://docs.docker.com/engine/security/rootless/uid-gid-mapping/), container UID 0 maps to `dev` in the VM. This lets PHP write to `storage`, `bootstrap/cache` and SQLite files without changing their permissions.
+Keep these settings local to this VM. With [rootless Docker](https://docs.docker.com/engine/security/rootless/uid-gid-mapping/), container UID 0 maps to `superpair` in the VM. This lets PHP write to `storage`, `bootstrap/cache` and SQLite files without changing their permissions.
 
 Run `./vendor/bin/sail up -d` and open <http://127.0.0.1:8080> in the VM's browser.
 
@@ -268,7 +270,7 @@ spair -m lab logs --source libvirt
 spair -m lab paths
 ```
 
-`doctor` never starts the VM. It checks the host and can query a running guest as `dev`. Errors produce exit code 1. Warnings and skipped checks alone return 0. The default activity log records operations. Use `--source libvirt` for virtualization events or `--source guest` for the current Ubuntu boot log through `ops` on a running VM. `logs` accepts `--json` and 1–500 lines (80 by default).
+`doctor` never starts the VM. It checks the host and can query a running guest as `superpair`. Errors produce exit code 1. Warnings and skipped checks alone return 0. The default activity log records operations. Use `--source libvirt` for virtualization events or `--source guest` for the current Ubuntu boot log through `ops` on a running VM. `logs` accepts `--json` and 1–500 lines (80 by default).
 
 | Situation | Next step |
 | --- | --- |
