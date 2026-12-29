@@ -1,16 +1,17 @@
-"""Read diagnostics via the same bounded, machine-specific CLI that agents use."""
+"""Show machine checks, log sources and local file locations."""
 import json
 import subprocess
 
 from . import diagnostics
+from .ui_preferences import Agents, Locations
 from .i18n import _
 from . import ui_compat as ui
-from .ui_common import Adw, Gtk, Pango, background, icon_button, label
+from .ui_common import Adw, Gtk, Pango, background, button, icon_button, label
 
 
 class Diagnostics(ui.Dialog):
     def __init__(self, owner):
-        super().__init__(title=_("Diagnostics and logs"), content_width=540, content_height=610)
+        super().__init__(title=_("Diagnostics"), content_width=540, content_height=610)
         self.owner = owner
         self.pages = (("doctor",), ("logs", "--source", "app"), ("logs", "--source", "libvirt"),
                       ("logs", "--source", "guest"))
@@ -19,8 +20,11 @@ class Diagnostics(ui.Dialog):
         toolbar = ui.ToolbarView()
         header = Adw.HeaderBar()
         toolbar.add_top_bar(header)
-        self.copy = icon_button("edit-copy-symbolic", _("Copy report"), self.copy_report)
+        self.copy = icon_button("edit-copy-symbolic", _("Copy this view"), self.copy_report)
         self.reload = icon_button("view-refresh-symbolic", _("Refresh"), self.refresh)
+        self.locations = icon_button("folder-open-symbolic", _("File locations"),
+                                     lambda: Locations(self.owner).present(self))
+        header.pack_start(self.locations)
         header.pack_start(self.reload)
         header.pack_end(self.copy)
         self.choice = Gtk.DropDown.new_from_strings([_("Health checks"), _("Activity log"),
@@ -29,6 +33,9 @@ class Diagnostics(ui.Dialog):
         selector = Gtk.Box(margin_start=16, margin_end=16, margin_top=6, margin_bottom=10)
         selector.append(self.choice)
         toolbar.add_top_bar(selector)
+        self.access = label(_("The VM must be running to read this log. Reading it uses the administrator account."),
+                            "caption", "dim-label", wrap=True, margin_start=18, margin_end=18, margin_bottom=8)
+        toolbar.add_top_bar(self.access)
         self.scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
         toolbar.set_content(self.scroll)
         self.toast = Adw.ToastOverlay(child=toolbar)
@@ -45,6 +52,7 @@ class Diagnostics(ui.Dialog):
         request = self.revision
         args = self.pages[self.choice.get_selected()]
         argv = self.owner.cli(*args, "--json")
+        self.access.set_visible(args[-1] == "guest")
         self.copy.set_sensitive(False)
         self.reload.set_sensitive(False)
         self.scroll.set_child(Gtk.Spinner(spinning=True, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER))
@@ -94,9 +102,18 @@ class Diagnostics(ui.Dialog):
             else:
                 block = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
                 block.append(label(item["title"], "heading"))
-                if item["detail"]:
-                    block.append(label(item["detail"], wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR,
-                                       selectable=True))
+                key = item.get("id")
+                detail = item["detail"]
+                if key == "agents" and self.owner.cfg:
+                    detail = _("Some selected tools are missing.")
+                    block.append(button(_("Review tools"), lambda: Agents(self.owner).present(self), "flat"))
+                elif key == "credentials":
+                    detail = _("Missing SSH files.")
+                    block.append(button(_("Show file locations"), lambda: Locations(self.owner).present(self), "flat"))
+                elif key == "setup" and self.owner.recovery:
+                    detail = _("Guest setup is incomplete.")
+                if detail:
+                    block.append(label(detail, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, selectable=True))
                 row.append(block)
             group.append(Gtk.ListBoxRow(child=row, activatable=False, selectable=False))
         self.scroll.set_child(group)

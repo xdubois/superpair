@@ -114,6 +114,9 @@ esac""",
             binary.parent.mkdir(parents=True)
             binary.write_text('#!/bin/bash\necho \'codex-cli 2.12.5 "$(id)"\'\n')
             binary.chmod(0o755)
+            unknown = binary.with_name("opencode")
+            unknown.write_text("#!/bin/bash\necho unknown\n")
+            unknown.chmod(0o755)
             agy = binary.with_name("agy")
             agy.write_text("#!/bin/bash\necho 1.6.4\n")
             agy.chmod(0o755)
@@ -133,7 +136,7 @@ esac""",
             result = subprocess.check_output(["bash", script], env={"HOME": tmp}, text=True)
             self.assertEqual(json.loads(result),
                              {"codex": "2.12.5", "claude": None, "vibe": None,
-                              "opencode": None, "gemini": "1.6.4", "chatgpt": "26.1.2-1",
+                              "opencode": False, "gemini": "1.6.4", "chatgpt": "26.1.2-1",
                               "claude-desktop": None, "antigravity-app": "26.1.2-1"})
 
     @unittest.skipUnless(shutil.which("jq"), "Install jq to simulate Google's release manifest")

@@ -111,6 +111,7 @@ def check():
         assert window.terminal.get_label() == ("Ouvrir un terminal" if fr else "Open terminal")
         assert window.get_width() > 350 and window.get_height() > 320
         assert window.diagnostics.get_sensitive()
+        assert window.agents.get_title() == _("Software and updates")
         assert gpu["label"] not in window.subtitle.get_text()
 
         def audit(name, view):
@@ -145,7 +146,12 @@ def check():
         assert spawn.call_args.args[0][-3:] == ["--machine", "ai-workspace", "desktop"]
         window.terminal.emit("clicked")
         assert spawn.call_args.args[0][-1] == "shell"
-        window.admin.emit("activated")
+        assert not hasattr(window, "admin")
+        settings = open_sheet(Hardware)
+        assert settings.admin.get_title() == _("Administrator terminal (ops)")
+        settings.admin.emit("activated")
+        settings.force_close()
+        spin()
         assert spawn.call_args.args[0][-1] == "admin"
         workspace.state_dir().mkdir(parents=True)
         (workspace.state_dir() / "desktop-password").write_text("test-only")
@@ -161,7 +167,7 @@ def check():
         window.reveal()
         dialog = window.get_visible_dialog()
         assert dialog.get_extra_child().get_text() == "test-only"
-        assert dialog.get_response_label("copy") == ("Copier le mot de passe" if fr else "Copy password")
+        assert dialog.get_response_label("copy") == _("Copy for 30 seconds")
         assert dialog.has_response("type")
         clipboard = window.get_clipboard()
         with patch.object(GLib, "timeout_add_seconds") as timer:
@@ -194,7 +200,7 @@ def check():
         live["accel3d"] = False
         window.paint()
         assert not window.notice.get_revealed() and window.desktop.get_sensitive()
-        assert window.terminal.get_sensitive() and window.admin.get_sensitive()
+        assert window.terminal.get_sensitive()
         assert _("Software rendering") in window.subtitle.get_text()
         assert window.diagnostics.get_sensitive()
         with patch.object(window, "sheet") as show:
@@ -204,6 +210,7 @@ def check():
             window.error("Test failure")
             dialog = window.get_visible_dialog()
             assert dialog.get_default_response() == "close"
+            assert window.machine in dialog.get_heading()
             dialog.emit("response", "diagnose")
             show.assert_called_once_with(launcher.Diagnostics)
             dialog.force_close()
@@ -238,6 +245,20 @@ def check():
         report.force_close()
         spin()
         execute.return_value.stdout = inventory
+        with patch.object(window, "command") as retry:
+            for step, args in (("install", ["install"]), ("sync", ["agents", "sync"]), ("setup", ["setup"])):
+                marker = workspace.state_dir() / ("pending-" + step)
+                marker.touch()
+                window.reload()
+                spin(250)
+                assert window.recovery == step and window.notice.get_revealed()
+                window.notice_action()
+                dialog = window.get_visible_dialog()
+                assert dialog.get_default_response() == "no"
+                click_response(dialog, "yes")
+                assert retry.call_args.args[0] == args
+                marker.unlink()
+                retry.reset_mock()
         window.command(["agents", "update"], "Test")
         assert window.busy and not window.desktop.get_sensitive()
         spin(300)
@@ -257,6 +278,14 @@ def check():
             assert agent.agents["claude-desktop"].get_subtitle() == _("Not installed")
             assert agent.agents["antigravity-app"].get_subtitle() == "2.43.1"
             assert agent.agents["gemini"].get_title() == "Antigravity CLI"
+            agent.versions([dict(name="gemini", version=None, installed=True)])
+            assert agent.agents["gemini"].get_subtitle() == _("Version unavailable")
+            assert len(agent.updates) == 8 and agent.update_all.get_sensitive()
+            agent.agents["codex"].set_active(False)
+            assert not agent.update_all.get_sensitive()
+            assert not any(w.get_sensitive() for w in agent.updates.values())
+            agent.agents["codex"].set_active(True)
+            assert agent.update_all.get_sensitive()
             agent.update("codex")
             dialog = window.get_visible_dialog()
             dialog.emit("response", "yes")
@@ -287,7 +316,7 @@ def check():
             agent.submit()
             finish(stale)
             assert not window.cfg["agents"]["claude"]
-            command.assert_called_with(["agents", "sync"], "Sélection et calendrier synchronisés" if fr else "Selection and schedule synced")
+            command.assert_called_with(["agents", "sync"], _("Selection and schedule applied"))
             spin()
             assert not config.load()["agents"]["claude"]
             assert config.load()["agents"]["claude-desktop"]
@@ -299,7 +328,7 @@ def check():
             spin()
             history = window.get_visible_dialog()
             assert isinstance(history, History)
-            assert history.get_title() == ("Historique des agents" if fr else "Agent history")
+            assert history.get_title() == _("Transfer conversations…")
             assert history.environment.get_selected() == 0
             assert set(history.agents) == set(config.CLI_AGENTS)
             assert history.export_button.get_label() == _("Export…")
@@ -421,7 +450,7 @@ def check():
             spin()
             window.apply()
             dialog = window.get_visible_dialog()
-            assert "4 → 5" in dialog.get_body()
+            assert "4 → 5" in dialog.get_body() and window.machine in dialog.get_heading()
             dialog.emit("response", "yes")
             assert command.call_args.args[0] == ["config", "apply"]
             dialog.force_close()
@@ -545,7 +574,7 @@ def check():
             create.review()
             spin()
             dialog = window.get_visible_dialog()
-            assert ("Aucun agent" if fr else "No preinstalled agents") in dialog.get_body()
+            assert _("No optional agents or apps") in dialog.get_body()
             dialog.emit("response", "no")
             dialog.force_close()
             spin()
@@ -565,7 +594,8 @@ def check():
             assert saved == config.load("test-gnome")
 
             # On a fresh install the main Create VM button also offers the agent choices.
-            with patch.object(config, "BASE", Path(root) / "fresh"):
+            with patch.object(config, "BASE", Path(root) / "fresh"), patch.object(
+                    workspace, "STATE", Path(root) / "fresh-state"):
                 window.select(config.DEFAULT_NAME)
                 spin()
                 window.desktop.emit("clicked")
@@ -578,7 +608,8 @@ def check():
                 spin()
                 assert not config.path().exists()
         window.close()
-        with patch.object(config, "BASE", Path(root) / "first-run"):
+        with patch.object(config, "BASE", Path(root) / "first-run"), patch.object(
+                workspace, "STATE", Path(root) / "first-state"):
             fresh = launcher.Window(app)
             fresh.present()
             spin(500)

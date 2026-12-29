@@ -141,4 +141,5 @@ def create(cfg):
         virsh("net-autostart", name)
         virsh("nwfilter-define", str(directory / "nwfilter.xml"))
         virsh("define", str(directory / "domain.xml"), "--validate")
+        (state / "pending-setup").touch(mode=0o600)
         start(name)
