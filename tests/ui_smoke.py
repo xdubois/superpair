@@ -265,6 +265,13 @@ def check():
         spin(300)
         assert not window.busy and window.desktop.get_sensitive()
         assert execute.call_args.args[0][-2:] == ["agents", "update"]
+        with patch.object(window, "message") as message:
+            window.power.emit("clicked")
+            click_response(window.get_visible_dialog(), "yes")
+            spin(300)
+            assert execute.call_args.args[0][-3:] == ["--machine", window.machine, "stop"]
+            expected = "Arrêt demandé pour" if fr else "Shutdown requested for"
+            message.assert_called_once_with(f"{expected} {window.machine}")
         with patch.object(window, "command") as command:
             window.power.emit("clicked")
             dialog = window.get_visible_dialog()

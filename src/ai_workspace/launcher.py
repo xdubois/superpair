@@ -259,8 +259,11 @@ class Window(ui.ApplicationWindow):
         dialog.present(self)
 
     def confirm_shutdown(self):
+        def request_shutdown():
+            self.command(["stop"], _("Shutdown requested for {machine}").format(machine=self.machine))
+
         confirm(self, _("Shut down the VM?"), _("Save your work first. SSH sessions will close."),
-                _("Shut down"), lambda: self.command(["stop"], _("Asked Ubuntu to shut down")), destructive=True)
+                _("Shut down"), request_shutdown, destructive=True)
 
     def message(self, text):
         self.toast.add_toast(Adw.Toast(title=GLib.markup_escape_text(text), timeout=5))
