@@ -1,4 +1,4 @@
-name: Ubuntu 26.04
+name: SuperPair
 
 on: [push, pull_request]
 
@@ -102,8 +102,38 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  host-compatibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        host: ['debian:12', 'debian:13', 'ubuntu:22.04', 'ubuntu:24.04', 'ubuntu:26.04']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the package in an isolated host and exercise the CLI and GTK
+        env:
+          IMAGE: ${{ matrix.host }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends desktop-file-utils python3-yaml
+          ./scripts/build-deb.sh
+          tar -cf - ai assets guest locale packaging scripts src templates tests dist/*.deb |
+            docker run --rm -i -e DEBIAN_FRONTEND=noninteractive "$IMAGE" bash -ec '
+              mkdir /test
+              cd /test
+              tar -xf -
+              apt-get update
+              apt-get -s --no-remove install ./dist/*.deb
+              apt-get -y --no-remove --no-install-recommends install ./dist/*.deb
+              apt-get -y --no-install-recommends install libgtk-4-bin fonts-dejavu-core xvfb xauth
+              ./tests/host.sh
+            '
+
   draft-release:
-    needs: offline-tests-and-package
+    needs: [offline-tests-and-package, host-compatibility]
     if: >-
       github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       github.repository == 'xdubois/superpair' && github.event.repository.private == false &&

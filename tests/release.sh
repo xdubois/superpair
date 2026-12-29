@@ -20,7 +20,7 @@ build = workflow['jobs']['offline-tests-and-package']
 release = workflow['jobs']['draft-release']
 version = next(step for step in build['steps'] if step.get('id') == 'version')
 assert workflow['permissions'] == {'contents': 'read'}
-assert release['needs'] == 'offline-tests-and-package'
+assert release['needs'] == ['offline-tests-and-package', 'host-compatibility']
 assert release['permissions'] == {'id-token': 'write', 'contents': 'write'}
 for step in [version, release]:
     for guard in ("github.event_name == 'push'", "github.ref == 'refs/heads/main'",

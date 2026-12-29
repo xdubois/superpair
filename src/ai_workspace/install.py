@@ -40,7 +40,7 @@ Exec="{executable}" desktop
 [Desktop Action Terminal]
 Name=Open Terminal
 Name[fr]=Ouvrir un terminal
-Exec=ptyxis --new-window -- "{executable}" shell
+Exec=x-terminal-emulator -e "{executable}" shell
 """
 
 

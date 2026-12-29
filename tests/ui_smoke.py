@@ -9,7 +9,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from ai_workspace.i18n import LANGUAGE, _
 from ai_workspace import config, graphics, launcher, machines, workspace
-from ai_workspace.launcher import Adw, GLib, Gtk
+from ai_workspace.launcher import Adw, GLib, Gtk, ui
 from ai_workspace.ui_preferences import Agents, Hardware, History, Locations, NewMachine, Shares, Snapshots, YamlEditor
 from gi.repository import Gio
 
@@ -18,6 +18,21 @@ def spin(delay=120):
     loop = GLib.MainLoop()
     GLib.timeout_add(delay, loop.quit)
     loop.run()
+
+
+def click_response(dialog, response):
+    # Dispatch a real click so the toolkit also dismisses the modal.
+    def buttons(widget):
+        if isinstance(widget, Gtk.Button):
+            yield widget
+        child = widget.get_first_child()
+        while child is not None:
+            yield from buttons(child)
+            child = child.get_next_sibling()
+    label = dialog.get_response_label(response)
+    button = next(b for b in buttons(dialog) if b.get_label() == label)
+    button.emit("clicked")
+    spin()
 
 
 def render(window, paint, key="AI_UI_CAPTURE"):
@@ -137,7 +152,7 @@ def check():
         window.about_button.emit("clicked")
         spin()
         dialog = window.get_visible_dialog()
-        assert isinstance(dialog, Adw.AboutDialog)
+        assert isinstance(dialog, ui.AboutDialog)
         assert dialog.get_application_name() == "SuperPair"
         assert dialog.get_version() == workspace.VERSION
         assert dialog.get_issue_url() == "https://github.com/xdubois/superpair/issues"
@@ -294,30 +309,30 @@ def check():
             history.export_button.emit("clicked")
             assert history.error.get_visible()
             history.agents["claude"].set_active(True)
-            with patch.object(history, "execute") as transfer, patch.object(Gtk, "FileDialog") as picker:
-                chooser = picker.return_value
-                chooser.save_finish.return_value.get_path.return_value = "/tmp/export.zip"
-                chooser.open_finish.return_value.get_path.return_value = "/tmp/export.zip"
+            with patch.object(history, "execute") as transfer, patch.object(ui, "choose_file") as picker:
+                picker.side_effect = lambda _parent, _title, _op, callback, *_args: callback("/tmp/export.zip")
                 history.export_button.emit("clicked")
-                chooser.save.call_args.args[-1](chooser, None)
                 transfer.assert_called_once_with(["history", "export", "/tmp/export.zip", "--agent", "claude"])
                 transfer.reset_mock()
                 for answer in ("no", "yes"):
                     history.import_button.emit("clicked")
-                    chooser.open.call_args.args[-1](chooser, None)
+                    spin()
                     dialog = window.get_visible_dialog()
                     assert dialog.get_default_response() == "no"
-                    assert dialog.get_response_appearance("yes") == Adw.ResponseAppearance.DESTRUCTIVE
+                    assert dialog.get_response_appearance("yes") == ui.ResponseAppearance.DESTRUCTIVE
                     assert ("écraser" if fr else "overwrite") in dialog.get_body()
                     assert window.machine in dialog.get_body()
-                    dialog.emit("response", answer)
+                    click_response(dialog, answer)
                     if answer == "no":
                         transfer.assert_not_called()
                     else:
                         transfer.assert_called_once_with(["history", "import", "/tmp/export.zip",
                                                           "--agent", "claude", "--yes"])
-                    dialog.force_close()
-                    spin()
+                for _attempt in range(12):
+                    if window.get_visible_dialog() == history:
+                        break
+                    spin(50)
+                assert window.get_visible_dialog() == history, window.get_visible_dialog()
                 live["state"] = "shut off"
                 window.paint()
                 assert not history.buttons.get_sensitive()
@@ -325,11 +340,10 @@ def check():
                 assert history.buttons.get_sensitive()
                 transfer.reset_mock()
                 history.export_button.emit("clicked")
-                chooser.save.call_args.args[-1](chooser, None)
                 transfer.assert_called_once_with(["history", "export", "/tmp/export.zip", "--pc", "--agent", "claude"])
                 transfer.reset_mock()
                 history.import_button.emit("clicked")
-                chooser.open.call_args.args[-1](chooser, None)
+                spin()
                 dialog = window.get_visible_dialog()
                 assert _("Existing conversations on this PC are kept.") in dialog.get_body()
                 dialog.emit("response", "yes")
@@ -508,7 +522,7 @@ def check():
             assert "Claude Desktop" in dialog.get_body() and "ChatGPT" not in dialog.get_body()
             assert "Antigravity App" in dialog.get_body() and "Antigravity CLI" not in dialog.get_body()
             assert "dev" in dialog.get_body()
-            assert dialog.get_response_appearance("yes") == Adw.ResponseAppearance.DESTRUCTIVE
+            assert dialog.get_response_appearance("yes") == ui.ResponseAppearance.DESTRUCTIVE
             dialog.emit("response", "yes")
             bootstrap = ["bootstrap", "--new-only"]
             assert command.call_args.args[0] == bootstrap

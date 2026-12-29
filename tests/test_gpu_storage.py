@@ -201,13 +201,21 @@ class Storage(unittest.TestCase):
                 provision.upload(disk, "qcow2", self.cfg)
             self.assertFalse(any(c.args[0] == "vol-upload" for c in run.call_args_list))
 
-    def test_existing_private_directory_blocks_creation(self):
+    def test_missing_kvm_stops_creation_before_libvirt(self):
+        with patch.object(Path, "is_char_device", return_value=False), patch.object(provision, "virsh") as api:
+            with self.assertRaises(RuntimeError):
+                provision.preflight(self.cfg)
+            api.assert_not_called()
+
+    @patch.object(Path, "is_char_device", return_value=True)
+    def test_existing_private_directory_blocks_creation(self, _kvm):
         ws.state_dir("labo").mkdir(parents=True)
         with patch.object(provision, "virsh", return_value=""), patch.object(provision, "run"):
             with self.assertRaises(RuntimeError):
                 provision.preflight(self.cfg)
 
-    def test_fresh_machine_uses_libvirt_for_both_volumes(self):
+    @patch.object(Path, "is_char_device", return_value=True)
+    def test_fresh_machine_uses_libvirt_for_both_volumes(self, _kvm):
         base = self.home / "base.img"
         base.write_bytes(b"test-image")
 
