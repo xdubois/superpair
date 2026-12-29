@@ -79,6 +79,7 @@ class SuperPair(unittest.TestCase):
             self.assertEqual(exit.exception.code, 0)
             self.assertIn("shell (ssh)", output.getvalue())
             self.assertEqual("bootstrap" in output.getvalue(), advanced)
+            self.assertEqual("history" in output.getvalue(), advanced)
 
     def test_guest_argv_is_literal_even_with_ssh_and_bash(self):
         work = self.home / "demo's folder"

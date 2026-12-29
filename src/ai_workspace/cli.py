@@ -9,7 +9,7 @@ import sys
 import tempfile
 
 from .i18n import _, setup_cli
-from . import activity, config, graphics, install, machines, provision, remote
+from . import activity, config, graphics, history, install, machines, provision, remote
 from . import workspace as ws
 
 
@@ -94,6 +94,7 @@ def arguments(argv):
     agents.add_parser("sync", help=_("sync selected tools and the update schedule"))
     agents.add_parser("update", help=_("update selected agents and apps")).add_argument(
         "agent", nargs="?", choices=config.AGENTS)
+    history.commands(advanced)
     advanced("shares", _("sync active mounts again")).add_argument("op", choices=("sync",))
     snapshots = advanced("snapshot", _("manage offline snapshots")).add_subparsers(
         dest="op", required=True)
@@ -201,6 +202,8 @@ def main(argv=None):
 
 
 def execute(name, action, args):
+    if action == "history":
+        return history.cli(name, args)
     if action in ("doctor", "logs"):
         from . import diagnostics
         return diagnostics.cli(name, args)
