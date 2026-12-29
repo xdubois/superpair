@@ -73,6 +73,12 @@ expect_failure() {
     if "$@"; then echo "Unexpected success: $*" >&2; exit 1; fi
 }
 
+expect_conflict() {
+    # Assert the real workflow error without sending a false annotation to Actions.
+    expect_failure step preflight > "$tmp/conflict"
+    grep -Fxq "::error::$TAG already has a tag, release or draft." "$tmp/conflict"
+}
+
 cd "$tmp/repo"
 git init -q -b main
 sed -i 's/^Version:.*/Version: 0.9.0/' packaging/control
@@ -98,8 +104,8 @@ for version in '1.0.0' '1.1.0'; do
     GITHUB_SHA=$(git rev-parse HEAD)
     export GITHUB_SHA
     VISIBILITY=private expect_failure step preflight
-    TAG_REF="refs/tags/$TAG" expect_failure step preflight
-    EXISTING_DRAFT="$TAG" expect_failure step preflight
+    TAG_REF="refs/tags/$TAG" expect_conflict
+    EXISTING_DRAFT="$TAG" expect_conflict
     step preflight
     ./scripts/build-deb.sh
     ./scripts/prepare-release.sh
