@@ -35,6 +35,7 @@ test -d "$HOME/projects"
 getent ahostsv4 archive.ubuntu.com >/dev/null
 systemctl is-active --quiet spice-vdagentd.socket
 test -S /run/spice-vdagentd/spice-vdagent-sock
+systemctl --user is-active --quiet gnome-keyring-daemon.socket
 """, name=name), check=True)
     with socket.socket() as server:
         server.bind((gateway, 0))

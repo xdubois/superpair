@@ -11,6 +11,10 @@ test -e /usr/share/wayland-sessions/ubuntu.desktop
 # The virtio port already existed when APT installed the udev activation rule.
 # Provide the socket before the first GNOME session starts its per-user agent.
 systemctl start spice-vdagentd.socket
+# SSH and lingering started the user manager before the keyring was installed.
+# Let PAM unlock the login keyring on the very first graphical sign-in.
+systemctl --user --machine=superpair@.host daemon-reload
+systemctl --user --machine=superpair@.host start gnome-keyring-daemon.socket
 editor=com.microsoft.VSCode.desktop
 if [[ ! -s /usr/share/applications/$editor ]]; then editor=code.desktop; fi
 test -s "/usr/share/applications/$editor"
