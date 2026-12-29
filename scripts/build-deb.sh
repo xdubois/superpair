@@ -22,7 +22,7 @@ install -Dm755 ai "$app/ai"
 install -Dm755 scripts/image.sh "$app/scripts/image.sh"
 # Keep this list explicit so local scripts, keys and build products stay out.
 for module in __init__ activity cli config diagnostics graphics history history_store i18n install launcher login \
-              machines packages provision remote ui_compat ui_common ui_diagnostics ui_preferences workspace; do
+              machines packages provision remote removal ui_compat ui_common ui_diagnostics ui_preferences workspace; do
     install -Dm644 "src/ai_workspace/$module.py" "$app/src/ai_workspace/$module.py"
 done
 for file in templates/*.yaml guest/packages.yml guest/*.sh guest/*.py locale/fr/LC_MESSAGES/ai-workspace.mo; do

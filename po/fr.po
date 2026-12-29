@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SuperPair 1.0\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-29 19:50+0100\n"
+"POT-Creation-Date: 2026-12-29 20:45+0100\n"
 "PO-Revision-Date: 2026-12-28 19:13+0000\n"
 "Last-Translator: SuperPair contributors\n"
 "Language: fr\n"
@@ -124,6 +124,10 @@ msgstr "Les agents peuvent lire le texte copié sur ce poste."
 msgid "An Ubuntu desktop for coding with AI agents."
 msgstr "Un bureau Ubuntu pour développer avec des agents IA."
 
+#: src/ai_workspace/removal.py
+msgid "Another VM uses this machine’s storage or network."
+msgstr "Une autre machine utilise le stockage ou le réseau de cette machine."
+
 #: src/ai_workspace/config.py
 msgid "Another machine already uses this subnet or MAC address."
 msgstr "Une autre machine utilise déjà ce sous-réseau ou cette adresse MAC."
@@ -194,7 +198,7 @@ msgstr "COMMANDE"
 msgid "CPU"
 msgstr "Processeur"
 
-#: src/ai_workspace/ui_common.py
+#: src/ai_workspace/ui_common.py src/ai_workspace/ui_preferences.py
 msgid "Cancel"
 msgstr "Annuler"
 
@@ -220,6 +224,10 @@ msgstr "Vérifiez le service spice-vdagentd dans la VM."
 #: src/ai_workspace/history.py
 msgid "Check that OpenCode v2 is installed or deselect OpenCode and retry."
 msgstr "Vérifiez qu’OpenCode v2 est installé ou désélectionnez OpenCode et réessayez."
+
+#: src/ai_workspace/install.py
+msgid "Check the SSH configuration on this computer before deleting this VM."
+msgstr "Vérifiez la configuration SSH de ce poste avant de supprimer la machine."
 
 #: src/ai_workspace/diagnostics.py
 msgid "Check the VM name and SSH identity."
@@ -378,6 +386,11 @@ msgstr "Impossible de lancer le diagnostic."
 msgid "Could not type the password. Clear the password field before retrying."
 msgstr "Échec de la saisie. Videz le champ du mot de passe avant de réessayer."
 
+#: src/ai_workspace/removal.py
+#, python-brace-format
+msgid "Could not verify or remove {machine} in libvirt. Run spair -m {machine} doctor."
+msgstr "Impossible de vérifier ou de supprimer {machine} dans libvirt. Lancez spair -m {machine} doctor."
+
 #: src/ai_workspace/launcher.py src/ai_workspace/ui_preferences.py
 msgid "Create VM…"
 msgstr "Créer la machine…"
@@ -433,6 +446,14 @@ msgid "Delete"
 msgstr "Supprimer"
 
 #: src/ai_workspace/ui_preferences.py
+msgid "Delete machine…"
+msgstr "Supprimer la machine…"
+
+#: src/ai_workspace/ui_preferences.py
+msgid "Delete permanently"
+msgstr "Supprimer définitivement"
+
+#: src/ai_workspace/ui_preferences.py
 #, python-brace-format
 msgid "Delete snapshot {name}"
 msgstr "Supprimer l’instantané {name}"
@@ -442,9 +463,31 @@ msgstr "Supprimer l’instantané {name}"
 msgid "Delete snapshot “{name}”?"
 msgstr "Supprimer l’instantané « {name} » ?"
 
+#: src/ai_workspace/ui_preferences.py
+#, python-brace-format
+msgid "Delete {machine}?"
+msgstr "Supprimer {machine} ?"
+
+#: src/ai_workspace/cli.py src/ai_workspace/ui_preferences.py
+#, python-brace-format
+msgid "Deleted {machine}."
+msgstr "Machine {machine} supprimée."
+
+#: src/ai_workspace/launcher.py
+msgid "Deleting machine…"
+msgstr "Suppression de la machine…"
+
 #: src/ai_workspace/launcher.py
 msgid "Deleting snapshot…"
 msgstr "Suppression de l’instantané…"
+
+#: src/ai_workspace/launcher.py
+msgid "Deletion"
+msgstr "Suppression"
+
+#: src/ai_workspace/cli.py
+msgid "Deletion canceled."
+msgstr "Suppression annulée."
 
 #: src/ai_workspace/ui_preferences.py
 msgid "Deselect all"
@@ -945,6 +988,10 @@ msgstr ""
 "Importez uniquement un ZIP de confiance. Il peut contenir des secrets, des résultats d’outils et "
 "des extensions Vibe."
 
+#: src/ai_workspace/removal.py
+msgid "Only internal offline snapshots can be deleted with this VM."
+msgstr "Seuls les instantanés internes pris à l’arrêt peuvent être supprimés avec cette machine."
+
 #: src/ai_workspace/login.py
 msgid "Only the generated initial password can be typed automatically."
 msgstr "La saisie automatique est réservée au mot de passe initial généré."
@@ -1002,6 +1049,15 @@ msgstr "Économie d’énergie"
 msgid "Preparing Ubuntu image"
 msgstr "Préparation de l’image Ubuntu"
 
+#: src/ai_workspace/cli.py
+#, python-brace-format
+msgid ""
+"Preview only. Deleting {machine} would remove its disk, snapshots, settings and SSH access. "
+"Shared folders would be kept."
+msgstr ""
+"Simulation uniquement. Supprimer {machine} effacerait son disque, ses instantanés, ses réglages "
+"et ses accès SSH. Les dossiers partagés seraient conservés."
+
 #: src/ai_workspace/ui_preferences.py
 msgid "Private credentials"
 msgstr "Accès privés"
@@ -1031,6 +1087,10 @@ msgstr "VM prête. Lancez spair -m {name} pour le terminal ou spair -m {name} de
 msgid "Refresh"
 msgstr "Actualiser"
 
+#: src/ai_workspace/cli.py
+msgid "Repeat the machine name with --confirm NAME."
+msgstr "Répétez le nom de la machine avec --confirm NOM."
+
 #: src/ai_workspace/launcher.py
 msgid "Requesting shutdown…"
 msgstr "Envoi de la demande d’arrêt…"
@@ -1038,6 +1098,12 @@ msgstr "Envoi de la demande d’arrêt…"
 #: src/ai_workspace/diagnostics.py
 msgid "Requires a running VM and SSH."
 msgstr "La VM doit être démarrée et accessible par SSH."
+
+#: src/ai_workspace/removal.py
+msgid "Resolve saved state or checkpoints in libvirt before deleting this VM."
+msgstr ""
+"Vérifiez les états enregistrés et les points de contrôle dans libvirt avant de supprimer la "
+"machine."
 
 #: src/ai_workspace/ui_preferences.py
 msgid "Resources"
@@ -1248,7 +1314,11 @@ msgstr "Arrêter la machine"
 msgid "Shut down the VM before applying these settings."
 msgstr "Éteignez la machine avant d’appliquer ces réglages."
 
-#: src/ai_workspace/machines.py
+#: src/ai_workspace/ui_preferences.py
+msgid "Shut down the VM before deleting it."
+msgstr "Éteignez la machine avant de la supprimer."
+
+#: src/ai_workspace/machines.py src/ai_workspace/removal.py
 msgid "Shut down the VM before this operation."
 msgstr "Éteindre la machine avant cette opération."
 
@@ -1347,6 +1417,10 @@ msgstr "Dossier source"
 msgid "Specify a command to run inside the VM."
 msgstr "Indiquez la commande à exécuter dans la VM."
 
+#: src/ai_workspace/cli.py
+msgid "Specify the machine explicitly with spair -m NAME delete."
+msgstr "Indiquez la machine à supprimer avec spair -m NOM delete."
+
 #: src/ai_workspace/launcher.py
 msgid "Start and open desktop"
 msgstr "Démarrer et ouvrir le bureau"
@@ -1442,6 +1516,14 @@ msgstr "La MAC doit correspondre à 52:54:00:xx:xx:xx en minuscules."
 msgid "The SSH config is a symbolic link. Add the following lines manually."
 msgstr "La configuration SSH est un lien symbolique. Ajouter les lignes suivantes manuellement."
 
+#: src/ai_workspace/install.py
+msgid "The SSH configuration changed during deletion."
+msgstr "La configuration SSH a changé pendant la suppression."
+
+#: src/ai_workspace/removal.py src/ai_workspace/ui_preferences.py
+msgid "The VM changed. Reopen its settings."
+msgstr "La machine a changé. Rouvrez ses réglages."
+
 #: src/ai_workspace/login.py
 msgid "The VM must be at the Ubuntu sign-in screen with SSH available."
 msgstr "La machine doit afficher l’écran de connexion Ubuntu et être accessible en SSH."
@@ -1454,9 +1536,18 @@ msgstr "La machine doit être en marche. Ce journal est lu avec le compte admini
 msgid "The VM must be running unless you use --pc."
 msgstr "La machine doit être en marche sauf avec --pc."
 
-#: src/ai_workspace/machines.py
+#: src/ai_workspace/machines.py src/ai_workspace/removal.py
 msgid "The VM state changed. Operation canceled."
 msgstr "L’état de la machine a changé. Opération annulée."
+
+#: src/ai_workspace/removal.py
+#, python-brace-format
+msgid ""
+"The VM was undefined. Cleanup is incomplete. Check libvirt and spair -m {machine} paths before "
+"reusing the name."
+msgstr ""
+"La machine a été retirée de libvirt. Le nettoyage reste incomplet. Vérifiez libvirt et spair -m "
+"{machine} paths avant de réutiliser ce nom."
 
 #: src/ai_workspace/ui_preferences.py
 #, python-brace-format
@@ -1540,6 +1631,11 @@ msgstr "Les droits d’administration de l’instantané et de la VM diffèrent.
 msgid "The snapshot and the VM have different shared folders."
 msgstr "Les partages de l’instantané diffèrent de ceux de la machine."
 
+#: src/ai_workspace/removal.py
+#, python-brace-format
+msgid "The storage or network does not match {machine}. Check libvirt."
+msgstr "Le stockage ou le réseau ne correspond pas à {machine}. Vérifiez libvirt."
+
 #: src/ai_workspace/machines.py src/ai_workspace/provision.py
 msgid "The system volume does not belong to this machine."
 msgstr "Le volume système n’appartient pas à cette machine."
@@ -1563,6 +1659,15 @@ msgstr "Ce nom est déjà utilisé. Choisissez-en un autre."
 #: src/ai_workspace/config.py
 msgid "This name is reserved for administrator SSH aliases."
 msgstr "Nom réservé aux alias SSH administrateur."
+
+#: src/ai_workspace/removal.py
+#, python-brace-format
+msgid ""
+"This permanently deletes {machine}, its disk, all snapshots, settings, SSH keys and aliases. "
+"Files in shared folders on this computer are kept."
+msgstr ""
+"La machine {machine}, son disque, ses instantanés, ses réglages, ses clés et ses alias SSH seront"
+" définitivement supprimés. Les fichiers des dossiers partagés sur ce poste seront conservés."
 
 #: src/ai_workspace/ui_preferences.py
 #, python-brace-format
@@ -1606,10 +1711,24 @@ msgstr "Saisir dans la VM…"
 msgid "Type password"
 msgstr "Saisir le mot de passe"
 
+#: src/ai_workspace/removal.py
+msgid "Type the exact machine name to confirm deletion."
+msgstr "Saisissez le nom exact de la machine pour confirmer la suppression."
+
 #: src/ai_workspace/launcher.py
 #, python-brace-format
 msgid "Type the password in {machine}?"
 msgstr "Saisir le mot de passe dans {machine} ?"
+
+#: src/ai_workspace/cli.py
+#, python-brace-format
+msgid "Type {machine} to confirm deletion: "
+msgstr "Saisissez {machine} pour confirmer la suppression : "
+
+#: src/ai_workspace/ui_preferences.py
+#, python-brace-format
+msgid "Type {machine} to confirm."
+msgstr "Saisissez {machine} pour confirmer."
 
 #: src/ai_workspace/ui_preferences.py
 msgid "Ubuntu 26.04 · Swiss French language and keyboard"
@@ -1646,6 +1765,11 @@ msgstr "Périphérique DRM inattendu."
 #: src/ai_workspace/remote.py
 msgid "Unexpected agent inventory response."
 msgstr "Réponse d’inventaire inattendue."
+
+#: src/ai_workspace/removal.py
+#, python-brace-format
+msgid "Unexpected local files for {machine}. Check spair -m {machine} paths."
+msgstr "Fichiers locaux inattendus pour {machine}. Vérifiez spair -m {machine} paths."
 
 #: src/ai_workspace/install.py
 #, python-brace-format
@@ -1739,6 +1863,14 @@ msgstr "Utilisez graphics.gpu: auto quand l’accélération 3D est désactivée
 #: src/ai_workspace/cli.py
 msgid "Use init to create another machine."
 msgstr "Utiliser init pour créer une autre machine."
+
+#: src/ai_workspace/cli.py
+msgid ""
+"Use spair -m NAME delete. Type the name to delete the VM, disk, snapshots, settings and SSH "
+"access. Shared folders on this computer are kept."
+msgstr ""
+"Utilisez spair -m NOM delete. Saisissez le nom pour supprimer la machine, son disque, ses "
+"instantanés, ses réglages et ses accès SSH. Les dossiers partagés sur ce poste sont conservés."
 
 #: src/ai_workspace/config.py
 #, python-brace-format
@@ -1906,6 +2038,10 @@ msgstr "fréquence des mises à jour automatiques"
 #: src/ai_workspace/cli.py
 msgid "check the settings and shared folder paths"
 msgstr "vérifier les réglages et les chemins des dossiers partagés"
+
+#: src/ai_workspace/cli.py
+msgid "check the target without deleting anything"
+msgstr "vérifier la cible sans rien supprimer"
 
 #: src/ai_workspace/cli.py
 msgid "command"
@@ -2104,6 +2240,10 @@ msgstr "arguments facultatifs"
 msgid "options"
 msgstr "options"
 
+#: src/ai_workspace/cli.py
+msgid "permanently delete a powered-off VM with -m NAME"
+msgstr "supprimer définitivement une machine éteinte avec -m NOM"
+
 #: argparse
 msgid "positional arguments"
 msgstr "arguments positionnels"
@@ -2121,8 +2261,16 @@ msgid "program and arguments, passed directly to the VM"
 msgstr "programme et arguments transmis à la machine"
 
 #: src/ai_workspace/cli.py
+msgid "repeat the exact VM name instead of typing it"
+msgstr "répéter le nom exact de la machine pour éviter la saisie interactive"
+
+#: src/ai_workspace/cli.py
 msgid "request a clean shutdown and return immediately"
 msgstr "demander un arrêt propre sans attendre la fin de l’arrêt"
+
+#: src/ai_workspace/cli.py
+msgid "require this libvirt UUID as well as the name"
+msgstr "vérifier aussi cet identifiant UUID libvirt"
 
 #: src/ai_workspace/config.py
 #, python-brace-format

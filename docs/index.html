@@ -147,6 +147,9 @@
         <details><summary>Do my projects survive a shutdown?</summary>
           <p>Yes. The VM keeps your files, tools and settings on its own disk. Use <code>spair stop</code> to shut it down and <code>spair</code> to come back. Take a snapshot while it’s off to save a restore point. Shared folders are outside the snapshot.</p>
         </details>
+        <details><summary>How do I delete a VM?</summary>
+          <p>Shut it down, open <strong>Machine settings → Delete machine…</strong> and type its name to confirm. In a terminal, use <code>spair -m lab delete</code> for a VM named <code>lab</code>. This permanently removes the disk and its snapshots. Files in shared folders on this computer are kept.</p>
+        </details>
         <details><summary>Does SuperPair include an AI subscription?</summary>
           <p>SuperPair is open source under the Apache 2.0 license. Agents use your own accounts and may send code or prompts to their providers. Their plans and usage fees apply separately.</p>
         </details>

@@ -106,6 +106,12 @@ else:
         def get_response_appearance(self, key):
             return self.appearance[key]
 
+        def set_response_enabled(self, key, enabled):
+            self.responses[key].set_sensitive(enabled)
+
+        def get_response_enabled(self, key):
+            return self.responses[key].get_sensitive()
+
         def set_default_response(self, key):
             self.default = key
             self.set_default_widget(self.responses[key])

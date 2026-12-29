@@ -44,6 +44,31 @@ Exec=x-terminal-emulator -e "{executable}" shell
 """
 
 
+def ssh_include(name):
+    return f"Include ~/{state_dir(name).relative_to(Path.home())}/ssh.conf\nHost *\n"
+
+
+def ssh_without_machine(name):
+    """Remove only the exact two lines installed for this machine, never restore an old config."""
+    path = Path.home() / ".ssh/config"
+    if path.is_symlink() or path.parent.is_symlink() or (path.exists() and not path.is_file()):
+        raise RuntimeError(_("Check the SSH configuration on this computer before deleting this VM."))
+    original = path.read_bytes().decode("utf8") if path.exists() else ""
+    block = ssh_include(name)
+    edited = ("\n" + original).replace("\n" + block, "\n", 1)[1:]
+    if block.splitlines()[0] in edited:
+        raise RuntimeError(_("Check the SSH configuration on this computer before deleting this VM."))
+    return original, edited
+
+
+def remove_ssh(name, change):
+    if ssh_without_machine(name) != change:
+        raise RuntimeError(_("The SSH configuration changed during deletion."))
+    original, edited = change
+    if original != edited:
+        write(Path.home() / ".ssh/config", edited)
+
+
 def install_ssh(cfg):
     name = cfg["name"]
     directory = state_dir(name)
@@ -53,7 +78,7 @@ def install_ssh(cfg):
             raise RuntimeError(_("Missing key. Create the VM before installing the shortcuts."))
     if not (directory / "known_hosts").is_file():
         raise RuntimeError(_("Connect with spair -m {machine} shell before installing shortcuts.").format(machine=name))
-    include = f"Include ~/{directory.relative_to(Path.home())}/ssh.conf\nHost *\n"
+    include = ssh_include(name)
     path = Path.home() / ".ssh/config"
     if path.is_symlink():
         raise RuntimeError(

@@ -109,6 +109,19 @@ Review the differences. **Disk growth is irreversible.** `spair -m lab config ap
 
 Only restore a compatible snapshot if you intend to discard subsequent VM changes. Shared folders are outside snapshots. The VM must be off for both `snapshot restore LABEL --yes` and `snapshot delete LABEL --yes`. Deletion removes the restore point and its local note. The current disk is preserved.
 
+### Delete a machine
+
+**Back up files you want to keep outside the VM.** Deleting the VM also deletes its disk and all its internal snapshots. Files in shared folders on this computer stay in place.
+
+1. Shut down the VM and wait for **Off**.
+2. Open **Machine settings → Delete machine…**. Check the name, type it exactly and select **Delete permanently**.
+
+From a terminal, `spair -m lab delete --dry-run` checks the target without making changes. To delete it, run `spair -m lab delete` and type `lab` at the prompt. The command always requires an explicit machine. For unattended use, `--confirm lab` replaces the prompt. You can also require a matching `--uuid` from `spair -m lab status`.
+
+SuperPair removes the VM’s private storage, network, filter, settings, SSH keys and aliases, snapshot notes and activity log. It leaves other VMs, the application and the download cache in place. If the default VM is deleted, another configured machine becomes the default. Deleting the last VM brings back the creation wizard.
+
+SuperPair refuses to delete a running or paused VM, an unrecognized VM or one with external snapshots. If cleanup is interrupted, check `spair -m lab paths` and libvirt before reusing that name.
+
 ### Graphics and headless use
 
 Automatic mode tries available GPUs with VirtIO and VirGL. If none work, the VM starts with software rendering. A GPU you select explicitly must work. SuperPair keeps the SPICE console local in both modes.

@@ -54,6 +54,13 @@ def arguments(argv):
     command(actions, "status", _("show VM state and resources as JSON"))
     command(actions, "start", _("start or resume the VM and finish pending changes"))
     command(actions, "stop", _("request a clean shutdown and return immediately"))
+    remove = command(actions, "delete", _("permanently delete a powered-off VM with -m NAME"),
+                     description=_("Use spair -m NAME delete. Type the name to delete the VM, disk, snapshots, "
+                                   "settings and SSH access. Shared folders on this computer are kept."))
+    choice = remove.add_mutually_exclusive_group()
+    choice.add_argument("--dry-run", action="store_true", help=_("check the target without deleting anything"))
+    choice.add_argument("--confirm", metavar=_("NAME"), help=_("repeat the exact VM name instead of typing it"))
+    remove.add_argument("--uuid", help=_("require this libvirt UUID as well as the name"))
     doctor = command(actions, "doctor", _("diagnose problems without starting the VM"),
                      description=_("Check this computer and the selected VM. Running VMs are queried as dev. "
                                    "Errors return exit code 1. Warnings and skipped checks alone return 0."))
@@ -147,6 +154,8 @@ def arguments(argv):
             run.error(_("Specify a command to run inside the VM."))
     if args.action == "new" and args.machine is not None and args.name is not None:
         parser.error(_("Give the machine name once, with new or with -m."))
+    if args.action == "delete" and not args.machine:
+        remove.error(_("Specify the machine explicitly with spair -m NAME delete."))
     return args
 
 
@@ -314,6 +323,25 @@ def execute(name, action, args):
         return print((ws.state_dir(name) / "desktop-password").read_text().strip())
     if action == "status":
         return print(json.dumps(machines.inspect(name), ensure_ascii=False, indent=2))
+    if action == "delete":
+        from . import removal
+        confirmation = args.confirm
+        if not args.dry_run and confirmation is None:
+            if not sys.stdin.isatty():
+                raise ValueError(_("Repeat the machine name with --confirm NAME."))
+            domain = machines.require_off(name)
+            if args.uuid is None:
+                args.uuid = domain.findtext("uuid")
+            print(removal.warning(name))
+            try:
+                confirmation = input(_("Type {machine} to confirm deletion: ").format(machine=name))
+            except (EOFError, KeyboardInterrupt):
+                raise ValueError(_("Deletion canceled.")) from None
+        removal.delete(name, confirmation, expected_uuid=args.uuid, dry_run=args.dry_run)
+        if args.dry_run:
+            return print(_("Preview only. Deleting {machine} would remove its disk, snapshots, settings "
+                           "and SSH access. Shared folders would be kept.").format(machine=name))
+        return print(_("Deleted {machine}.").format(machine=name))
     if action == "stop":
         machines.verify_domain(name)
         state = ws.state(name)
