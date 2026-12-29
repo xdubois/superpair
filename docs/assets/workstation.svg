@@ -1,0 +1,164 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 460 332" shape-rendering="crispEdges">
+  <title>Pixel the coding companion on a retro computer at sunset</title>
+  <defs>
+    <radialGradient id="sky" cx="67%" cy="56%" r="58%">
+      <stop stop-color="#ff998e"/><stop offset=".26" stop-color="#da65ac"/>
+      <stop offset=".49" stop-color="#743caa"/><stop offset=".76" stop-color="#352467"/>
+      <stop offset="1" stop-color="#171433" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#fff8ba"/><stop offset=".48" stop-color="#ffca87"/>
+      <stop offset="1" stop-color="#ff82a4"/>
+    </linearGradient>
+    <linearGradient id="water" x2="0" y2="1">
+      <stop stop-color="#b760b6"/><stop offset=".4" stop-color="#58358b"/><stop offset="1" stop-color="#251e53"/>
+    </linearGradient>
+    <linearGradient id="ground" x2="0" y2="1">
+      <stop stop-color="#362555"/><stop offset="1" stop-color="#100f24"/>
+    </linearGradient>
+    <linearGradient id="edges">
+      <stop stop-color="#fff" stop-opacity="0"/><stop offset=".25" stop-color="#fff"/>
+      <stop offset=".84" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="fade"><path d="M0 0H460V332H0z" fill="url(#edges)"/></mask>
+    <pattern id="scan" patternUnits="userSpaceOnUse" width="2" height="3">
+      <path fill="#af92ff" opacity=".10" d="M0 0h2v1H0z"/>
+    </pattern>
+    <pattern id="keys" width="7" height="5" patternUnits="userSpaceOnUse">
+      <path fill="#544778" d="M0 0h6v4H0z"/><path fill="#faf3ff" d="M0 0h6v2H0z"/>
+    </pattern>
+    <pattern id="vents" width="4" height="2" patternUnits="userSpaceOnUse">
+      <path fill="#393069" d="M0 0h2v2H0z"/>
+    </pattern>
+    <path id="star" d="M-1-5h2v3h1v1h3v2H2v1H1v3h-2V2h-1V1h-3v-2h3v-1h1z"/>
+    <path id="small" d="M0-2h1v2h2v1H1v2H0V1h-2V0h2z"/>
+    <path id="pine" d="M-1-49h2v7h2v4h2v3h2v2H4v3h2v3h3v3h2v2H6v2h2v3h3v3h3v3h-4v2h2v2h4v3H2v5h-4v-5h-14v-3h4v-2h2v-2h-4v-3h3v-3h3v-3h2v-2h-5v-2h2v-3h3v-3h2v-3h-3v-2h2v-3h2v-4h2z"/>
+    <path id="leaf" d="M0 0v-3h-3v-4h-3v-3h-2v-6h-3v-7h-1v-4h5v2h3v3h2v4h2v5h2v12z"/>
+    <g id="bush">
+      <use xlink:href="#leaf" fill="#262453" transform="rotate(-35) scale(.9)"/>
+      <use xlink:href="#leaf" fill="#423a80" transform="rotate(-9) scale(1.1)"/>
+      <use xlink:href="#leaf" fill="#39417c" transform="scale(-1 1) rotate(-31)"/>
+      <use xlink:href="#leaf" fill="#232145" transform="scale(-1 1) rotate(4) scale(.9)"/>
+      <use xlink:href="#leaf" fill="#4b5393" transform="rotate(-31) scale(.64)"/>
+      <use xlink:href="#leaf" fill="#161333" transform="scale(-1 1) rotate(-14) scale(.59)"/>
+    </g>
+    <style>
+      @media (prefers-reduced-motion:no-preference) {
+        .shine {animation: light 3.6s steps(3) infinite alternate}
+        .steam {animation: drift 2.8s steps(6) infinite}
+        @keyframes light {from{opacity:.45}to{opacity:1}}
+        @keyframes drift {0%{opacity:0}30%,60%{opacity:.8}100%{opacity:0;transform:translateY(-6px)}}
+      }
+    </style>
+  </defs>
+  <!-- A sunset over the lake -->
+  <g mask="url(#fade)">
+    <path fill="url(#sky)" d="M0 0h460v332H0z"/>
+    <g fill="#c3aeff">
+      <path d="M156 18h2v2h-2zM130 49h1v1h-1zM72 93h2v2h-2zM178 69h1v1h-1zM193 43h2v2h-2zM237 21h1v1h-1zM226 60h2v2h-2zM291 14h2v2h-2zM302 61h1v1h-1zM329 37h2v2h-2zM385 78h2v2h-2zM410 63h1v1h-1zM122 111h1v1h-1zM139 77h2v2h-2zM245 35h1v1h-1zM56 162h2v2h-2zM404 111h2v2h-2zM318 51h1v1h-1zM349 61h1v1h-1zM89 51h1v1h-1zM251 68h1v1h-1zM105 145h1v1h-1zM181 27h1v1h-1z"/>
+      <use xlink:href="#small" x="164" y="59"/><use xlink:href="#small" x="99" y="87"/>
+      <use xlink:href="#small" x="282" y="46"/><use xlink:href="#small" x="370" y="39"/>
+      <use xlink:href="#small" x="122" y="23"/><use xlink:href="#small" x="93" y="122"/>
+    </g>
+    <g class="shine" fill="#ffe58d">
+      <use xlink:href="#star" x="130" y="92"/><use xlink:href="#star" x="267" y="27"/>
+      <use xlink:href="#star" x="388" y="113"/><use xlink:href="#small" x="126" y="142"/>
+    </g>
+    <path fill="#fc9acd" d="M196 56h4v-3h5v-3h5v-3h6v-3h5v-3h4v3h-4v3h-5v3h-5v2h-6v2h-5v2h-4z"/>
+    <use xlink:href="#small" x="224" y="42" fill="#fff4cf"/>
+    <path fill="url(#sun)" d="M302 73h23v2h7v3h6v3h5v4h4v4h4v5h3v6h3v8h2v16h-90v-16h2v-8h3v-6h3v-5h4v-4h4v-4h5v-3h6v-3h6zM269 126h90v7h-90zM271 136h86v6h-86zM274 146h80v5h-80zM280 155h68v4h-68z"/>
+    <path fill="#8252b4" d="M76 131h15v-3h5v-4h12v-4h10v4h8v4h5v3h16v3H76zM340 106h14v-4h13v-4h7v-3h12v4h8v5h13v2h12v3h-79z"/>
+    <path fill="#ce74bc" d="M321 111h47v2h-47zM353 118h21v2h-21zM90 139h37v2H90z"/>
+    <path fill="#ff9bb4" d="M74 161h26v-3h10v-4h13v-3h16v3h9v7h22v3H74zM328 148h28v-3h9v-4h10v-3h11v-4h14v5h9v2h23v7zM341 152h32v2h-32z"/>
+    <path fill="#a450a5" d="M0 193h41v-7h14v-6h11v-3h12v-5h8v-4h10v-5h8v4h6v3h6v4h8v4h14v5h12v3h23v-4h14v-8h55v4h18v3h26v-5h9v-4h10v-5h8v-5h6v-4h6v-3h5v-3h6v5h8v5h5v4h9v4h5v4h20v6h77v33H0z"/>
+    <path fill="#e477b2" d="M297 172h8v-5h8v-5h6v-4h6v-3h5v-3h6v5h-5v4h-3v4h-6v3h-6v2h-11v4h-8z"/>
+    <path fill="#603685" d="M0 182h22v-6h9v-8h6v-3h13v4h5v5h6v3h5v5h7v4h13v6h14v3h8v5h95v-16h70v8h24v4h14v-5h14v-5h7v-6h11v-5h8v-5h5v-6h8v-5h4v-4h6v-5h9v5h9v3h8v4h14v7h46v53H0z"/>
+    <path fill="#392764" d="M0 189h27v-2h19v4h10v4h13v6h30v9h167v-10h22v5h29v-3h14v-4h12v-3h12v-4h9v-6h6v-4h9v-4h13v-4h8v-7h19v7h41v54H0z"/>
+    <path fill="url(#water)" d="M0 211h460v67H0z"/>
+    <path fill="#f88ab9" d="M288 211h65v2h-65zM296 215h41v2h-41zM308 220h33v2h-33zM290 224h23v2h-23zM317 229h15v2h-15zM302 234h19v2h-19zM320 238h7v1h-7zM299 244h13v1h-13zM104 216h26v2h-26z"/>
+    <path fill="#7a55ae" d="M327 218h24v2h-24zM352 221h10v2h-10zM72 226h56v2H72zM91 232h26v2H91zM307 226h38v2h-38zM330 235h32v2h-32zM319 242h20v2h-20z"/>
+    <g fill="#211c48">
+      <use xlink:href="#pine" transform="translate(36 221) scale(1.7)"/><use xlink:href="#pine" transform="translate(62 230) scale(1.2)"/>
+      <use xlink:href="#pine" transform="translate(80 234) scale(.75)"/><use xlink:href="#pine" transform="translate(99 236) scale(.45)"/>
+      <use xlink:href="#pine" transform="translate(432 222) scale(2)"/><use xlink:href="#pine" transform="translate(403 224) scale(1.5)"/>
+      <use xlink:href="#pine" transform="translate(388 222) scale(1)"/><use xlink:href="#pine" transform="translate(375 223) scale(.72)"/>
+      <use xlink:href="#pine" transform="translate(363 224) scale(.51)"/><use xlink:href="#pine" transform="translate(353 225) scale(.39)"/>
+      <path d="M0 207h56v8h17v9h12v5h12v6h23v12h183v-5h29v-7h12v-7h9v-6h15v-6h36v-4h56v90H0z"/>
+    </g>
+    <path fill="#14132f" d="M0 222h43v4h24v8h17v5h17v4h15v10h203v-8h17v-4h13v-5h17v-4h13v-8h18v-4h63v104H0z"/>
+    <path fill="url(#ground)" d="M0 266h50v-4h26v-8h30v-5h24v-3h35v-6h145v5h30v6h17v6h18v4h24v6h61v65H0z"/>
+    <path fill="#0f1028" d="M89 266h11v-5h15v-7h31v-5h39v-9h100v7h38v4h21v5h11v3h13v8h-22v5h-25v5h-43v4H159v-4h-21v-5H99v-2H89z"/>
+  </g>
+  <!-- Coiled cable and the back of the case -->
+  <path stroke="#14112b" stroke-width="7" fill="none" d="M270 216h27v-9h8v-4h15v5h5v14h-4v5h-8v10h29v7h6v10h-38"/>
+  <path stroke="#9d67b3" stroke-width="2" fill="none" d="M294 215h2v-9h8v-4h17v5h5v10m-5 8h-8v10h9"/>
+  <path fill="#12112d" d="M151 75h10v-3h117v3h10v3h6v3h5v3h5v5h4v7h3v104h-3v8h-5v5h-9v5h4v4h4v24h-5v5h-15v4H147v-4h-6v-5h-4v-24h6v-7h-5v-6h-3v-8h-3V92h3v-8h6v-5h10z"/>
+  <path fill="#7763ac" d="M254 77h23v3h11v3h6v3h5v4h4v7h3v103h-3v6h-5v4h-9v3h-23V88z"/>
+  <path fill="#fdadcf" d="M246 77h31v3h11v3h6v3h5v4h4v7h3v41h-3v-36h-3V93h-5v-5h-8v-3h-13v-3h-23z"/>
+  <path fill="#4f468a" d="M277 89h5v7h2v86h22v18h-3v6h-5v4h-9v3h-22V98h10z"/>
+  <path fill="#a28ac8" d="M285 100h5v3h4v43h-4v14h-5zM297 112h4v16h-4z"/>
+  <path fill="url(#vents)" d="M284 163h17v24h-17z"/>
+  <path fill="#b5a2d6" d="M147 220h127v-4h17v5h5v23h-6v3H147z"/>
+  <path fill="#68569c" d="M273 221h21v3h3v18h-6v4h-18z"/>
+  <path fill="#31265a" d="M149 211h133v8H149z"/>
+  <path fill="#dcdaf3" d="M152 77h112v3h6v4h5v6h3v110h-3v7h-5v3H146v-4h-5v-6h-4V93h3v-6h4v-5h8z"/>
+  <path fill="#fff6dc" d="M152 77h112v3h6v4h5v5h-8v-3H152v3h-6v6h-3v93h-6V93h3v-6h4v-5h8z"/>
+  <path fill="#aa99d5" d="M271 92h7v108h-3v7h-5v3H146v-4h-5v-5h126v-4h4z"/>
+  <path fill="#6d5b9a" d="M154 92h105v3h6v5h3v77h-4v6h-5v3H154v-3h-5v-5h-3v-77h3v-6h5z"/>
+  <path fill="#fff3e6" d="M147 172h5v5h9v3h95v-3h6v-5h6v9h-3v4h-5v3H154v-3h-5v-5h-2z"/>
+  <path fill="#211d49" d="M157 98h99v3h5v5h3v66h-3v6h-6v2h-98v-2h-5v-5h-3v-67h3v-5h5z"/>
+  <path fill="#100f29" d="M161 102h92v3h7v67h-4v-61h-6v-3h-86v3h-7v62h-3v-66h7z"/>
+  <path fill="#343063" d="M166 110h24v3h-19v3h-7v8h-3v-10h5zM244 168h6v-5h3v8h-9z"/>
+  <!-- The same cat and shell prompt as the SuperPair icon -->
+  <g transform="translate(166 103) scale(5)">
+    <path fill="#fc78ca" d="M2 3h1v1h1v1h3V4h1V3h1v3h1v1h1v4h-1v1H9v1H2v-1H1v-1H0V7h1V6h1Z"/>
+    <path fill="#281c42" d="M2 7h7v4H2Z"/>
+    <path fill="#fffbda" d="M3 8h1v2H3zm2 0h1v2H5z"/>
+    <path fill="#211d49" d="M7 6h8v1h1v7H6V7h1Z"/>
+    <path fill="#4fe3d0" d="M8 7h7v1h1v5h-1v1H8v-1H7V8h1Z"/>
+    <path fill="#211942" d="M8 8h7v5H8Z"/>
+    <path fill="#baff66" d="M9 9h1v1h1v1h-1v1H9v-1h1v-1H9zm3 2h2v1h-2Z"/>
+    <path fill="#ffdd74" d="M12 2h1v1h1v1h-1v1h-1V4h-1V3h1Z"/>
+  </g>
+  <path fill="url(#scan)" d="M154 107h106v65H154z"/>
+  <path fill="#695d99" d="M151 192h14v6h-14zM225 192h21v4h-21zM252 191h12v7h-12z"/>
+  <path fill="#53edcc" d="M153 193h10v3h-10z"/><path fill="#433561" d="M255 193h7v3h-7z"/>
+  <path fill="#f1eafa" d="M146 219h128v26H143v-22h3z"/>
+  <path fill="#aca4dc" d="M143 240h131v6H143zM149 225h10v10h-10z"/>
+  <path fill="#7c649c" d="M151 227h6v6h-6zM214 225h49v9h-49z"/>
+  <path fill="#201a42" d="M217 226h43v4h-43z"/><path fill="url(#vents)" d="M168 225h26v10h-26z"/>
+  <path fill="#fc78ca" d="M202 228h7v4h-7z"/>
+  <!-- Keyboard and mouse -->
+  <path fill="#12102d" d="M147 241h107v4h7v5h5v5h5v5h4v12h-4v3H129v-4h-5v-12h4v-5h5v-4h6v-5h8z"/>
+  <path fill="#8174b4" d="M129 261h141v8H129z"/>
+  <path fill="#c9bdec" d="M149 246h104v4h5v4h5v4h4v3h3v3H129v-4h5v-4h5v-4h5v-3h5z"/>
+  <path fill="url(#keys)" d="M148 249h103v3h4v4h4v5H139v-5h5v-4h4z"/>
+  <path fill="#f795c8" d="M144 255h10v4h-10z"/>
+  <path fill="#f6ecff" d="M175 257h49v3h-49z"/>
+  <path fill="#14132f" stroke="#14132f" stroke-width="4" d="M302 249v-5h-18v-3h-4v-4h3v-3h7v-4h-3" fill-opacity="0"/>
+  <path fill="#13132e" d="M288 248h7v-3h14v3h5v5h4v11h-5v3h-25v-3h-4v-11h4z"/>
+  <path fill="#9992cf" d="M292 252h5v-3h10v3h4v4h3v6h-26v-6h4z"/>
+  <path fill="#f1eafa" d="M292 252h5v-3h10v3h4v4h-7v-3h-3v3h-9z"/>
+  <!-- Coffee break -->
+  <g transform="translate(88 216)">
+    <path fill="#15132f" d="M0 10h6V4h34v36h-5v5H11v-5H6v-3H0v-4h-5V15h5z"/>
+    <path fill="#f687be" d="M3 14h6v4H2v11h7v4H2v-3h-3V17h4z"/>
+    <path fill="#ae548f" d="M10 8h26v30h-5v3H15v-3h-5z"/>
+    <path fill="#ff86ba" d="M14 9h22v24h-5v4H14z"/>
+    <path fill="#ffd1cf" d="M10 8h26v5H10zM32 14h4v13h-4z"/>
+    <path fill="#5e295e" d="M13 9h20v2H13z"/>
+    <path fill="#fff4d3" d="M18 20h5v2h2v-2h5v6h-2v2h-2v2h-4v-2h-2v-2h-2z"/>
+    <path class="steam" fill="#ffe6dc" opacity=".75" d="M17 0v-6h-3v-7h4v-6h3v7h-4v5h3v7zM25-3v-6h3v-6h3v8h-3v4z"/>
+  </g>
+  <g>
+    <use xlink:href="#bush" transform="translate(348 264) scale(1.5)"/>
+    <use xlink:href="#bush" transform="translate(78 270) scale(-1 1)"/>
+    <use xlink:href="#bush" transform="translate(371 276) scale(-1 .85)"/>
+    <path fill="#59e0be" d="M341 254v-12h-4v-6h-3v-6h7v4h4v7h2v12zM356 246v-7h4v-6h4v-5h8v6h-4v5h-4v4h-4v3zM73 264v-5h-5v-6h-4v-8h5v4h5v5h4v10z"/>
+    <path fill="#2c858d" d="M343 264v-8h-8v-5h-4v-5h-6v-5h10v3h4v5h5v3h3v12zM347 263v-13h5v-6h6v-3h7v5h-4v6h-6v4h-3v7zM78 262v-5h4v-5h5v-4h6v5h-4v6h-5v3z"/>
+    <path fill="#211a44" d="M38 270h26v-5h20v-6h12v5h10v5h14v4h18v4h26v4h-51v3H75v-4H38zM294 272h32v-6h12v-6h14v-5h11v6h13v5h22v8h-22v6h-26v4h-51v-5h-5z"/>
+    <path fill="#8658a8" d="M107 279h12v2h-12zM143 288h20v2h-20zM169 284h8v2h-8zM249 285h16v2h-16zM275 289h26v2h-26zM311 278h12v3h-12zM198 295h20v2h-20zM85 276h6v2h-6z"/>
+    <g fill="#ff93c8"><use xlink:href="#small" x="81" y="251"/><use xlink:href="#small" x="91" y="266"/><use xlink:href="#small" x="355" y="251"/><use xlink:href="#small" x="373" y="259"/></g>
+    <g class="shine" fill="#ffe298"><use xlink:href="#small" x="117" y="271"/><use xlink:href="#small" x="338" y="266"/><use xlink:href="#star" x="109" y="188"/><use xlink:href="#star" x="329" y="185"/></g>
+  </g>
+</svg>

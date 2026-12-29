@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SuperPair — A dedicated Ubuntu VM for you and your AI agents</title>
+  <meta name="description" content="Start an AI coding agent from your terminal and open the same project on a full Ubuntu desktop. SuperPair sets up a persistent local KVM virtual machine with your tools installed.">
+  <meta name="theme-color" content="#100f24">
+  <link rel="canonical" href="https://superpair.dev/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://superpair.dev/">
+  <meta property="og:title" content="SuperPair — A second computer for you and your AI agents">
+  <meta property="og:description" content="A dedicated local Ubuntu VM with a terminal, a full desktop and your development tools ready to go.">
+  <meta property="og:image" content="https://superpair.dev/assets/social.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="SuperPair’s pink pixel cat and terminal on a retro computer at sunset.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/pixel.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="site.css">
+  <script src="demo.js" defer></script>
+</head>
+<body>
+  <svg aria-hidden="true" width="0" height="0" class="sprites" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 18 6M7 6h11v11"/></symbol>
+    <symbol id="prompt" viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9-1h7"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4q-1 0-1-2V5q0-2 2-2h8q2 0 2 2v1"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="spark" viewBox="0 0 16 16"><path stroke="none" fill="currentColor" d="M6 0h4v4h2v2h4v4h-4v2h-2v4H6v-4H4v-2H0V6h4V4h2z"/></symbol>
+  </svg>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="wrap">
+    <a class="brand" href="#main" aria-label="SuperPair home"><img src="assets/pixel.svg" alt="" width="48" height="48">SuperPair</a>
+    <nav aria-label="Main">
+      <a href="#demo">How it works</a>
+      <a href="#tools">What’s inside</a>
+      <a href="#install">Install</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <a href="https://github.com/xdubois/ai-workspace" class="button github"><img src="assets/github.svg" alt="" width="19" height="19">GitHub<svg class="icon"><use href="#external"/></svg></a>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="headline">
+      <div class="wrap">
+        <div class="intro">
+          <div class="tag"><svg class="icon"><use href="#spark"/></svg> Open source <b>/</b> Ubuntu</div>
+          <h1 id="headline">A second computer<br>for you and your<br><em>AI agents.</em><i aria-hidden="true"></i></h1>
+          <p>Type <code>spair</code> to enter a dedicated Ubuntu VM on your computer. Run a coding agent in the terminal, then open the same project on a full desktop.</p>
+          <div class="actions">
+            <a href="#install" class="button solid">Get started <svg class="icon"><use href="#arrow"/></svg></a>
+            <a href="#demo" class="button"><svg class="icon"><use href="#prompt"/></svg>Explore the CLI</a>
+          </div>
+        </div>
+        <img class="landscape" src="assets/workstation.svg" width="460" height="332" alt="" fetchpriority="high">
+      </div>
+    </section>
+
+    <section id="demo" class="block wrap demo" aria-labelledby="demo-heading">
+      <div>
+        <div class="tag"><svg class="icon"><use href="#prompt"/></svg> The command line</div>
+        <h2 id="demo-heading">One VM. Two ways in.</h2>
+        <p>Once you’ve set up your VM, run these commands on your host. SuperPair starts the VM if needed.</p>
+        <div class="steps" role="group" aria-label="Command examples">
+          <button type="button" aria-pressed="true" data-example="shell"><span>01</span>Enter the VM<svg class="icon"><use href="#arrow"/></svg></button>
+          <button type="button" aria-pressed="false" data-example="agent"><span>02</span>Run Claude directly<svg class="icon"><use href="#arrow"/></svg></button>
+          <button type="button" aria-pressed="false" data-example="desktop"><span>03</span>Open the desktop<svg class="icon"><use href="#arrow"/></svg></button>
+        </div>
+      </div>
+      <div class="terminal">
+        <div class="bar"><span class="lights" aria-hidden="true"></span>Terminal<span class="example">Example</span></div>
+        <div class="screen" aria-live="polite" aria-atomic="true">
+          <div class="sample" id="shell">
+            <pre><span>$</span> <code>spair</code>
+
+<em>dev@studio</em><b> ~</b> $ claude
+
+<em>›</em> Make a homepage in ~/projects/index.html<i></i></pre>
+            <p>Type <code>spair</code> on your host, then <code>claude</code> inside the VM. Sign in to Claude Code when prompted. You can work entirely from the terminal.</p>
+          </div>
+          <div class="sample" id="agent">
+            <pre><span>$</span> <code>spair run claude</code>
+
+<em>›</em> Make a homepage in ~/projects/index.html<i></i></pre>
+            <p>Launch Claude Code inside the VM with one command from your host. To use Codex instead, run <code>spair run codex</code>.</p>
+          </div>
+          <div class="sample" id="desktop">
+            <pre><span>$</span> <code>spair desktop</code></pre>
+            <div class="desktop-art" aria-hidden="true"><span class="editor">VS Code<code>&lt;h1&gt;Hello&lt;/h1&gt;</code></span><span class="browser">Firefox<b>Hello</b></span></div>
+            <p>Sign in as <code>dev</code> using the password from <code>spair gui</code>. Open <code>~/projects/index.html</code> in VS Code and view it in Firefox. Your agent’s edits are already there.</p>
+          </div>
+        </div>
+        <div class="terminal-foot"><span>On your host</span><button hidden class="copy" type="button" data-copy=".sample:not([hidden]) pre code"><svg class="icon"><use href="#copy"/></svg><span>Copy command</span></button></div>
+      </div>
+    </section>
+
+    <section id="tools" class="tinted">
+      <div class="wrap block toolbox">
+        <div class="tools-copy">
+          <div class="tag"><svg class="icon"><use href="#spark"/></svg> What’s inside</div>
+          <h2>Start with your tools installed.</h2>
+          <p>Choose your agents and apps during setup. Open <code>spair gui</code> to add more later, change the update schedule or take a snapshot.</p>
+        </div>
+        <div class="inventory">
+          <h3>AI coding agents</h3>
+          <p>Codex, Claude Code, Mistral Vibe, OpenCode and Google Antigravity CLI.</p>
+          <h3>Development tools</h3>
+          <p>Git, GitHub CLI, GitLab CLI, Python, Node.js, PHP, Composer, Rust, rootless Docker, Compose and Playwright.</p>
+          <h3>A full GNOME desktop</h3>
+          <p>VS Code and Firefox, with optional ChatGPT, Claude and Antigravity desktop apps.</p>
+          <a class="more" href="https://github.com/xdubois/ai-workspace/blob/main/guest/packages.yml">Browse the package list <svg class="icon"><use href="#external"/></svg></a>
+        </div>
+        <figure>
+          <img src="assets/launcher.png" alt="SuperPair control panel for the studio VM with Open desktop and Open terminal buttons, live resource usage and settings." loading="lazy" width="560" height="724">
+        </figure>
+      </div>
+    </section>
+
+    <section class="wrap block setup" id="install" aria-labelledby="install-heading">
+      <div class="tag"><svg class="icon"><use href="#spark"/></svg> Get started</div>
+      <h2 id="install-heading">Install on Ubuntu.</h2>
+      <p>Run this in your host terminal. The installer uses Cosign to verify the release, then APT installs SuperPair, QEMU, libvirt and the other dependencies.</p>
+      <div class="source terminal">
+        <div class="bar">Bash installer<button hidden class="copy" type="button" data-copy="#instructions"><svg class="icon"><use href="#copy"/></svg><span>Copy command</span></button></div>
+        <pre><code id="instructions">curl -fsSL https://superpair.dev/install.sh | bash</code></pre>
+      </div>
+      <p>Type <code>spair</code>, choose your tools and select <strong>Create VM</strong>. The defaults are <strong>4 vCPUs, 8 GiB of RAM and 40 GiB of disk</strong>. On a headless host, use <code>spair new</code> to set up the VM from the terminal.</p>
+      <div class="links">
+        <a class="more" href="https://github.com/xdubois/ai-workspace#install-on-ubuntu">Installation guide <svg class="icon"><use href="#external"/></svg></a>
+        <a class="more" href="https://github.com/xdubois/ai-workspace/releases">GitHub releases <svg class="icon"><use href="#external"/></svg></a>
+      </div>
+    </section>
+
+    <section id="faq" class="wrap block faq" aria-labelledby="faq-heading">
+      <div><div class="tag"><svg class="icon"><use href="#spark"/></svg> FAQ</div><h2 id="faq-heading">Good to know.</h2></div>
+      <div>
+        <details><summary>Is this a container or a virtual machine?</summary>
+          <p>SuperPair runs a full Ubuntu guest locally with KVM and libvirt. It has its own OS, disk and GNOME desktop. You can run containers inside the VM with rootless Docker.</p>
+        </details>
+        <details><summary>What do I need on my host?</summary>
+          <p>Use Ubuntu on amd64 with hardware virtualization enabled, internet access and sudo for APT. You’ll need Bash, curl and HTTPS certificates. The installer checks your Ubuntu release and installs Cosign from Ubuntu if needed.</p>
+        </details>
+        <details><summary>Can I run it without a GPU or display?</summary>
+          <p>Yes. SuperPair uses hardware 3D when available and falls back to software rendering in automatic mode. Use <code>spair new --no-3d</code> to skip GPU selection. You can use Claude Code over SSH without opening the desktop.</p>
+        </details>
+        <details><summary>Can an agent access my computer?</summary>
+          <p>By default, the <code>dev</code> account has no sudo access and no host folders are mounted. Folders you add start read-only. Clipboard sharing and file transfers are enabled by default. Turn off clipboard sharing before copying secrets.</p>
+        </details>
+        <details><summary>Do my projects survive a shutdown?</summary>
+          <p>Yes. The VM keeps your files, tools and settings on its own disk. Use <code>spair stop</code> to shut it down and <code>spair</code> to come back. Take a snapshot while it’s off to save a restore point. Shared folders are outside the snapshot.</p>
+        </details>
+        <details><summary>Does SuperPair include an AI subscription?</summary>
+          <p>SuperPair is open source under the Apache 2.0 license. Agents use your own accounts and may send code or prompts to their providers. Their plans and usage fees apply separately.</p>
+        </details>
+        <details><summary>Can I have more than one VM?</summary>
+          <p>Yes. Create a second VM with <code>spair new lab</code>. Use <code>spair list</code> to see your machines and <code>spair use studio</code> to switch back to a VM named <code>studio</code>.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <a class="brand" href="#main"><img src="assets/pixel.svg" width="38" height="38" alt="">SuperPair</a>
+    <a href="https://github.com/xdubois/ai-workspace">GitHub</a>
+    <a href="https://github.com/xdubois/ai-workspace/issues">Issues</a>
+    <a href="https://github.com/xdubois/ai-workspace/blob/main/LICENSE">Apache 2.0</a>
+  </footer>
+</body>
+</html>
