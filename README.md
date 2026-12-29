@@ -16,7 +16,7 @@ Run Claude Code or Codex from your terminal. Edit the same project in VS Code an
 
 ## Install on Debian, Ubuntu or a derivative
 
-You need an x86-64 Linux PC with KVM. Run the installer as your regular user. APT handles dependencies. The VM defaults to 4 vCPUs, 8 GiB of RAM and 40 GiB of disk.
+Run the installer as your regular user on a 64-bit Intel or AMD PC with KVM. It selects the same `amd64` package for both. APT handles dependencies. The VM defaults to 4 vCPUs, 8 GiB of RAM and 40 GiB of disk.
 
 ```bash
 curl -fsSL https://superpair.dev/install.sh | bash

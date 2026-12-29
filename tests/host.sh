@@ -6,6 +6,9 @@ export HOME
 HOME=$(mktemp -d)
 trap 'rm -rf -- "$HOME"' EXIT
 export LC_ALL=C.UTF-8 XDG_CONFIG_HOME="$HOME/config"
+echo "Host CPU vendor $(awk '/^vendor_id/ {print $3; exit}' /proc/cpuinfo)"
+test "$(dpkg --print-architecture)" = amd64
+test "$(dpkg-query -W -f='${Architecture}' superpair)" = amd64
 spair --version
 test "$(spair --version)" = "$(superpair --version)"
 spair -m studio init --agents none --no-3d

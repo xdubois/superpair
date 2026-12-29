@@ -6,7 +6,6 @@ set -euo pipefail
 identity=https://github.com/xdubois/superpair/.github/workflows/ci.yml@refs/heads/main
 issuer=https://token.actions.githubusercontent.com
 releases=https://github.com/xdubois/superpair/releases
-asset=superpair-amd64.deb
 
 fail() {
     echo "SuperPair: $*" >&2
@@ -16,7 +15,7 @@ fail() {
 usage() {
     cat <<'HELP'
 Usage: bash install.sh [--local | --from-source | --verify] [--migrate]
-  Default        Download the latest public stable release.
+  Default        Download the latest release for 64-bit Intel or AMD (amd64).
   --local        Install the signed package next to this script.
   --from-source  Build and install the package from this checkout.
   --verify       Only verify the signed local package.
@@ -76,7 +75,7 @@ build_package() {
         sudo apt-get --no-remove install python3-yaml desktop-file-utils
     fi
     "$root/scripts/build-deb.sh" "$tmp"
-    local packages=("$tmp"/superpair_*_amd64.deb)
+    local packages=("$tmp"/superpair_*_"$arch".deb)
     [[ ${#packages[@]} == 1 && -f ${packages[0]} ]] || fail "Expected exactly one package."
     mv -- "${packages[0]}" "$tmp/$asset"
 }
@@ -110,6 +109,8 @@ source_shortcuts() {
 }
 
 main() {
+    # Offline verification checks the distributed artifact even on a different host.
+    local arch=amd64 asset
     mode=download
     migrate=no
     for arg in "$@"; do
@@ -127,8 +128,12 @@ main() {
         for tool in dpkg dpkg-deb apt-get apt-cache sudo; do
             command -v "$tool" >/dev/null || fail "Missing $tool. Use a Debian-based host with APT and sudo."
         done
-        [[ $(dpkg --print-architecture) == amd64 ]] || fail "This package requires an x86-64 (amd64) host."
+        # Debian calls the x86-64 ABI amd64 on both Intel and AMD processors.
+        arch=$(dpkg --print-architecture)
+        [[ $arch == amd64 ]] ||
+            fail "Unsupported Debian architecture '$arch'. Use a 64-bit Intel or AMD system (amd64)."
     fi
+    asset="superpair-$arch.deb"
     if [[ $mode == download ]]; then
         command -v curl >/dev/null || fail "Install curl or download the release files and use --local."
         # When piped to Bash, let APT read confirmation from the terminal.
@@ -144,10 +149,10 @@ main() {
         signed_package
     fi
     deb=$tmp/$asset
-    [[ $(dpkg-deb -f "$deb" Package) == superpair && $(dpkg-deb -f "$deb" Architecture) == amd64 ]] ||
+    [[ $(dpkg-deb -f "$deb" Package) == superpair && $(dpkg-deb -f "$deb" Architecture) == "$arch" ]] ||
         fail "Unexpected package or architecture."
     version=$(dpkg-deb -f "$deb" Version)
-    echo "SuperPair $version (amd64)"
+    echo "SuperPair $version ($arch, 64-bit Intel/AMD)"
     if [[ $mode == verify ]]; then return; fi
 
     installed=$(dpkg-query -W -f='${db:Status-Status} ${Version}' superpair 2>/dev/null || true)

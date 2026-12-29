@@ -16,7 +16,7 @@ To install from a checkout, see [Install from source](README.md#install-on-debia
 
 ### What you need
 
-- **Host** — Debian, Ubuntu or a derivative on x86-64 (amd64), with KVM enabled, internet access, APT and sudo. Your repositories must provide Python 3.10+, GTK 4.6+, libadwaita 1.1+ and the virtualization packages below. The [installer](docs/install.sh) checks the architecture. APT resolves the dependencies without a distribution allowlist.
+- **Host** — Debian, Ubuntu or a derivative on x86-64, with KVM enabled, internet access, APT and sudo. On both Intel and AMD PCs, `dpkg --print-architecture` must report `amd64`. The [installer](docs/install.sh) uses this value to select `superpair-amd64.deb`. Your repositories must provide Python 3.10+, GTK 4.6+, libadwaita 1.1+ and the virtualization packages below.
 - **Before running the script** — Bash, `curl` and HTTPS certificates. If needed, run `sudo apt install curl ca-certificates` first.
 - **VM resources** — 4 virtual CPUs, 8 GiB of RAM and up to 40 GiB of disk by default. Allow room for the host and several gigabytes of downloads. You can change the VM settings before creation.
 - **Graphics** — Hardware 3D is on by default when available. Software rendering works without a GPU. You can create and use the VM entirely from a terminal.

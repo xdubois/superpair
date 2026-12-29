@@ -47,7 +47,8 @@ if [[ $4 == cosign ]]; then
     cp "$HOME/../cosign-fixture" "$HOME/../bin/cosign"
     exit 0
 fi
-[[ -f $4 ]] || exit 1
+[[ -f $4 && ${4##*/} == superpair-amd64.deb ]] || exit 1
+[[ $(dpkg-deb -f "$4" Architecture) == amd64 ]] || exit 1
 echo apt >> "$HOME/actions"
 exit "${APT_RESULT:-0}"
 STUB
@@ -61,8 +62,17 @@ cat > bin/dpkg-query <<'STUB'
 #!/bin/bash
 echo "${CURRENT:-}"
 STUB
+cat > bin/dpkg <<'STUB'
+#!/bin/bash
+if [[ $1 == --print-architecture && -n ${TEST_ARCH:-} ]]; then
+    echo "$TEST_ARCH"
+else
+    exec /usr/bin/dpkg "$@"
+fi
+STUB
 cat > bin/curl <<'STUB'
 #!/bin/bash
+echo "$*" >> "$HOME/downloads"
 if [[ $* == *sigstore/cosign/releases/download/* ]]; then
     echo invalid > "${!#}"
     exit
@@ -77,7 +87,30 @@ cp "$ASSETS/${1##*/}" "$3"
 STUB
 chmod +x bin/*
 export PATH="$testdir/bin:/usr/bin:/bin"
-"$installer" --verify
+# Host architecture only matters for installation. Reject unsupported systems
+# before contacting GitHub, installing Cosign or running the package builder.
+TEST_ARCH=arm64 "$installer" --verify
+for arch in arm64 i386; do
+    for mode in '' --local --from-source; do
+        if TEST_ARCH=$arch "$installer" ${mode:+"$mode"} 2>"$testdir/result"; then exit 1; fi
+        grep -Fq "Unsupported Debian architecture '$arch'" "$testdir/result"
+    done
+done
+test ! -e "$HOME/downloads"
+test ! -e "$HOME/actions"
+# Even a matching test manifest must not send a mislabeled binary to APT.
+mkdir wrong
+cp "$installer" wrong/
+dpkg-deb -e "$ASSETS/superpair-amd64.deb" extracted/DEBIAN
+sed -i 's/^Architecture: amd64$/Architecture: arm64/' extracted/DEBIAN/control
+dpkg-deb --build --root-owner-group extracted wrong/superpair-amd64.deb
+(
+    cd wrong
+    sha256sum superpair-amd64.deb > SHA256SUMS
+    sha256sum SHA256SUMS | cut -d' ' -f1 > SHA256SUMS.sigstore.json
+    if ./install.sh --local 2>error; then exit 1; fi
+    grep -Fq 'Unexpected package or architecture.' error
+)
 test ! -e "$HOME/actions"
 mv "$ASSETS/SHA256SUMS.sigstore.json" bundle
 if "$installer" --local; then exit 1; fi
@@ -104,7 +137,9 @@ if PATH="$testdir/bin:$testdir/limited" "$installer" --verify; then exit 1; fi
 if CANDIDATE= "$installer" --local 2>"$testdir/result"; then exit 1; fi
 grep -Fq "Cosign checksum mismatch" "$testdir/result"
 url=$(awk '/^curl -fsSL .* [|] bash$/ {print $3}' README.md)
-curl -fsSL "$url" | PATH="$testdir/bin:$testdir/limited" bash
+curl -fsSL "$url" | TEST_ARCH=amd64 PATH="$testdir/bin:$testdir/limited" bash > "$testdir/result"
+grep -Fq '(amd64, 64-bit Intel/AMD)' "$testdir/result"
+grep -Fq 'https://github.com/xdubois/superpair/releases/latest/download/superpair-amd64.deb' "$HOME/downloads"
 test "$(cat "$HOME/actions")" = $'apt\ndoctor\ncosign\napt\ndoctor'
 
 mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications"
