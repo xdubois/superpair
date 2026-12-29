@@ -52,7 +52,7 @@ def install_ssh(cfg):
         if not (directory / user).is_file():
             raise RuntimeError(_("Missing key. Create the VM before installing the shortcuts."))
     if not (directory / "known_hosts").is_file():
-        raise RuntimeError(_("Connect with spair shell for the first time before installing the shortcuts."))
+        raise RuntimeError(_("Connect with spair -m {machine} shell before installing shortcuts.").format(machine=name))
     include = f"Include ~/{directory.relative_to(Path.home())}/ssh.conf\nHost *\n"
     path = Path.home() / ".ssh/config"
     if path.is_symlink():

@@ -4,17 +4,19 @@
 
 **A second computer for you and your AI coding agents.**
 
-Start Claude Code from your terminal. Open the same files in VS Code and preview your work in Firefox. Everything runs in a dedicated Ubuntu VM on your computer. Your projects, tools and settings stay there between sessions.
+Run a command in your Ubuntu VM, open the same project in VS Code and preview it in Firefox. Your files, tools and settings stay in the VM between sessions.
 
 ## Install on Debian, Ubuntu or a derivative
 
-Run the Bash installer as your regular user on the host.
+Run the Bash installer as your regular user on the host. The command downloads the latest public stable release.
 
 ```bash
 curl -fsSL https://superpair.dev/install.sh | bash
 ```
 
 The script uses Cosign to verify the latest stable package against checksums signed by SuperPair’s GitHub Actions workflow. If Cosign is missing, it uses APT when a suitable version is available or checks a temporary Cosign binary against a pinned SHA-256 digest. APT installs SuperPair and its dependencies. Only APT needs sudo. You can also [verify the installer before running it](#verify-a-download).
+
+For a release candidate, use the versioned files from the [same signed release](#verify-a-download). If no public stable release exists, the quick command cannot install one. For local development, use `./ai` from a checkout. On a disposable test host, `./install.sh --from-source` builds and installs that checkout without a release signature.
 
 <br clear="right">
 
@@ -31,32 +33,34 @@ The script uses Cosign to verify the latest stable package against checksums sig
 
 Open **SuperPair** from the app menu or type `spair`. The first launch opens the [VM creation window](assets/new-machine.png).
 
+The panel follows the host language (English or French). The **Ubuntu Dev** image uses Ubuntu 26.04 GNOME, Swiss French, a Swiss French keyboard and the Europe/Zurich time zone.
+
 1. Give your VM a name, such as `studio`. Keep the preselected tools or choose a smaller set.
 2. Check **Resources** and **Sharing with this computer**. Select **Create VM** and confirm **Create and install**. Setup downloads several gigabytes, installs the desktop and development tools, and runs checks.
 3. Select **Open terminal** to start working. For the graphical session, use **Open desktop** and sign in as `dev` with the initial password under **Initial password**. Sign in to the agents you use inside the VM.
 
-**Working headless?** Run `spair new` from your terminal to create and select your first VM, named `studio`. For software rendering from the start, use `spair new --no-3d`. To install just Claude Code alongside the desktop and core tools, add `--agents claude`. You can start working over SSH without opening a desktop window.
+**Working headless?** Run `spair new` to create and select the first VM, named `studio` by default. Give additional machines a name, for example `spair new lab`. Use `--no-3d` for software rendering, `--agents none` to skip the optional tools, or `--no-clipboard` and `--no-file-transfer` to turn off either sharing feature at creation.
 
 **Clipboard sharing and file transfers are on by default.** Agents may read text you copy on the host. Turn off clipboard sharing before copying secrets. No host folders are shared by default. Add specific folders in **Shared folders**, initially read-only. The `dev` account has no sudo access unless you explicitly enable it at creation.
 
-## Start Claude Code
+## Work from the terminal
 
-Once setup finishes, run this on the host. SuperPair starts the VM if needed.
+From your host, check the version of Python inside the VM. This works with any tool selection.
 
 ```bash
-spair run claude
+spair run python3 --version
 ```
 
-To work interactively, type `spair` on the host, then `claude` at the VM’s shell prompt. Sign in to Claude Code when prompted. Both routes run Claude as `dev` inside the VM.
+Use `spair` for an interactive shell as `dev`. From a second host terminal, `spair desktop` opens the same VM graphically. Both commands start it if necessary. Sign in to optional tools inside the VM.
 
-Ask Claude to create a simple page in `~/projects/index.html`. In another host terminal, run `spair desktop` and open that file in VS Code or Firefox. Both see the agent’s edits immediately.
+`spair` and `superpair` are equivalent. Put `-m NAME` before the command to target one machine without changing the default. Choosing a machine in the panel or running `spair use NAME` also changes the terminal default. Bare `spair` opens the first-run window when no SSH configuration exists. An explicit `spair -m NAME` requests a shell.
 
-`superpair` and `spair` are equivalent. `spair run` starts in the VM’s home directory. Use `-C` before the program to work in an existing project. Arguments, standard input and exit codes pass through.
+`spair run` starts in the VM’s home directory. Pass `-C DIR` before the program to choose an existing directory. Arguments, standard input and exit codes pass through. To pass shell syntax, invoke the VM shell explicitly.
 
 ```bash
-spair run -C projects claude
-spair run codex
-spair run python3 --version
+spair run pwd
+spair run -C /tmp python3 -c 'print("Hello")'
+spair run bash -c 'echo "$HOME"'
 ```
 
 | Task | Host command |
@@ -64,12 +68,46 @@ spair run python3 --version
 | Open the Ubuntu desktop or manage VMs | `spair desktop` or `spair gui` |
 | Open a shell | `spair`, `spair shell` or `spair ssh` |
 | List machines and select one | `spair list`, then `spair use studio` |
-| Use another VM once | `spair -m lab run codex` |
+| Use another VM once | `spair -m lab run pwd` |
 | Inspect or shut down the active VM | `spair status` or `spair stop` |
 | Diagnose a problem | `spair doctor` or `spair logs` |
 | See all commands, including snapshots and configuration | `spair --help-all` |
 
-To save a restore point, shut down the VM and take a snapshot from the app. Snapshots exclude shared folders. For administration, `spair admin` opens a separate `ops` session with sudo access.
+To save a restore point, shut down the VM and take a snapshot from the app. Snapshots exclude shared folders. For administration, **Machine settings → Advanced → Administrator terminal (ops)** or `spair admin` starts the VM if needed and opens a separate `ops` session with passwordless sudo inside Ubuntu. The `--dev-sudo` creation option permanently grants the same privilege to `dev` and its programs. Leave it disabled unless required.
+
+### Create a machine in stages
+
+For a one-step installation use `spair new NAME`. For a review before installation, save settings first and inspect them. This example creates a machine named `lab` with both sharing switches off.
+
+```bash
+spair -m lab init --no-clipboard --no-file-transfer
+spair -m lab config show
+spair -m lab config validate
+spair -m lab bootstrap --new-only
+spair use lab
+```
+
+`init` only writes settings. `bootstrap --new-only` refuses an existing VM. It creates, starts, configures and checks the VM, then adds host shortcuts and SSH aliases. The lower-level `create` command only creates and starts a fresh VM. Follow it with `setup` and `install` for the remaining steps. A normal `bootstrap` can reconfigure an existing VM.
+
+### Change resources and take a snapshot
+
+Save your work before requesting shutdown. If the machine is paused, resume it with `spair -m lab start` first. Wait until `status` reports `shut off` before proceeding.
+
+```bash
+spair -m lab stop
+spair -m lab status
+```
+
+```bash
+spair -m lab snapshot create before-change
+spair -m lab snapshot list
+spair -m lab config edit
+spair -m lab config diff
+```
+
+Review the differences. **Disk growth is irreversible.** `spair -m lab config apply` applies hardware and sharing changes while powered off. Start with `spair -m lab start` to complete pending disk and mount changes. Software selection and scheduling use `agents sync` separately.
+
+Only restore a compatible snapshot if you intend to discard subsequent VM changes. Shared folders are outside snapshots. The VM must be off for both `snapshot restore LABEL --yes` and `snapshot delete LABEL --yes`. Deletion removes the restore point and its local note. The current disk is preserved.
 
 ### Graphics and headless use
 
@@ -81,7 +119,7 @@ To switch an existing VM, choose **Machine settings → Graphics card → Softwa
 
 ## What's installed
 
-Start with the defaults and add more apps later in **Software and updates**.
+Review your selection at creation or change it later in **Software and updates**.
 
 | Category | Inside the VM |
 | --- | --- |
@@ -109,7 +147,9 @@ After editing the `agents` section of an existing VM's YAML file, run `spair -m 
 
 In the VM or over SSH, run `fnm install --lts --use` to switch to Node.js LTS or `fnm use system` to return to Ubuntu's version. In a project with a `.nvmrc` or `.node-version`, run `fnm use` to select an installed version.
 
-See the [package list and sources](guest/packages.yml). Run `spair agents list` while the VM is running to see installed versions and which tools receive managed updates.
+See the [package list and sources](guest/packages.yml). Run `spair agents list` while the VM is running to compare installed versions with the saved selection. In `--json` output, `enabled` means selected. An installed tool whose version cannot be read has `installed: true` and `version: null`.
+
+The default weekly schedule covers selected tools, system packages, GitLab CLI and the Rust toolchain. Choose `--updates daily`, `weekly` or `off` at creation. Ubuntu’s automatic security updates are independent. A manual `agents update` targets selected tools.
 
 </details>
 
@@ -188,13 +228,32 @@ With an already trusted installer and Cosign installed, run `bash install.sh --v
 
 ## Update or uninstall
 
-Install a newer release to update the host app. The VM's automatic updates cover guest software only. To remove the host app, run `sudo apt remove superpair`. Your VMs, settings, SSH aliases and credentials remain on the computer.
+Run the stable installation command again to update the host app. The installer refuses downgrades. Source shortcuts stay in place unless you pass `--migrate`, which backs up recognized launchers after installation. Use `bash install.sh --local --migrate` with trusted release files if a previous checkout still takes precedence. The repository's `update.sh NAME` is a developer shortcut for guest setup only. The VM's automatic updates cover guest software only. To remove the host app, run `sudo apt remove superpair`. Your VMs, settings, SSH aliases and credentials remain on the computer.
 
 ## Troubleshooting
 
-Open **Diagnostics** in the app or run `spair doctor` on your computer. It works even when the VM is off. For recent startup errors, run `spair logs`.
+Open **Diagnostics** or use the following commands. Replace `lab` with the machine name. The folder icon in Diagnostics shows file locations. Review logs before sharing them.
 
-If libvirt denies access, check `virsh -c qemu:///system list --all` as your regular user. After a change to your group memberships, sign out and back in.
+```bash
+spair -m lab doctor --json
+spair -m lab logs -n 50
+spair -m lab logs --source libvirt
+spair -m lab paths
+```
+
+`doctor` never starts the VM. It checks the host and can query a running guest as `dev`. Errors produce exit code 1. Warnings and skipped checks alone return 0. The default activity log records operations. Use `--source libvirt` for virtualization events or `--source guest` for the current Ubuntu boot log through `ops` on a running VM. `logs` accepts `--json` and 1–500 lines (80 by default).
+
+| Situation | Next step |
+| --- | --- |
+| Settings saved, no VM or local machine files | Review the settings, then `spair -m lab bootstrap --new-only`. |
+| Missing VM with local files, disks or keys | Stop and check libvirt and `paths`. Preserve the files and investigate before reusing the name. |
+| Ubuntu installation interrupted on an existing VM | Sign out of GNOME. Use **Continue…** if offered, or `spair -m lab setup` to reconfigure Ubuntu, install tools and run checks. |
+| Only host shortcuts or SSH aliases are missing | Once SSH has connected, use `spair -m lab install`. |
+| Optional software selection or schedule incomplete | Use `spair -m lab agents sync`. This may start the VM. |
+| Inspect the guest desktop, tools or graphics | `spair -m lab check` starts the VM if needed. |
+| No hardware 3D | Use automatic selection or software rendering. A pinned GPU error requires changing the selection or fixing that GPU. |
+
+If libvirt denies access, check `virsh -c qemu:///system list --all` as your regular user. Ask the host administrator for access if necessary, then sign out and back in after group changes. Avoid running the panel as root.
 
 ## License
 

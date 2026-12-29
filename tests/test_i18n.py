@@ -48,8 +48,17 @@ class Localization(unittest.TestCase):
             self.assertEqual(run("fr_CH", "config", "validate"), "Configuration valide")
             self.assertEqual(run("en:fr", "config", "validate"), "Valid configuration")
             self.assertEqual(run("de_CH", "config", "validate"), "Valid configuration")
-            self.assertIn("arguments positionnels", run("fr", "--help"))
-            self.assertIn("positional arguments", run("en", "--help"))
+            self.assertIn("Commandes", run("fr", "--help"))
+            common = run("en", "--help")
+            self.assertIn("Commands", common)
+            self.assertIn("logs", common)
+            self.assertNotIn("bootstrap", common)
+            self.assertIn("bootstrap", run("en", "--help-all"))
+            for lang in ("en", "fr"):
+                for args in (("history", "import"), ("snapshot", "restore"), ("snapshot", "delete")):
+                    usage = run(lang, *args, "--help").split("\n\n")[0]
+                    self.assertIn("--yes", usage)
+                    self.assertNotIn("[--yes]", usage)
             self.assertIn("arguments inconnus", run("fr", "--nope", status=2))
             self.assertIn("unrecognized arguments", run("it", "--nope", status=2))
             self.assertEqual(run("en", "config", "show"), run("fr", "config", "show"))

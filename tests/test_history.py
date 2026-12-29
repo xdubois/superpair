@@ -273,7 +273,7 @@ class History(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     cli.arguments(args)
         for options in ([], ["--pc"]):
-            with self.assertRaisesRegex(ValueError, "--yes"):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 cli.main(["history", "import", "test.zip", *options])
         with patch.object(history.machines, "inspect", return_value={"state": "shut off"}), \
                 self.assertRaises(RuntimeError):

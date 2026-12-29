@@ -491,6 +491,7 @@ def check():
                 assert window.choose.get_popover()
                 window.choose.popdown()
                 spin()
+                assert window.choose.get_popover() is None
 
             assert window.add_machine.get_tooltip_text() == ("Nouvelle machine" if fr else "New machine")
             create = open_sheet(NewMachine)

@@ -14,6 +14,12 @@ sed -i 's|/usr/bin/spair doctor|test-spair doctor|' docs/install.sh
 ./scripts/prepare-release.sh
 export ASSETS="$testdir/dist/release"
 installer=$ASSETS/install.sh
+# Minimal Ubuntu containers can exclude /usr/share/doc during installation.
+# Check every README target in the actual release archive.
+dpkg-deb --extract "$ASSETS/superpair-amd64.deb" extracted
+for file in docs/install.sh packaging/control guest/packages.yml assets/launcher.png assets/new-machine.png LICENSE; do
+    test -r "extracted/usr/share/doc/superpair/$file"
+done
 # Require the exact issuer, workflow and branch. A digest stands in for the test bundle.
 sha256sum "$ASSETS/SHA256SUMS" | cut -d' ' -f1 > "$ASSETS/SHA256SUMS.sigstore.json"
 cat > bin/cosign <<'STUB'

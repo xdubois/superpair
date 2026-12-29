@@ -165,7 +165,14 @@ class Window(ui.ApplicationWindow):
                           lambda n=name: (popover.popdown(), self.select(n)), "flat")
             box.append(item)
         menu.set_popover(popover)
-        popover.connect("closed", lambda *_args: menu.set_popover(None))
+
+        def detach():
+            # GTK 4.6 still needs the surface during the closing event.
+            if menu.get_popover() == popover:
+                menu.set_popover(None)
+            return GLib.SOURCE_REMOVE
+
+        popover.connect("closed", lambda *_args: GLib.idle_add(detach))
 
     def select(self, name, *, persist=True):
         if self.busy:

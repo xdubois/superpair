@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SuperPair 1.0\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-29 19:48+0100\n"
+"POT-Creation-Date: 2026-12-29 19:50+0100\n"
 "PO-Revision-Date: 2026-12-28 19:13+0000\n"
 "Last-Translator: SuperPair contributors\n"
 "Language: fr\n"
@@ -116,7 +116,7 @@ msgstr ""
 "Les agents peuvent lire les fichiers partagés. En écriture, ils peuvent aussi les modifier et les"
 " supprimer sur ce poste."
 
-#: src/ai_workspace/launcher.py src/ai_workspace/ui_preferences.py
+#: src/ai_workspace/cli.py src/ai_workspace/launcher.py src/ai_workspace/ui_preferences.py
 msgid "Agents can read text you copy on this computer."
 msgstr "Les agents peuvent lire le texte copié sur ce poste."
 
@@ -152,6 +152,11 @@ msgstr "Appliquez les changements avant la mise à jour."
 #, python-brace-format
 msgid "Apply settings to {machine}?"
 msgstr "Appliquer les réglages à {machine} ?"
+
+#: src/ai_workspace/diagnostics.py
+#, python-brace-format
+msgid "Apply the saved selection with spair -m {machine} agents sync."
+msgstr "Appliquez la sélection enregistrée avec spair -m {machine} agents sync."
 
 #: src/ai_workspace/ui_preferences.py
 msgid "Apply the selection under “Software and updates”."
@@ -193,6 +198,11 @@ msgstr "Processeur"
 msgid "Cancel"
 msgstr "Annuler"
 
+#: src/ai_workspace/cli.py
+#, python-brace-format
+msgid "Cannot request shutdown in state {state}."
+msgstr "Arrêt impossible dans l’état « {state} »."
+
 #: src/ai_workspace/workspace.py
 #, python-brace-format
 msgid "Cannot start the VM in its current state ({status})."
@@ -227,6 +237,14 @@ msgstr "Vérifiez la configuration YAML."
 msgid "Check the guest boot log for display errors."
 msgstr "Consultez le journal de démarrage d’Ubuntu pour identifier les erreurs d’affichage."
 
+#: src/ai_workspace/cli.py
+msgid ""
+"Check this computer and the selected VM. Running VMs are queried as dev. Errors return exit code "
+"1. Warnings and skipped checks alone return 0."
+msgstr ""
+"Vérifie le poste et la machine choisie. Si elle fonctionne, la connexion utilise le compte dev. "
+"Une erreur renvoie le code 1. Les avertissements et les contrôles ignorés seuls renvoient 0."
+
 #: src/ai_workspace/diagnostics.py src/ai_workspace/provision.py
 msgid "Check virtualization in the firmware and the KVM kernel modules."
 msgstr "Vérifiez la virtualisation dans le BIOS ou l’UEFI et les modules KVM du noyau."
@@ -260,6 +278,18 @@ msgstr "Presse-papiers"
 msgid "Close"
 msgstr "Fermer"
 
+#: src/ai_workspace/history.py
+msgid ""
+"Close the agents and use a trusted ZIP. Import can replace VM files. On this PC, existing "
+"conversations are kept."
+msgstr ""
+"Fermez les agents et utilisez une archive ZIP de confiance. L’import peut remplacer des fichiers "
+"dans la machine. Sur ce poste, les conversations existantes sont conservées."
+
+#: src/ai_workspace/history.py
+msgid "Close the agents first. The new ZIP is unencrypted. Keep it private."
+msgstr "Fermez les agents. L’archive ZIP créée ne sera pas chiffrée. Conservez-la en lieu sûr."
+
 #: src/ai_workspace/ui_preferences.py
 msgid "Close the agents first. ZIP files are not encrypted and may contain sensitive conversations."
 msgstr ""
@@ -279,6 +309,10 @@ msgid "Command-line agents"
 msgstr "Agents en terminal"
 
 #: src/ai_workspace/cli.py
+msgid "Commands"
+msgstr "Commandes"
+
+#: src/ai_workspace/cli.py
 msgid "Configured GPU"
 msgstr "GPU configuré"
 
@@ -291,8 +325,9 @@ msgid "Confirm deletion with --yes."
 msgstr "Confirmer la suppression avec --yes."
 
 #: src/ai_workspace/install.py
-msgid "Connect with spair shell for the first time before installing the shortcuts."
-msgstr "Établissez une première connexion avec spair shell avant d’installer les raccourcis."
+#, python-brace-format
+msgid "Connect with spair -m {machine} shell before installing shortcuts."
+msgstr "Connectez-vous avec spair -m {machine} shell avant d’installer les raccourcis."
 
 #: src/ai_workspace/launcher.py
 msgid "Connecting…"
@@ -354,6 +389,14 @@ msgstr "Pour utiliser un autre nom, créez une machine."
 #: src/ai_workspace/ui_preferences.py
 msgid "Create and install"
 msgstr "Créer et installer"
+
+#: src/ai_workspace/cli.py
+msgid ""
+"Create and select a VM. Downloads several GB. Clipboard sharing and file transfers are enabled by"
+" default."
+msgstr ""
+"Crée et sélectionne une machine. Plusieurs Go seront téléchargés. Le presse-papiers partagé et le"
+" transfert de fichiers sont activés par défaut."
 
 #: src/ai_workspace/ui_preferences.py
 msgid "Create snapshot"
@@ -468,12 +511,6 @@ msgstr "Documentation"
 msgid "Downloaded images and GPU cache"
 msgstr "Images téléchargées et cache GPU"
 
-#: src/ai_workspace/cli.py
-msgid "Downloads several GB. Clipboard and file transfers are on by default."
-msgstr ""
-"Télécharge plusieurs Go. Le partage du presse-papiers et le transfert de fichiers sont activés "
-"par défaut."
-
 #: src/ai_workspace/ui_preferences.py
 msgid "Drag files into the VM"
 msgstr "Glisser des fichiers vers la machine"
@@ -548,8 +585,9 @@ msgid "File transfer"
 msgstr "Transfert de fichiers"
 
 #: src/ai_workspace/diagnostics.py
-msgid "Finish setup with spair setup."
-msgstr "Terminez l’installation avec spair setup."
+#, python-brace-format
+msgid "Finish setup with spair -m {machine} setup."
+msgstr "Terminez l’installation avec spair -m {machine} setup."
 
 #: src/ai_workspace/launcher.py
 msgid "Finish the current operation before switching machines."
@@ -633,6 +671,10 @@ msgstr "Service inactif. Vérifiez-le dans virt-manager."
 msgid "Incompatible snapshot definition."
 msgstr "Définition d’instantané incompatible."
 
+#: src/ai_workspace/diagnostics.py
+msgid "Incomplete installation"
+msgstr "Installation incomplète"
+
 #: src/ai_workspace/graphics.py
 msgid "Inconsistent graphics settings. Shut down the VM and apply its settings."
 msgstr "Réglages graphiques incohérents. Éteignez la VM et appliquez ses réglages."
@@ -648,6 +690,11 @@ msgstr "Mot de passe initial du bureau"
 #: src/ai_workspace/launcher.py
 msgid "Initial password"
 msgstr "Mot de passe initial"
+
+#: src/ai_workspace/diagnostics.py
+#, python-brace-format
+msgid "Install host shortcuts with spair -m {machine} install."
+msgstr "Installez les raccourcis du poste avec spair -m {machine} install."
 
 #: src/ai_workspace/launcher.py
 msgid "Install shortcuts and SSH aliases on this computer. The VM will stay unchanged."
@@ -670,10 +717,9 @@ msgid "Installation complete"
 msgstr "Installation terminée"
 
 #: src/ai_workspace/cli.py
-msgid "Installing Ubuntu and tools. Clipboard and file transfers are enabled."
-msgstr ""
-"Installation d’Ubuntu et des outils. Le partage du presse-papiers et le transfert de fichiers "
-"sont activés."
+#, python-brace-format
+msgid "Installing Ubuntu and tools on {machine}."
+msgstr "Installation d’Ubuntu et des outils sur {machine}."
 
 #: src/ai_workspace/launcher.py
 msgid "Installing Ubuntu and tools. Keep this window open."
@@ -730,7 +776,7 @@ msgstr "NOM"
 msgid "LIST"
 msgstr "LISTE"
 
-#: src/ai_workspace/launcher.py
+#: src/ai_workspace/cli.py src/ai_workspace/launcher.py
 msgid "Local files exist but the VM is missing."
 msgstr "Des fichiers locaux existent, mais la machine est introuvable."
 
@@ -752,9 +798,13 @@ msgstr "Nom de la machine"
 msgid "Machine not found ({name})."
 msgstr "Machine introuvable ({name})."
 
-#: src/ai_workspace/launcher.py src/ai_workspace/ui_preferences.py
+#: src/ai_workspace/diagnostics.py src/ai_workspace/launcher.py src/ai_workspace/ui_preferences.py
 msgid "Machine settings"
 msgstr "Réglages de la machine"
+
+#: src/ai_workspace/cli.py
+msgid "Manage local Ubuntu VMs with SuperPair."
+msgstr "Gérer des machines Ubuntu locales avec SuperPair."
 
 #: src/ai_workspace/machines.py
 msgid "Manage this external VirtioFS share in virt-manager."
@@ -786,8 +836,9 @@ msgid "Missing SSH files."
 msgstr "Fichiers SSH manquants."
 
 #: src/ai_workspace/diagnostics.py
-msgid "Missing SSH files. Check spair paths."
-msgstr "Fichiers SSH manquants. Vérifiez les chemins avec spair paths."
+#, python-brace-format
+msgid "Missing SSH files. Check spair -m {machine} paths."
+msgstr "Fichiers SSH manquants. Vérifiez les chemins avec spair -m {machine} paths."
 
 #: src/ai_workspace/install.py
 msgid "Missing key. Create the VM before installing the shortcuts."
@@ -795,8 +846,8 @@ msgstr "Clé manquante. Créer la VM avant l’installation."
 
 #: src/ai_workspace/diagnostics.py
 #, python-brace-format
-msgid "Missing: {agents}. Run spair agents sync."
-msgstr "Agents absents : {agents}. Lancez spair agents sync."
+msgid "Missing tools ({agents}). Run spair -m {machine} agents sync."
+msgstr "Logiciels manquants ({agents}). Exécutez spair -m {machine} agents sync."
 
 #: src/ai_workspace/ui_preferences.py
 msgid "Mount point in /mnt"
@@ -1012,25 +1063,28 @@ msgstr "Restauration de l’instantané…"
 msgid "Resume and open desktop"
 msgstr "Reprendre et ouvrir le bureau"
 
+#: src/ai_workspace/cli.py
+#, python-brace-format
+msgid "Resume with spair -m {machine} start before requesting shutdown."
+msgstr "Reprenez la session avec spair -m {machine} start avant de demander l’arrêt."
+
 #: src/ai_workspace/ui_diagnostics.py
 msgid "Review tools"
 msgstr "Voir les logiciels"
 
 #: src/ai_workspace/cli.py
-msgid "Run a program as dev. Try spair run claude"
-msgstr "Lancer un programme en tant que dev. Essayez spair run claude"
-
-#: src/ai_workspace/cli.py
-msgid "Run bootstrap to create the VM."
-msgstr "VM à créer avec bootstrap."
+msgid "Run a program as dev in the VM. Try spair run python3 --version."
+msgstr ""
+"Exécuter un programme en tant que dev dans la machine. Exemple avec Python — spair run python3 "
+"--version"
 
 #: src/ai_workspace/cli.py
 msgid ""
-"Run spair to open a shell. On first use, spair opens the setup window. Try spair run claude or "
-"spair desktop."
+"Run spair to set up your first VM or open a shell. Without a display, use spair new for initial "
+"setup."
 msgstr ""
-"Lancez spair pour ouvrir un terminal. Au premier lancement, spair ouvre la fenêtre de "
-"configuration. Essayez spair run claude ou spair desktop."
+"Lancez spair pour créer votre première machine ou ouvrir un terminal. Sans interface graphique, "
+"utilisez spair new pour la première création."
 
 #: src/ai_workspace/diagnostics.py src/ai_workspace/launcher.py
 msgid "Running"
@@ -1049,8 +1103,9 @@ msgid "SSH files"
 msgstr "Fichiers SSH"
 
 #: src/ai_workspace/workspace.py
-msgid "SSH is unavailable. Open the console with spair desktop."
-msgstr "SSH est indisponible. Ouvrez la console avec spair desktop."
+#, python-brace-format
+msgid "SSH is unavailable. Open the console with spair -m {machine} desktop."
+msgstr "SSH est indisponible. Ouvrez la console avec spair -m {machine} desktop."
 
 #: src/ai_workspace/ui_preferences.py
 msgid "Save"
@@ -1112,10 +1167,6 @@ msgstr "Sélection enregistrée. Installation des logiciels incomplète."
 msgid "Set updates.enabled to true or false and updates.channel to daily or weekly."
 msgstr "Prévoir updates.enabled (true/false) et updates.channel (daily ou weekly)."
 
-#: src/ai_workspace/diagnostics.py
-msgid "Settings"
-msgstr "Configuration"
-
 #: src/ai_workspace/ui_preferences.py
 msgid "Settings and credentials"
 msgstr "Réglages et identifiants"
@@ -1135,6 +1186,11 @@ msgstr "Les réglages sont prêts à être appliqués"
 #: src/ai_workspace/launcher.py
 msgid "Settings change"
 msgstr "Modification des réglages"
+
+#: src/ai_workspace/cli.py
+#, python-brace-format
+msgid "Settings or files already exist for {machine}. Check spair -m {machine} doctor."
+msgstr "Des réglages ou fichiers existent déjà pour {machine}. Lancez spair -m {machine} doctor."
 
 #: src/ai_workspace/ui_preferences.py
 msgid "Settings saved"
@@ -1215,6 +1271,11 @@ msgstr "Arrêter la machine ?"
 #: src/ai_workspace/launcher.py
 msgid "Shutdown"
 msgstr "Arrêt"
+
+#: src/ai_workspace/cli.py
+#, python-brace-format
+msgid "Shutdown requested for {machine}. Check spair -m {machine} status."
+msgstr "Arrêt demandé pour {machine}. Vérifiez avec spair -m {machine} status."
 
 #: src/ai_workspace/launcher.py
 msgid "Shutting down…"
@@ -1349,10 +1410,6 @@ msgstr "Le sous-réseau {network} chevauche la route {dst}."
 msgid "SuperPair will retry the GPUs on the next cold start."
 msgstr "SuperPair réessaiera les GPU au prochain démarrage à froid."
 
-#: src/ai_workspace/cli.py
-msgid "SuperPair · A dedicated Ubuntu VM for you and your coding agents."
-msgstr "SuperPair · Une VM Ubuntu dédiée à vos projets et à vos agents de code."
-
 #: src/ai_workspace/launcher.py
 msgid "Switch machine"
 msgstr "Changer de machine"
@@ -1392,6 +1449,10 @@ msgstr "La machine doit afficher l’écran de connexion Ubuntu et être accessi
 #: src/ai_workspace/ui_diagnostics.py
 msgid "The VM must be running to read this log. Reading it uses the administrator account."
 msgstr "La machine doit être en marche. Ce journal est lu avec le compte administrateur."
+
+#: src/ai_workspace/history.py
+msgid "The VM must be running unless you use --pc."
+msgstr "La machine doit être en marche sauf avec --pc."
 
 #: src/ai_workspace/machines.py
 msgid "The VM state changed. Operation canceled."
@@ -1491,10 +1552,6 @@ msgstr "Ces opérations démarrent la machine."
 msgid "This PC"
 msgstr "Ce PC"
 
-#: src/ai_workspace/cli.py
-msgid "This machine already exists. Use config edit."
-msgstr "Cette machine existe déjà. Utiliser config edit."
-
 #: src/ai_workspace/config.py
 msgid "This machine requires Ubuntu 26.04 GNOME in Swiss French (fr_CH, ch-fr)."
 msgstr "Cette machine nécessite Ubuntu 26.04 GNOME en français de Suisse (fr_CH, ch-fr)."
@@ -1515,6 +1572,11 @@ msgid ""
 msgstr ""
 "Ce point de restauration et sa note seront définitivement supprimés de {machine}. Le disque "
 "actuel et les autres instantanés seront conservés."
+
+#: src/ai_workspace/cli.py
+#, python-brace-format
+msgid "To create this VM, run spair -m {machine} bootstrap --new-only."
+msgstr "Pour créer cette machine, lancez spair -m {machine} bootstrap --new-only."
 
 #: src/ai_workspace/launcher.py src/ai_workspace/ui_preferences.py
 msgid "Transfer conversations…"
@@ -1785,7 +1847,7 @@ msgstr "Configuration YAML"
 msgid "YAML saved"
 msgstr "YAML enregistré"
 
-#: src/ai_workspace/ui_preferences.py
+#: src/ai_workspace/cli.py src/ai_workspace/ui_preferences.py
 msgid "You can drag files into the VM."
 msgstr "Vous pouvez glisser des fichiers vers la machine."
 
@@ -1817,14 +1879,16 @@ msgstr "Chaque partage doit appartenir à votre utilisateur."
 msgid "accept the loss of changes made after the snapshot"
 msgstr "accepter la perte des modifications ultérieures"
 
-#: src/ai_workspace/cli.py
-msgid "add a local note to a restore point"
-msgstr "annoter localement un point de restauration"
-
 #: argparse
 #, python-format
 msgid "ambiguous option: %(option)s could match %(matches)s"
 msgstr "option ambiguë : %(option)s peut désigner %(matches)s"
+
+#: src/ai_workspace/cli.py
+msgid "apply hardware and sharing changes while powered off. Disk growth is irreversible"
+msgstr ""
+"appliquer les réglages matériels et les partages à l’arrêt. L’agrandissement du disque est "
+"irréversible"
 
 #: argparse
 #, python-format
@@ -1840,12 +1904,16 @@ msgid "automatic update frequency"
 msgstr "fréquence des mises à jour automatiques"
 
 #: src/ai_workspace/cli.py
-msgid "check graphics, the desktop, tools and browsers"
-msgstr "vérifier l’affichage, le bureau, les outils et les navigateurs"
+msgid "check the settings and shared folder paths"
+msgstr "vérifier les réglages et les chemins des dossiers partagés"
 
 #: src/ai_workspace/cli.py
 msgid "command"
 msgstr "commande"
+
+#: src/ai_workspace/cli.py
+msgid "compare hardware and sharing settings with the VM. Software is excluded"
+msgstr "comparer les réglages matériels et les partages avec la machine, hors logiciels"
 
 #: src/ai_workspace/history.py
 msgid "confirm import. Matching conversation files in the VM may be overwritten."
@@ -1858,16 +1926,26 @@ msgid "confirm snapshot deletion"
 msgstr "confirmer la suppression de l’instantané"
 
 #: src/ai_workspace/cli.py
-msgid "create a VM, install tools and select it"
-msgstr "créer une VM, installer ses outils et la sélectionner"
-
-#: src/ai_workspace/cli.py
 msgid "create and start the VM without installing tools"
 msgstr "créer et démarrer uniquement la VM"
 
 #: src/ai_workspace/cli.py
-msgid "create the VM if needed, install tools and run checks"
-msgstr "créer si nécessaire, installer et tester le profil"
+msgid "create the VM if needed, configure and check it, then install host shortcuts"
+msgstr "créer si nécessaire, configurer la machine, la vérifier et installer les raccourcis sur le poste"
+
+#: src/ai_workspace/cli.py
+msgid "create, install and select a VM"
+msgstr "créer, installer et sélectionner une machine"
+
+#: src/ai_workspace/cli.py
+msgid "default: app. Guest logs require a running VM and use the ops account."
+msgstr "par défaut, app. La source guest utilise le compte ops et exige une machine en marche."
+
+#: src/ai_workspace/cli.py
+msgid "delete a snapshot and its note while powered off. Keep the current disk and other snapshots"
+msgstr ""
+"supprimer un instantané et sa note à l’arrêt. Le disque actuel et les autres instantanés sont "
+"conservés"
 
 #: src/ai_workspace/launcher.py
 msgid "dev account"
@@ -1880,6 +1958,18 @@ msgstr "Compte dev · Administrateur"
 #: src/ai_workspace/cli.py
 msgid "diagnose problems without starting the VM"
 msgstr "diagnostiquer les problèmes sans démarrer la VM"
+
+#: src/ai_workspace/cli.py
+msgid "disable file transfers"
+msgstr "désactiver le transfert de fichiers"
+
+#: src/ai_workspace/cli.py
+msgid "disable shared clipboard"
+msgstr "désactiver le presse-papiers partagé"
+
+#: src/ai_workspace/cli.py
+msgid "edit and validate YAML. Changes are saved without applying them"
+msgstr "modifier et valider le fichier YAML. Les réglages sont enregistrés sans être appliqués"
 
 #: argparse
 msgid "expected at least one argument"
@@ -1915,8 +2005,8 @@ msgid "import conversations from a trusted ZIP file"
 msgstr "importer les conversations depuis un fichier ZIP de confiance"
 
 #: src/ai_workspace/cli.py
-msgid "install shortcuts and SSH aliases for initialized VMs"
-msgstr "installer les raccourcis et les alias SSH des VM initialisées"
+msgid "install host shortcuts and SSH aliases for the selected VM when initialized"
+msgstr "installer les raccourcis locaux et les alias SSH de la machine ciblée si elle est initialisée"
 
 #: argparse
 #, python-format
@@ -1931,7 +2021,7 @@ msgstr "choix incorrect : %(value)r (choisir parmi %(choices)s)"
 #: argparse
 #, python-format
 msgid "invalid choice: %(value)r, maybe you meant %(closest)r? (choose from %(choices)s)"
-msgstr "choix incorrect : %(value)r, voulais-tu dire %(closest)r ? (choisir parmi %(choices)s)"
+msgstr "choix incorrect : %(value)r, vouliez-vous dire %(closest)r ? (choisir parmi %(choices)s)"
 
 #: src/ai_workspace/ui_preferences.py
 msgid "libvirt connection"
@@ -1946,8 +2036,20 @@ msgid "list available templates"
 msgstr "lister les modèles disponibles"
 
 #: src/ai_workspace/cli.py
-msgid "list configured machines"
-msgstr "afficher les machines configurées"
+msgid "list configured machines and mark the default with *"
+msgstr "lister les machines configurées et marquer celle par défaut avec *"
+
+#: src/ai_workspace/cli.py
+msgid "list host GPUs and the saved selection"
+msgstr "afficher les cartes graphiques du poste et le choix enregistré"
+
+#: src/ai_workspace/cli.py
+msgid "list machine names, including the original default name"
+msgstr "lister les noms, y compris le nom par défaut d’origine"
+
+#: src/ai_workspace/cli.py
+msgid "list offline snapshots and local notes"
+msgstr "lister les instantanés à froid et les notes locales"
 
 #: src/ai_workspace/cli.py
 msgid "machine to use for this command"
@@ -1966,6 +2068,10 @@ msgid "manage offline snapshots"
 msgstr "gérer les instantanés à froid"
 
 #: src/ai_workspace/cli.py
+msgid "manage shared folders"
+msgstr "gérer les dossiers partagés"
+
+#: src/ai_workspace/cli.py
 msgid "managed"
 msgstr "géré"
 
@@ -1979,24 +2085,12 @@ msgid "not installed"
 msgstr "absent"
 
 #: src/ai_workspace/cli.py
-msgid "number of lines (1 to 500)"
-msgstr "nombre de lignes (1 à 500)"
-
-#: src/ai_workspace/cli.py
-msgid "open a terminal as dev"
-msgstr "ouvrir un terminal dev"
-
-#: src/ai_workspace/cli.py
-msgid "open a terminal as ops with sudo access"
-msgstr "ouvrir un terminal ops avec accès sudo"
+msgid "number of lines (1 to 500, default: 80)"
+msgstr "nombre de lignes (1 à 500, 80 par défaut)"
 
 #: src/ai_workspace/cli.py
 msgid "open the SuperPair app"
 msgstr "ouvrir l’application SuperPair"
-
-#: src/ai_workspace/cli.py
-msgid "open the Ubuntu desktop"
-msgstr "ouvrir le bureau Ubuntu"
 
 #: src/ai_workspace/cli.py
 msgid "open the libvirt settings in virt-manager"
@@ -2010,10 +2104,6 @@ msgstr "arguments facultatifs"
 msgid "options"
 msgstr "options"
 
-#: src/ai_workspace/cli.py
-msgid "permanently delete one snapshot while the VM is off"
-msgstr "supprimer définitivement un instantané quand la machine est éteinte"
-
 #: argparse
 msgid "positional arguments"
 msgstr "arguments positionnels"
@@ -2023,12 +2113,16 @@ msgid "print machine-readable results"
 msgstr "afficher les résultats au format JSON"
 
 #: src/ai_workspace/cli.py
-msgid "repeat the installation steps and check the VM"
-msgstr "réappliquer la post-installation puis vérifier la VM"
+msgid "print the path to the machine settings"
+msgstr "afficher le chemin du fichier de réglages"
 
 #: src/ai_workspace/cli.py
-msgid "request a clean shutdown"
-msgstr "demander un arrêt propre"
+msgid "program and arguments, passed directly to the VM"
+msgstr "programme et arguments transmis à la machine"
+
+#: src/ai_workspace/cli.py
+msgid "request a clean shutdown and return immediately"
+msgstr "demander un arrêt propre sans attendre la fin de l’arrêt"
 
 #: src/ai_workspace/config.py
 #, python-brace-format
@@ -2036,16 +2130,34 @@ msgid "resources.{key} must be an integer from {lo} to {hi}."
 msgstr "resources.{key} doit être un entier de {lo} à {hi}."
 
 #: src/ai_workspace/cli.py
+msgid "restore the powered-off VM. Later changes will be lost. Shared folders are unaffected"
+msgstr ""
+"restaurer la machine à l’arrêt. Les changements ultérieurs seront perdus. Les dossiers partagés "
+"sont préservés"
+
+#: src/ai_workspace/cli.py
 msgid "retry GPUs on the next VM start"
 msgstr "réessayer les GPU au prochain démarrage"
 
 #: src/ai_workspace/cli.py
-msgid "run a command or agent in the VM"
-msgstr "lancer une commande ou un agent dans la VM"
+msgid "run a program in the VM"
+msgstr "exécuter un programme dans la machine"
 
 #: src/ai_workspace/cli.py
-msgid "save settings for a new machine"
-msgstr "enregistrer les réglages d’une nouvelle machine"
+msgid "save a local note of up to 200 characters"
+msgstr "enregistrer une note locale de 200 caractères au maximum"
+
+#: src/ai_workspace/cli.py
+msgid "save settings only. Use spair -m NAME bootstrap --new-only to install"
+msgstr "enregistrer les réglages seuls. Installez ensuite avec spair -m NOM bootstrap --new-only"
+
+#: src/ai_workspace/cli.py
+msgid "save the graphics mode for the next cold start"
+msgstr "enregistrer le mode graphique pour le prochain démarrage à froid"
+
+#: src/ai_workspace/cli.py
+msgid "save the powered-off VM. Shared folders are excluded"
+msgstr "enregistrer la machine à l’arrêt, hors dossiers partagés"
 
 #: src/ai_workspace/cli.py
 #, python-brace-format
@@ -2057,16 +2169,24 @@ msgid "select an agent, repeat to select more (default: all)"
 msgstr "sélectionner un agent, option répétable (tous par défaut)"
 
 #: src/ai_workspace/cli.py
-msgid "select the active machine"
-msgstr "sélectionner la machine active"
+msgid "set the default machine"
+msgstr "choisir la machine par défaut"
 
 #: src/ai_workspace/cli.py
-msgid "show current VM resources and status"
-msgstr "afficher les ressources et l’état réels"
+msgid "show VM state and resources as JSON"
+msgstr "afficher l’état et les ressources au format JSON"
 
 #: src/ai_workspace/cli.py
-msgid "show recent activity or boot logs"
-msgstr "afficher l’activité récente ou les journaux de démarrage"
+msgid "show activity or boot logs"
+msgstr "afficher le journal d’activité ou de démarrage"
+
+#: src/ai_workspace/cli.py
+msgid "show installed versions and the saved selection in a running VM"
+msgstr "afficher les versions installées et la sélection enregistrée pour une machine en marche"
+
+#: src/ai_workspace/cli.py
+msgid "show saved settings or template defaults as YAML"
+msgstr "afficher les réglages enregistrés ou ceux du modèle au format YAML"
 
 #: src/ai_workspace/cli.py
 msgid "show setup, hardware and maintenance commands too"
@@ -2089,8 +2209,44 @@ msgid "show this help message and exit"
 msgstr "afficher cette aide et quitter"
 
 #: src/ai_workspace/cli.py
-msgid "start the VM and apply pending mounts"
-msgstr "démarrer la VM et appliquer les montages en attente"
+msgid "start if needed and open a shell as dev"
+msgstr "démarrer si nécessaire et ouvrir un terminal en tant que dev"
+
+#: src/ai_workspace/cli.py
+msgid "start if needed and open a shell as ops with passwordless sudo inside the VM"
+msgstr "démarrer si nécessaire et ouvrir un terminal ops avec sudo sans mot de passe dans la machine"
+
+#: src/ai_workspace/cli.py
+msgid "start if needed and open the Ubuntu desktop"
+msgstr "démarrer si nécessaire et ouvrir le bureau Ubuntu"
+
+#: src/ai_workspace/cli.py
+msgid "start if needed and remount the folders already attached to the VM"
+msgstr "démarrer si nécessaire et remonter les dossiers déjà attachés à la machine"
+
+#: src/ai_workspace/cli.py
+msgid "start if needed and test the desktop, tools, browsers and active 3D acceleration"
+msgstr ""
+"démarrer si nécessaire et tester le bureau, les outils, les navigateurs et la 3D si elle est "
+"active"
+
+#: src/ai_workspace/cli.py
+msgid "start if needed and update one selected tool or all selected tools"
+msgstr "démarrer si nécessaire et mettre à jour un outil ou toute la sélection"
+
+#: src/ai_workspace/cli.py
+msgid "start if needed, install selected tools and apply the schedule. Deselected tools and data are kept"
+msgstr ""
+"démarrer si nécessaire, installer les outils choisis et appliquer le calendrier. Les autres "
+"outils et leurs données sont conservés"
+
+#: src/ai_workspace/cli.py
+msgid "start if needed, reconfigure Ubuntu and its tools, then check the VM"
+msgstr "démarrer si nécessaire, reconfigurer Ubuntu et ses outils, puis vérifier la machine"
+
+#: src/ai_workspace/cli.py
+msgid "start or resume the VM and finish pending changes"
+msgstr "démarrer ou reprendre la machine et terminer les modifications en attente"
 
 #: src/ai_workspace/cli.py
 msgid "stop if a VM with this name already exists"
@@ -2100,17 +2256,13 @@ msgstr "arrêter si une machine porte déjà ce nom"
 msgid "subcommands"
 msgstr "sous-commandes"
 
-#: src/ai_workspace/cli.py
-msgid "sync active mounts again"
-msgstr "resynchroniser les montages actifs"
-
-#: src/ai_workspace/cli.py
-msgid "sync selected tools and the update schedule"
-msgstr "synchroniser les outils sélectionnés et le calendrier des mises à jour"
-
 #: src/ai_workspace/config.py
 msgid "the configuration"
 msgstr "la configuration"
+
+#: src/ai_workspace/cli.py
+msgid "the first VM defaults to studio"
+msgstr "la première machine se nomme studio par défaut"
 
 #: argparse
 #, python-format
@@ -2134,10 +2286,6 @@ msgstr "non géré"
 #, python-format
 msgid "unrecognized arguments: %s"
 msgstr "arguments inconnus : %s"
-
-#: src/ai_workspace/cli.py
-msgid "update selected agents and apps"
-msgstr "mettre à jour les agents et applications sélectionnés"
 
 #: argparse
 msgid "usage: "
@@ -2193,6 +2341,11 @@ msgstr "{feature} activé"
 #, python-brace-format
 msgid "{free:.1f} GiB free"
 msgstr "{free:.1f} Gio libres"
+
+#: src/ai_workspace/cli.py
+#, python-brace-format
+msgid "{machine} is already off."
+msgstr "{machine} est déjà à l’arrêt."
 
 #: src/ai_workspace/provision.py
 #, python-brace-format

@@ -59,7 +59,7 @@ def _guest(name, cfg, add):
         return
     add("ssh", _("SSH connection"))
     if "setup" not in flags:
-        add("setup", _("Guest setup"), "warning", _("Finish setup with spair setup."))
+        add("setup", _("Guest setup"), "warning", _("Finish setup with spair -m {machine} setup.").format(machine=name))
         return
     add("desktop", _("Ubuntu desktop"), "ok" if "desktop" in flags else "error",
         "" if "desktop" in flags else _("Check the guest boot log for display errors."))
@@ -74,7 +74,7 @@ def _guest(name, cfg, add):
         missing = [key for key, enabled in cfg["agents"].items()
                    if enabled and ("agy" if key == "gemini" else key) not in flags]
         add("agents", _("Selected agents and apps"), "warning" if missing else "ok",
-            _("Missing: {agents}. Run spair agents sync.").format(agents=", ".join(missing)) if missing else "")
+            _("Missing tools ({agents}). Run spair -m {machine} agents sync.").format(machine=name, agents=", ".join(missing)) if missing else "")
 
 
 def doctor(name):
@@ -88,9 +88,9 @@ def doctor(name):
     cfg = None
     try:
         cfg = config.validate(config.load(name))
-        add("config", _("Settings"))
+        add("config", _("Machine settings"))
     except ERRORS as exc:
-        add("config", _("Settings"), "error", str(exc).partition("\n")[0] or _("Check the YAML settings."))
+        add("config", _("Machine settings"), "error", str(exc).partition("\n")[0] or _("Check the YAML settings."))
 
     missing = [tool for tool in TOOLS if not shutil.which(tool)]
     add("tools", _("Host tools"), "error" if missing else "ok", ", ".join(missing))
@@ -143,7 +143,15 @@ def doctor(name):
     state_dir = ws.state_dir(name)
     ready = all((state_dir / item).is_file() for item in ("ssh.conf", "known_hosts", "dev", "ops"))
     add("credentials", _("SSH files"), "ok" if ready else "error",
-        "" if ready else _("Missing SSH files. Check spair paths."))
+        "" if ready else _("Missing SSH files. Check spair -m {machine} paths.").format(machine=name))
+    pending = ws.pending_step(name, state)
+    if pending:
+        advice = {
+            "setup": _("Finish setup with spair -m {machine} setup."),
+            "install": _("Install host shortcuts with spair -m {machine} install."),
+            "sync": _("Apply the saved selection with spair -m {machine} agents sync."),
+        }
+        add("pending", _("Incomplete installation"), "warning", advice[pending].format(machine=name))
     if state == "running" and ready:
         _guest(name, cfg, add)
     else:
