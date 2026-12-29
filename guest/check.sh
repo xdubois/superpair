@@ -1,6 +1,6 @@
 #!/bin/bash
 set -euo pipefail
-[[ -f /etc/aibox-guest && -b /dev/vda && "$(id -un)" == dev ]]
+[[ -f /etc/aibox-guest && -b /dev/vda && "$(id -un)" == superpair ]]
 [[ -z "${SSH_AUTH_SOCK:-}" && -d ~/projects ]]
 check_message() {
     if [[ ${AIBOX_LANG:-en} == fr ]]; then printf '%s\n' "$2"; else printf '%s\n' "$1"; fi
@@ -8,8 +8,8 @@ check_message() {
 access=standard
 if sudo -kn /usr/bin/true 2>/dev/null; then access=sudo; fi
 if [[ "$access" != "${2-standard}" ]]; then
-    check_message "Unexpected sudo access for dev. Check the VM's administrator settings." \
-        "Les droits sudo de dev diffèrent du réglage d’administration de la VM." >&2
+    check_message "Unexpected sudo access for superpair. Check the VM's administrator settings." \
+        "Les droits sudo de superpair diffèrent du réglage d’administration de la VM." >&2
     exit 1
 fi
 # SSH often becomes reachable several seconds before the user daemon.
@@ -22,6 +22,14 @@ systemctl is-active --quiet gdm
 systemctl --user is-active --quiet docker
 docker info --format '{{json .SecurityOptions}}' | grep -q rootless
 test -e /usr/share/wayland-sessions/ubuntu.desktop
+if ! systemctl is-active --quiet spice-vdagentd.socket || [[ ! -S /run/spice-vdagentd/spice-vdagent-sock ]]; then
+    check_message 'SPICE is unavailable. Run spair setup.' 'SPICE indisponible. Exécutez spair setup.' >&2
+    exit 1
+fi
+if [[ ! -s /usr/share/applications/com.microsoft.VSCode.desktop && ! -s /usr/share/applications/code.desktop ]]; then
+    check_message 'VS Code launcher missing. Run spair setup.' 'Lanceur VS Code absent. Exécutez spair setup.' >&2
+    exit 1
+fi
 test -e /run/systemd/network/10-netplan-uplink.network || {
     check_message 'Static IP missing in networkd. Run spair setup before rebooting.' 'IP statique absente de networkd. Relancer spair setup avant le prochain démarrage.' >&2
     exit 1

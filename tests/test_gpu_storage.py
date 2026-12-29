@@ -52,7 +52,10 @@ class Graphics(unittest.TestCase):
                 config.validate(cfg)
 
     def test_card_priorities(self):
-        self.assertEqual(graphics.candidates("auto"), [RTX, RADEON])
+        self.assertEqual(graphics.candidates("auto"), [RADEON, RTX])
+        self.assertEqual(graphics.candidates("auto", cards=[RTX]), [RTX])
+        mesa = dict(RTX, driver="nouveau")
+        self.assertEqual(graphics.candidates("auto", cards=[RADEON, mesa]), [mesa, RADEON])
         self.assertEqual(graphics.candidates("power-save"), [RADEON, RTX])
         self.assertEqual(graphics.candidates(RTX["id"]), [RTX])
         with self.assertRaisesRegex(ValueError, "absent" if LANGUAGE == "fr" else "unavailable"):
@@ -73,14 +76,14 @@ class Graphics(unittest.TestCase):
         with patch.object(graphics, "ensure") as ensure, patch.object(graphics, "virsh", side_effect=[
                 RuntimeError("eglInitialize"), "shut off", RuntimeError("virgl"), "shut off", "ok"]):
             graphics.start(ws.NAME, "auto")
-        self.assertEqual(ensure.call_args_list, [call(ws.NAME, RTX["node"]), call(ws.NAME, RADEON["node"]),
+        self.assertEqual(ensure.call_args_list, [call(ws.NAME, RADEON["node"]), call(ws.NAME, RTX["node"]),
                                                 call(ws.NAME, None)])
         live = dict(state="running", gpu=None, accel3d=False, shared_folders=[])
         self.assertFalse(machines.diff(cfg, live))
         self.assertEqual(graphics.candidates(RTX["id"]), [RTX])
         graphics.retry()
         self.assertEqual(machines.diff(cfg, live)["graphics.acceleration"], (False, True))
-        self.assertEqual(graphics.preferred_node(cfg), RTX["node"])
+        self.assertEqual(graphics.preferred_node(cfg), RADEON["node"])
 
     def test_round_trip_between_virgl_and_software_preserves_private_spice(self):
         xml = graphics.enable(ws.domain_xml(config.load()), RADEON["node"])
@@ -112,11 +115,11 @@ class Graphics(unittest.TestCase):
         with patch.object(graphics, "ensure") as ensure, patch.object(graphics, "virsh",
                 side_effect=[RuntimeError("EGL_NOT_INITIALIZED"), "shut off", "ok"]):
             graphics.start(ws.NAME, "auto")
-            self.assertEqual(ensure.call_args_list, [call(ws.NAME, RTX["node"]), call(ws.NAME, RADEON["node"])])
-        self.assertEqual(graphics.candidates("auto"), [RADEON])
+            self.assertEqual(ensure.call_args_list, [call(ws.NAME, RADEON["node"]), call(ws.NAME, RTX["node"])])
+        self.assertEqual(graphics.candidates("auto"), [RTX])
         self.assertEqual(graphics.candidates(RTX["id"]), [RTX])
         graphics.retry()
-        self.assertEqual(graphics.candidates("auto")[0], RTX)
+        self.assertEqual(graphics.candidates("auto")[0], RADEON)
         for error, status, mode in [("EGL_NOT_INITIALIZED", "running", "auto"),
                                     ("disk I/O failed", "shut off", "auto"),
                                     ("eglInitialize failed", "shut off", RTX["id"])]:
@@ -124,11 +127,13 @@ class Graphics(unittest.TestCase):
                     patch.object(graphics, "virsh", side_effect=[RuntimeError(error), status]):
                 with self.assertRaises(RuntimeError):
                     graphics.start(ws.NAME, mode)
-                ensure.assert_called_once_with(ws.NAME, RTX["node"])
+                ensure.assert_called_once_with(ws.NAME, (RADEON if mode == "auto" else RTX)["node"])
 
     def test_drift_and_stable_selection(self):
         cfg = config.load()
         live = dict(state="running", gpu=RADEON, accel3d=True, shared_folders=[])
+        self.assertFalse(machines.diff(cfg, live))
+        cfg["graphics"]["gpu"] = RTX["id"]
         self.assertEqual(machines.diff(cfg, live), {"graphics.gpu": (RADEON["node"], RTX["node"])})
         cfg["graphics"]["gpu"] = RADEON["id"]
         self.assertFalse(machines.diff(cfg, live))

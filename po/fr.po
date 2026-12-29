@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SuperPair 1.0\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-29 21:42+0100\n"
+"POT-Creation-Date: 2026-12-29 22:56+0100\n"
 "PO-Revision-Date: 2026-12-28 19:13+0000\n"
 "Last-Translator: SuperPair contributors\n"
 "Language: fr\n"
@@ -110,9 +110,11 @@ msgstr "Ajouter…"
 
 #: src/ai_workspace/ui_preferences.py
 msgid ""
-"Administrator access is on. The dev account and its agents can change or delete anything in the "
-"VM without a password."
-msgstr "Le compte dev et ses agents pourront tout modifier ou supprimer dans la VM sans mot de passe."
+"Administrator access is on. The superpair account and its agents can change or delete anything in"
+" the VM without a password."
+msgstr ""
+"Le compte superpair et ses agents pourront tout modifier ou supprimer dans la VM sans mot de "
+"passe."
 
 #: src/ai_workspace/machines.py
 #, python-brace-format
@@ -120,8 +122,8 @@ msgid "Administrator access is set when the VM is created. Restore security.dev_
 msgstr "L’accès administrateur se définit à la création de la VM. Rétablissez security.dev_sudo à {value}."
 
 #: src/ai_workspace/ui_preferences.py
-msgid "Administrator privileges for dev"
-msgstr "Droits administrateur pour dev"
+msgid "Administrator privileges for superpair"
+msgstr "Droits administrateur pour superpair"
 
 #: src/ai_workspace/ui_preferences.py
 msgid "Administrator terminal (ops)"
@@ -247,10 +249,6 @@ msgstr "Vérifiez l’accès à qemu:///system. {error}"
 msgid "Check for updates"
 msgstr "Rechercher des mises à jour"
 
-#: src/ai_workspace/diagnostics.py
-msgid "Check spice-vdagentd in the VM."
-msgstr "Vérifiez le service spice-vdagentd dans la VM."
-
 #: src/ai_workspace/history.py
 msgid "Check that OpenCode v2 is installed or deselect OpenCode and retry."
 msgstr "Vérifiez qu’OpenCode v2 est installé ou désélectionnez OpenCode et réessayez."
@@ -277,11 +275,12 @@ msgstr "Consultez le journal de démarrage d’Ubuntu pour identifier les erreur
 
 #: src/ai_workspace/cli.py
 msgid ""
-"Check this computer and the selected VM. Running VMs are queried as dev. Errors return exit code "
-"1. Warnings and skipped checks alone return 0."
+"Check this computer and the selected VM. Running VMs are queried as superpair. Errors return exit"
+" code 1. Warnings and skipped checks alone return 0."
 msgstr ""
-"Vérifie le poste et la machine choisie. Si elle fonctionne, la connexion utilise le compte dev. "
-"Une erreur renvoie le code 1. Les avertissements et les contrôles ignorés seuls renvoient 0."
+"Vérifie le poste et la machine choisie. Si elle fonctionne, la connexion utilise le compte "
+"superpair. Une erreur renvoie le code 1. Les avertissements et les contrôles ignorés seuls "
+"renvoient 0."
 
 #: src/ai_workspace/diagnostics.py src/ai_workspace/provision.py
 msgid "Check virtualization in the firmware and the KVM kernel modules."
@@ -743,9 +742,11 @@ msgid "In the VM"
 msgstr "Dans la machine"
 
 #: src/ai_workspace/ui_preferences.py
-msgid "In the VM, dev and its agents can use sudo without a password. This setting is fixed at creation."
+msgid ""
+"In the VM, superpair and its agents can use sudo without a password. This setting is fixed at "
+"creation."
 msgstr ""
-"Dans la machine, dev et ses agents pourront utiliser sudo sans mot de passe. Ce choix est "
+"Dans la machine, superpair et ses agents pourront utiliser sudo sans mot de passe. Ce choix est "
 "définitif pour cette machine."
 
 #: src/ai_workspace/diagnostics.py
@@ -1049,6 +1050,15 @@ msgstr ""
 msgid "Only internal offline snapshots can be deleted with this VM."
 msgstr "Seuls les instantanés internes pris à l’arrêt peuvent être supprimés avec cette machine."
 
+#: src/ai_workspace/cli.py
+#, python-brace-format
+msgid ""
+"Only settings exist for {machine}. Run spair -m {machine} bootstrap --new-only to install, or "
+"remove {path} to discard the settings."
+msgstr ""
+"Seuls les réglages de {machine} existent. Exécutez spair -m {machine} bootstrap --new-only pour "
+"installer la machine ou supprimez {path} pour abandonner les réglages."
+
 #: src/ai_workspace/login.py
 msgid "Only the generated initial password can be typed automatically."
 msgstr "La saisie automatique est réservée au mot de passe initial généré."
@@ -1058,8 +1068,8 @@ msgid "Open VM settings in virt-manager"
 msgstr "Ouvrir les réglages dans virt-manager"
 
 #: src/ai_workspace/launcher.py
-msgid "Open a shell as dev"
-msgstr "Ouvrir un terminal avec le compte dev"
+msgid "Open a shell as superpair"
+msgstr "Ouvrir un terminal avec le compte superpair"
 
 #: src/ai_workspace/launcher.py
 msgid "Open desktop"
@@ -1208,22 +1218,27 @@ msgid "Review tools"
 msgstr "Voir les logiciels"
 
 #: src/ai_workspace/cli.py
-msgid "Run a program as dev in the VM. Try spair run python3 --version."
+msgid "Run a program as superpair in the VM. Try spair run python3 --version."
 msgstr ""
-"Exécuter un programme en tant que dev dans la machine. Exemple avec Python — spair run python3 "
-"--version"
+"Exécuter un programme en tant que superpair dans la machine. Exemple avec Python — spair run "
+"python3 --version"
 
 #: src/ai_workspace/cli.py
 msgid ""
-"Run spair to set up your first VM or open a shell. Without a display, use spair new for initial "
-"setup."
+"Run spair to set up your first VM or open a shell. Without a display, use spair new. For "
+"troubleshooting, run spair doctor or spair logs."
 msgstr ""
-"Lancez spair pour créer votre première machine ou ouvrir un terminal. Sans interface graphique, "
-"utilisez spair new pour la première création."
+"Exécutez spair pour créer votre première VM ou ouvrir un terminal. Sans interface graphique, "
+"utilisez spair new. En cas de problème, exécutez spair doctor ou spair logs."
 
 #: src/ai_workspace/diagnostics.py src/ai_workspace/launcher.py
 msgid "Running"
 msgstr "En marche"
+
+#: src/ai_workspace/diagnostics.py
+#, python-brace-format
+msgid "SPICE is unavailable. Run spair -m {machine} setup."
+msgstr "SPICE est indisponible. Exécutez spair -m {machine} setup."
 
 #: src/ai_workspace/diagnostics.py
 msgid "SSH connection"
@@ -1262,6 +1277,14 @@ msgstr "Enregistrez votre travail. Les sessions SSH seront fermées."
 msgid "Saved snapshots"
 msgstr "Instantanés enregistrés"
 
+#: src/ai_workspace/launcher.py
+msgid ""
+"Select SuperPair in Ubuntu and click the empty password field. The password goes to the focused "
+"field."
+msgstr ""
+"Sélectionnez SuperPair dans Ubuntu et cliquez sur le champ vide du mot de passe. La saisie se "
+"fera dans le champ actif."
+
 #: src/ai_workspace/ui_preferences.py
 msgid "Select a folder"
 msgstr "Choisir un dossier"
@@ -1277,12 +1300,6 @@ msgstr "Sélectionnez au moins un agent."
 #: src/ai_workspace/cli.py
 msgid "Select at least one tool in Software and updates first."
 msgstr "Sélectionnez d’abord un outil dans « Logiciels et mises à jour »."
-
-#: src/ai_workspace/launcher.py
-msgid "Select dev in Ubuntu and click the empty password field. The password goes to the focused field."
-msgstr ""
-"Sélectionnez dev dans Ubuntu et cliquez sur le champ vide du mot de passe. La saisie se fera dans"
-" le champ actif."
 
 #: src/ai_workspace/remote.py
 msgid "Select this agent or app in the machine settings before updating it."
@@ -1504,8 +1521,8 @@ msgid "Start and open desktop"
 msgstr "Démarrer et ouvrir le bureau"
 
 #: src/ai_workspace/launcher.py
-msgid "Start the VM and open a shell as dev"
-msgstr "Démarrer la machine et ouvrir un terminal avec le compte dev"
+msgid "Start the VM and open a shell as superpair"
+msgstr "Démarrer la machine et ouvrir un terminal avec le compte superpair"
 
 #: src/ai_workspace/history.py
 msgid "Start the VM before transferring conversations."
@@ -2203,14 +2220,6 @@ msgstr ""
 "supprimer un instantané et sa note à l’arrêt. Le disque actuel et les autres instantanés sont "
 "conservés"
 
-#: src/ai_workspace/launcher.py
-msgid "dev account"
-msgstr "Session dev"
-
-#: src/ai_workspace/launcher.py
-msgid "dev account · Administrator"
-msgstr "Compte dev · Administrateur"
-
 #: src/ai_workspace/cli.py
 msgid "diagnose problems without starting the VM"
 msgstr "diagnostiquer les problèmes sans démarrer la VM"
@@ -2244,8 +2253,8 @@ msgid "export conversations to a new ZIP file"
 msgstr "exporter les conversations dans un nouveau fichier ZIP"
 
 #: src/ai_workspace/cli.py
-msgid "give dev and its agents passwordless sudo in the new VM"
-msgstr "autoriser dev et ses agents à utiliser sudo sans mot de passe dans la nouvelle VM"
+msgid "give superpair and its agents passwordless sudo in the new VM"
+msgstr "autoriser superpair et ses agents à utiliser sudo sans mot de passe dans la nouvelle VM"
 
 #: src/ai_workspace/config.py
 msgid "graphics.acceleration must be true or false."
@@ -2300,10 +2309,6 @@ msgid "list host GPUs and the saved selection"
 msgstr "afficher les cartes graphiques du poste et le choix enregistré"
 
 #: src/ai_workspace/cli.py
-msgid "list machine names, including the original default name"
-msgstr "lister les noms, y compris le nom par défaut d’origine"
-
-#: src/ai_workspace/cli.py
 msgid "list offline snapshots and local notes"
 msgstr "lister les instantanés à froid et les notes locales"
 
@@ -2346,8 +2351,8 @@ msgstr "nombre de lignes (1 à 500, 80 par défaut)"
 
 #: src/ai_workspace/cli.py
 #, python-brace-format
-msgid "one of {tools}"
-msgstr "un outil parmi {tools}"
+msgid "one of {tools}. Use gemini for Antigravity CLI (agy)"
+msgstr "un outil parmi {tools}. Utilisez gemini pour Antigravity CLI (agy)"
 
 #: src/ai_workspace/cli.py
 msgid "open the SuperPair app"
@@ -2442,8 +2447,12 @@ msgstr "enregistrer la machine à l’arrêt, hors dossiers partagés"
 
 #: src/ai_workspace/cli.py
 #, python-brace-format
-msgid "select CLI agents and desktop apps from {agents}, or none (default: all)"
-msgstr "choisir les agents et applications parmi {agents}, ou none (tous par défaut)"
+msgid ""
+"select CLI agents and desktop apps from {agents}, or none (default: all). Use gemini for "
+"Antigravity CLI (agy)"
+msgstr ""
+"choisir les agents et applications parmi {agents} ou none (tous par défaut). Utilisez gemini pour"
+" Antigravity CLI (agy)"
 
 #: src/ai_workspace/history.py
 msgid "select an agent, repeat to select more (default: all)"
@@ -2452,6 +2461,10 @@ msgstr "sélectionner un agent, option répétable (tous par défaut)"
 #: src/ai_workspace/cli.py
 msgid "set the default machine"
 msgstr "choisir la machine par défaut"
+
+#: src/ai_workspace/cli.py
+msgid "settings only"
+msgstr "réglages seuls"
 
 #: src/ai_workspace/cli.py
 msgid "show VM state and resources as JSON"
@@ -2482,8 +2495,8 @@ msgid "show the application version"
 msgstr "afficher la version de l’application"
 
 #: src/ai_workspace/cli.py
-msgid "show the initial password for dev in a terminal"
-msgstr "révéler le mot de passe initial de dev dans un terminal"
+msgid "show the initial password for superpair in a terminal"
+msgstr "révéler le mot de passe initial de superpair dans un terminal"
 
 #: src/ai_workspace/cli.py
 msgid "show the machine’s file and volume locations"
@@ -2494,12 +2507,12 @@ msgid "show this help message and exit"
 msgstr "afficher cette aide et quitter"
 
 #: src/ai_workspace/cli.py
-msgid "start if needed and open a shell as dev"
-msgstr "démarrer si nécessaire et ouvrir un terminal en tant que dev"
-
-#: src/ai_workspace/cli.py
 msgid "start if needed and open a shell as ops with passwordless sudo inside the VM"
 msgstr "démarrer si nécessaire et ouvrir un terminal ops avec sudo sans mot de passe dans la machine"
+
+#: src/ai_workspace/cli.py
+msgid "start if needed and open a shell as superpair"
+msgstr "démarrer si nécessaire et ouvrir un terminal en tant que superpair"
 
 #: src/ai_workspace/cli.py
 msgid "start if needed and open the Ubuntu desktop"
@@ -2540,6 +2553,14 @@ msgstr "arrêter si une machine porte déjà ce nom"
 #: argparse
 msgid "subcommands"
 msgstr "sous-commandes"
+
+#: src/ai_workspace/launcher.py
+msgid "superpair account"
+msgstr "Session superpair"
+
+#: src/ai_workspace/launcher.py
+msgid "superpair account · Administrator"
+msgstr "Compte superpair · Administrateur"
 
 #: src/ai_workspace/config.py
 msgid "the configuration"

@@ -42,13 +42,9 @@ def path(name=DEFAULT_NAME):
     return BASE / "workspaces" / (valid_name(name) + ".yaml")
 
 
-def machine_names():
-    return [DEFAULT_NAME] + sorted(valid_name(p.stem) for p in path().parent.glob("*.yaml")
-                                 if p.stem != DEFAULT_NAME)
-
-
 def configured_names():
-    return [name for name in machine_names() if path(name).is_file()]
+    names = (valid_name(p.stem) for p in path().parent.glob("*.yaml") if p.is_file())
+    return sorted(names, key=lambda name: (name != DEFAULT_NAME, name))
 
 
 def templates():
@@ -78,7 +74,7 @@ def write_private(file, text, *, new=False):
 
 
 def set_active(name):
-    if valid_name(name) not in machine_names():
+    if not path(name).is_file():
         raise ValueError(_("Machine not found ({name}).").format(name=name))
     write_private(BASE / "active", name + "\n")
 

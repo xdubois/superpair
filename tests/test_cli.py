@@ -41,6 +41,22 @@ class CommandLine(unittest.TestCase):
             actual = subprocess.check_output([link, *args], cwd=self.home, text=True, env=env)
             self.assertEqual(actual.strip(), expected)
 
+    def test_lists_require_saved_settings_and_explain_drafts(self):
+        for prefix in ([], ["machines"]):
+            self.assertEqual(self.cli(*prefix, "list"), "")
+            with self.assertRaises(ValueError):
+                self.cli(*prefix, "use", ws.NAME)
+        self.cli("-m", "lab", "init")
+        self.cli("use", "lab")
+        self.assertEqual(self.cli("machines", "list"), self.cli("list"))
+        self.assertEqual(self.cli("list"), "* lab\n")
+        with contextlib.redirect_stdout(io.StringIO()) as out, patch.object(out, "isatty", return_value=True):
+            self.entry(["list"])
+            self.assertIn("* lab · ", out.getvalue())
+        with patch.object(provision, "virsh", return_value=""), self.assertRaisesRegex(ValueError, "bootstrap"):
+            self.cli("delete", "lab", "--dry-run")
+        self.assertTrue(config.path("lab").is_file())
+
     def test_create_and_select(self):
         self.assertEqual(self.cli("templates"), "ubuntu-dev\n")
         self.cli("--machine", "alpha", "init", "--template", "ubuntu-dev")

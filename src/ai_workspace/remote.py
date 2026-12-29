@@ -31,7 +31,7 @@ def frequency(cfg):
 
 
 def command(name, *args, admin=False):
-    user = "ops" if admin else "dev"
+    user = "ops" if admin else "superpair"
     alias = next(k for k, v in ws.aliases(name).items() if v == user)
     prefix = ("sudo", "-n") if admin else ()
     # Set the language only for this operation. Interactive guest sessions keep their own locale.
@@ -44,7 +44,7 @@ def user_command(name, argv, *, cwd=None, tty=False):
     command = shlex.join(["exec", "--", *argv])
     if cwd is not None:
         command = shlex.join(["cd", "--", cwd]) + " && " + command
-    alias = next(host for host, user in ws.aliases(name).items() if user == "dev")
+    alias = next(host for host, user in ws.aliases(name).items() if user == "superpair")
     return ws.ssh(alias, command, name=name, tty=tty)
 
 
@@ -130,7 +130,7 @@ def check_updates(cfg, rows):
         "agents": {k: v for k, v in catalog["agents"].items() if k in targets},
         "apps": {k: v for k, v in catalog["desktop_repositories"].items() if k in targets},
     }
-    # Stream the current probe over the dev connection even on VMs created before this feature.
+    # Stream the current probe over the superpair connection even on VMs created before this feature.
     argv = command(cfg["name"], "/usr/bin/python3", "-I", "-", json.dumps(request))
     try:
         raw = subprocess.check_output(argv, input=(ws.ROOT / "guest/available.py").read_text(),

@@ -37,7 +37,7 @@ class Removal(unittest.TestCase):
         self.state = ws.state_dir(self.name)
         (self.state / "snapshot-notes").mkdir(parents=True)
         (self.state / "snapshot-notes/before").write_text("note")
-        for filename in ("ssh.conf", "ops", "dev", "known_hosts", "desktop-password", "ssh-config.before"):
+        for filename in ("ssh.conf", "ops", "superpair", "known_hosts", "desktop-password", "ssh-config.before"):
             (self.state / filename).write_text("test data")
         self.ssh = home / ".ssh/config"
         self.ssh.parent.mkdir()
@@ -81,7 +81,7 @@ class Removal(unittest.TestCase):
         for vol in self.volumes:
             vol.delete.assert_not_called()
         self.assertTrue(config.path(self.name).is_file())
-        self.assertTrue((self.state / "dev").is_file())
+        self.assertTrue((self.state / "superpair").is_file())
         self.assertEqual(self.ssh.read_text(), install.ssh_include(self.name) + self.before)
 
     def test_require_target_and_exact_confirmation(self):
@@ -178,7 +178,7 @@ class Removal(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             removal.delete("lab", "lab")
         extra.unlink()
-        (self.state / "dev.pub").symlink_to(self.shared / "keep")
+        (self.state / "superpair.pub").symlink_to(self.shared / "keep")
         with self.assertRaises(RuntimeError):
             removal.delete("lab", "lab")
         self.assert_untouched()
@@ -198,7 +198,7 @@ class Removal(unittest.TestCase):
             removal.delete("lab", "lab")
         self.volumes[1].delete.assert_not_called()
         self.pool.delete.assert_not_called()
-        self.assertTrue((self.state / "dev").is_file())
+        self.assertTrue((self.state / "superpair").is_file())
         self.assertTrue(config.path("lab").exists())
         self.assertEqual(config.active_name(), "lab")
 

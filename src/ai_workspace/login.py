@@ -1,4 +1,4 @@
-"""Type the generated dev password at the guest greeter after explicit confirmation."""
+"""Type the generated superpair password at the guest greeter after explicit confirmation."""
 import re
 import subprocess
 import time
@@ -17,7 +17,7 @@ test "$(loginctl show-session "$s" -p Active --value)" = yes"""
 
 
 def at_greeter(name):
-    alias = next(k for k, user in workspace.aliases(name).items() if user == "dev")
+    alias = next(k for k, user in workspace.aliases(name).items() if user == "superpair")
     try:
         result = subprocess.run(workspace.ssh(alias, _GREETER, name=name), timeout=8,
                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
