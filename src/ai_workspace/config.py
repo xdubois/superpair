@@ -252,7 +252,7 @@ def from_template(template=DEFAULT_TEMPLATE, name=DEFAULT_NAME):
 
 
 @contextmanager
-def _save_lock():
+def save_lock():
     BASE.mkdir(mode=0o700, parents=True, exist_ok=True)
     with (BASE / ".save-lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -262,7 +262,7 @@ def _save_lock():
 def save(cfg, *, new=False):
     validate(cfg)
     text = dumps(cfg)
-    with _save_lock():
+    with save_lock():
         file = path(cfg["name"])
         if new and (file.exists() or file.is_symlink()):
             raise ValueError(_("This name is already in use. Choose another one."))

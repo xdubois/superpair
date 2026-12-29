@@ -303,6 +303,11 @@ class Window(ui.ApplicationWindow):
         self.checked_command(draft, ["bootstrap", "--new-only"],
                              _("VM configured"))
 
+    def after_deletion(self):
+        self.select(config.active_name(), persist=False)
+        if not config.configured_names():
+            self.new_machine()
+
     def checked_command(self, draft, args, success, then=None):
         """Bind confirmation to the YAML that was shown in the dialog."""
         try:
@@ -401,6 +406,7 @@ class Window(ui.ApplicationWindow):
             "agents": _("Updating agents and apps…") if args[1:2] == ["update"]
                       else _("Syncing selection and schedule…"),
             "config": _("Applying settings…"),
+            "delete": _("Deleting machine…"),
             "snapshot": {"restore": _("Restoring snapshot…"), "delete": _("Deleting snapshot…")}
                         .get(operation, _("Creating snapshot…")),
             "start": _("Starting VM…"),
@@ -418,7 +424,8 @@ class Window(ui.ApplicationWindow):
             if error:
                 operation = {"bootstrap": _("Installation"), "setup": _("Installation"), "install": _("Shortcut installation"),
                              "agents": _("Software update"), "config": _("Settings change"),
-                             "start": _("Startup"), "stop": _("Shutdown"), "snapshot": _("Snapshot")}
+                             "start": _("Startup"), "stop": _("Shutdown"), "snapshot": _("Snapshot"),
+                             "delete": _("Deletion")}
                 self.error(error, operation[args[0]])
             else:
                 self.message(success)
@@ -462,6 +469,8 @@ class Window(ui.ApplicationWindow):
 
     def paint(self):
         dialog = self.get_visible_dialog()
+        if isinstance(dialog, Hardware):
+            dialog.refresh_delete()
         if isinstance(dialog, Snapshots):
             dialog.refresh_actions()
         if isinstance(dialog, History) and not self.busy and dialog.status != self.status:

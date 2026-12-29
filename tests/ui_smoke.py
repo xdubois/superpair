@@ -54,7 +54,7 @@ def check():
     Gtk.Settings.get_default().set_property('gtk-enable-animations', False)
     gpu = dict(id="pci-0000:10:00.0", label="AMD Radeon Graphics", node="/dev/dri/renderD128",
                driver="amdgpu", kind="integrated", vram=2147483648)
-    live = {"gpu": gpu, "state": "running", "cpu": 4, "memory": 8, "disk": 40, "dev_sudo": False,
+    live = {"gpu": gpu, "state": "running", "uuid": "test-id", "cpu": 4, "memory": 8, "disk": 40, "dev_sudo": False,
             "cpu_percent": 18, "memory_used": 5.9, "disk_used": 19.6,
             "shared_folders": [], "accel3d": True, "file_transfer": True, "clipboard": True,
             "ip": "192.168.241.2", "mac": "52:54:00:af:41:02"}
@@ -148,6 +148,7 @@ def check():
         assert spawn.call_args.args[0][-1] == "shell"
         assert not hasattr(window, "admin")
         settings = open_sheet(Hardware)
+        assert not settings.delete_row.get_sensitive() and settings.delete_row.get_subtitle()
         assert settings.admin.get_title() == _("Administrator terminal (ops)")
         settings.admin.emit("activated")
         settings.force_close()
@@ -426,6 +427,28 @@ def check():
             locations.force_close()
             spin()
             settings = open_sheet(Hardware)
+            command.reset_mock()
+            assert settings.delete_row.get_sensitive()
+            settings.delete_row.emit("activated")
+            spin()
+            prompt = window.get_visible_dialog()
+            assert window.machine in prompt.get_heading() and prompt.get_default_response() == "cancel"
+            assert prompt.get_response_appearance("delete") == ui.ResponseAppearance.DESTRUCTIVE
+            assert not prompt.get_response_enabled("delete")
+            prompt.get_extra_child().set_text("another-vm")
+            assert not prompt.get_response_enabled("delete")
+            click_response(prompt, "cancel")
+            command.assert_not_called()
+            settings.delete_row.emit("activated")
+            spin()
+            prompt = window.get_visible_dialog()
+            prompt.get_extra_child().set_text(window.machine)
+            assert prompt.get_response_enabled("delete")
+            click_response(prompt, "delete")
+            assert command.call_args.args[0] == ["delete", "--confirm", window.machine, "--uuid", "test-id"]
+            assert command.call_args.kwargs["then"] == window.after_deletion
+            command.reset_mock()
+            settings = open_sheet(Hardware)
             assert all(w.get_active() for w in settings.switches.values())
             settings.switches["file_transfer"].set_active(False)
             assert settings.read_form()["security"] == {"clipboard": True, "file_transfer": False,
@@ -621,6 +644,12 @@ def check():
             fresh.reload()
             spin()
             assert not fresh.get_visible_dialog() and not config.path().exists()
+            fresh.after_deletion()
+            spin(500)
+            wizard = fresh.get_visible_dialog()
+            assert isinstance(wizard, NewMachine) and wizard.name.get_text() == "studio"
+            wizard.force_close()
+            spin()
             fresh.close()
         opened = []
 

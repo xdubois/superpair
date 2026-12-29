@@ -5,7 +5,7 @@ import subprocess
 from copy import deepcopy
 from functools import cache
 
-from . import config, graphics, machines, workspace
+from . import config, graphics, machines, removal, workspace
 from .i18n import _
 from . import ui_compat as ui
 from .ui_common import Adw, GLib, Gtk, Sheet, background, button, confirm, icon_button, label, row
@@ -291,7 +291,7 @@ class Locations(Sheet):
 class Hardware(Editor):
     def __init__(self, owner):
         super().__init__(owner, _("Machine settings"))
-        self.set_content_height(560)
+        self.set_content_height(640)
         group = self.group(_("Resources"))
         current = self.current = owner.live
         self.resources = resource_fields(group.add, self.original["resources"], current.get("disk") or 0)
@@ -313,12 +313,58 @@ class Hardware(Editor):
             return row(advanced, title, icon, activate, subtitle)
 
         item(_("Edit YAML"), "document-edit-symbolic", self.edit_yaml)
+        self.delete_uuid = current.get("uuid")
+        self.delete_row = None
         if owner.status != "missing":
             item(_("Open VM settings in virt-manager"), "preferences-system-symbolic", lambda: owner.launch("settings"))
             self.admin = item(_("Administrator terminal (ops)"), "security-high-symbolic",
                               lambda: owner.launch("admin"), _("Passwordless sudo inside the VM"))
             self.admin.set_tooltip_text(_("Starts the VM if needed. Gives full access inside Ubuntu."))
+            self.delete_row = row(self.group(), _("Delete machine…"), "user-trash-symbolic", self.confirm_delete)
+            self.delete_row.add_css_class("error")
+            self.refresh_delete()
         self.action(_("Save"), lambda: self.save(self.read_form()), True)
+
+    def refresh_delete(self):
+        if self.delete_row is None:
+            return
+        ready = self.owner.status == "shut off" and not self.owner.busy
+        self.delete_row.set_sensitive(ready)
+        self.delete_row.set_subtitle("" if ready else _("Shut down the VM before deleting it."))
+
+    def confirm_delete(self):
+        owner = self.owner
+        name = self.original["name"]
+        if owner.status != "shut off" or owner.busy:
+            return self.fail(_("Shut down the VM before deleting it."))
+        if not self.delete_uuid or owner.machine != name or owner.live.get("uuid") != self.delete_uuid:
+            return self.fail(_("The VM changed. Reopen its settings."))
+        prompt = ui.AlertDialog(heading=_("Delete {machine}?").format(machine=name),
+                                body=removal.warning(name) + "\n\n" +
+                                _("Type {machine} to confirm.").format(machine=name))
+        entry = Gtk.Entry(placeholder_text=_("Machine name"), hexpand=True)
+        prompt.set_extra_child(entry)
+        prompt.add_response("cancel", _("Cancel"))
+        prompt.add_response("delete", _("Delete permanently"))
+        prompt.set_response_appearance("delete", ui.ResponseAppearance.DESTRUCTIVE)
+        prompt.set_default_response("cancel")
+        prompt.set_close_response("cancel")
+        prompt.set_response_enabled("delete", False)
+        entry.connect("changed", lambda field: prompt.set_response_enabled("delete", field.get_text() == name))
+
+        def respond(dialog, choice):
+            if choice != "delete" or entry.get_text() != name:
+                return
+            if (owner.machine != name or owner.status != "shut off" or owner.busy
+                    or owner.live.get("uuid") != self.delete_uuid):
+                return self.fail(_("The VM changed. Reopen its settings."))
+            self.close()
+            owner.checked_command(self.original, ["delete", "--confirm", name, "--uuid", self.delete_uuid],
+                                  _("Deleted {machine}.").format(machine=name), then=owner.after_deletion)
+
+        prompt.connect("response", respond)
+        prompt.present(self)
+        entry.grab_focus()
 
     def import_resources(self):
         for key, field in self.resources.items():

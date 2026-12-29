@@ -203,7 +203,7 @@ def inspect(name=config.DEFAULT_NAME):
     seed = root.find("./devices/disk[@device='cdrom']/source")
     cards = graphics.devices()
     return {
-        "state": status, "cpu": count,
+        "state": status, "cpu": count, "uuid": root.findtext("uuid"),
         "seed_path": seed.get("file") if seed is not None else None,
         "gpu": graphics.current(root, cards),
         "failed_gpus": [c["label"] for c in cards if graphics.failed(c)],
@@ -244,7 +244,7 @@ def diff(cfg, current=None):
     return {k: (a, b) for k, (a, b) in fields.items() if a != b}
 
 
-def _require_off(name):
+def require_off(name):
     if virsh("domstate", config.valid_name(name)) != "shut off":
         raise RuntimeError(_("Shut down the VM before this operation."))
     return verify_domain(name)
@@ -260,7 +260,7 @@ def _define(xml):
 def apply(cfg):
     config.validate(cfg)
     name = cfg["name"]
-    domain = _require_off(name)
+    domain = require_off(name)
     current = inspect(name)
     if current["state"] != "shut off":
         raise RuntimeError(_("The VM state changed. Operation canceled."))
@@ -291,7 +291,7 @@ def apply(cfg):
     return changes
 
 
-def _snapshot_label(label):
+def validate_snapshot_label(label):
     if type(label) is not str or not re.fullmatch("[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", label):
         raise ValueError(
             _("Invalid snapshot name. Use 1 to 64 letters, digits, periods, underscores or hyphens."))
@@ -304,7 +304,7 @@ def snapshot_list(name=config.DEFAULT_NAME):
 
 def snapshot_note(name, label, text=None):
     """Local, non-destructive annotation. Never rewrite libvirt snapshot metadata."""
-    _snapshot_label(label)
+    validate_snapshot_label(label)
     file = state_dir(name) / "snapshot-notes" / label
     if text is not None:
         if label not in snapshot_list(name):
@@ -318,14 +318,14 @@ def snapshot_note(name, label, text=None):
 
 
 def snapshot_create(name, label):
-    _snapshot_label(label)
-    _require_off(name)
+    validate_snapshot_label(label)
+    require_off(name)
     return virsh("snapshot-create-as", name, "--name", label, "--atomic")
 
 
 def _offline_snapshot(name, label):
-    _snapshot_label(label)
-    current = _require_off(name)
+    validate_snapshot_label(label)
+    current = require_off(name)
     if label not in snapshot_list(name):
         raise ValueError(_("Offline snapshot not found."))
     snapshot = ET.fromstring(virsh("snapshot-dumpxml", name, label))
