@@ -1,7 +1,7 @@
 #!/bin/bash
-# Always run as dev. Registry downloads and installer hooks never need sudo.
+# Always run as superpair. Registry downloads and installer hooks never need sudo.
 set -euo pipefail
-[[ -f /etc/aibox-guest && -b /dev/vda && "$(id -un)" == dev && "$EUID" != 0 ]] || exit 64
+[[ -f /etc/aibox-guest && -b /dev/vda && "$(id -un)" == superpair && "$EUID" != 0 ]] || exit 64
 source /usr/local/lib/aibox/agent-list.sh
 parse_agents "$1"
 catalog=/usr/local/lib/aibox/packages.json

@@ -52,6 +52,16 @@ class ManagedDomain(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "offline"):
                 machines.inspect(self.name)
 
+    def test_one_shot_cpu_only_waits_for_a_running_guest(self):
+        with patch.object(machines.time, "sleep") as sleep:
+            machines.inspect(self.name, sample_cpu=True)
+            sleep.assert_not_called()
+            self.state = "running"
+            with patch.object(machines.time, "monotonic_ns", side_effect=[1, 200_000_001]):
+                self.assertEqual(machines.inspect(self.name, sample_cpu=True)["cpu_percent"], 0)
+            sleep.assert_called_once()
+            self.assertEqual(sum(cmd == "domstats" for cmd, *_ in self.calls), 2)
+
     def test_live_usage(self):
         self.state = "running"
         machines._samples[self.name] = (2_000_000_000, 8_000_000_000)

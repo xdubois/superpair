@@ -16,7 +16,7 @@ class Machines(unittest.TestCase):
         self.enterContext(patch.dict("os.environ", HOME=temp.name))
 
     def test_default_machine_and_template(self):
-        self.assertEqual(config.machine_names(), ["ai-workspace"])
+        self.assertEqual(config.configured_names(), [])
         self.assertEqual(config.load()["resources"]["disk"], 40)
         old_ssh = self.home / ".local/share/ai-workspace/ssh.conf"
         old_ssh.parent.mkdir(parents=True)
@@ -38,7 +38,7 @@ class Machines(unittest.TestCase):
             destination = config.save(data)
             self.assertEqual(destination.stat().st_mode & 0o777, 0o600)
             self.assertEqual(config.load(name), data)
-        machines = config.machine_names()
+        machines = config.configured_names()
         self.assertEqual(len({config.load(n)["network"]["mac"] for n in machines}), len(machines))
         self.assertEqual(len({config.load(n)["network"]["gateway"] for n in machines}), len(machines))
         self.assertEqual(config.active_name(), "ai-workspace")

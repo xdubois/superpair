@@ -55,7 +55,7 @@ desktop_version() {
 
 if [[ "${BASH_SOURCE[0]:-$0}" == "$0" ]]; then
     set -euo pipefail
-    [[ -f /etc/aibox-guest && -b /dev/vda && "$(id -un)" == dev ]] || exit 64
+    [[ -f /etc/aibox-guest && -b /dev/vda && "$(id -un)" == superpair ]] || exit 64
     export PATH="/usr/bin:/bin:$HOME/.local/bin"
     sep=
     printf '{'

@@ -16,11 +16,11 @@ TOOLS = ("virsh", "virt-manager", "qemu-system-x86_64", "qemu-img", "ssh", "x-te
          "genisoimage", "virt-xml-validate", "gpgv")
 # Do not run third-party binaries, contact providers or request guest admin access for doctor.
 GUEST = """set -eu
-test "$(id -un)" = dev
+test "$(id -un)" = superpair
 test "$(hostname -s)" = "$1"
 echo connected
 systemctl is-active --quiet gdm && echo desktop
-systemctl is-active --quiet spice-vdagentd && echo spice
+systemctl is-active --quiet spice-vdagentd.socket && test -S /run/spice-vdagentd/spice-vdagent-sock && echo spice
 test -f /etc/aibox-guest && echo setup
 df -Pk / | awk 'NR==2 {print "disk=" $4}'
 for agent in codex claude vibe opencode agy; do
@@ -63,8 +63,8 @@ def _guest(name, cfg, add):
         return
     add("desktop", _("Ubuntu desktop"), "ok" if "desktop" in flags else "error",
         "" if "desktop" in flags else _("Check the guest boot log for display errors."))
-    if "spice" not in flags:
-        add("spice", _("Desktop sharing"), "warning", _("Check spice-vdagentd in the VM."))
+    add("spice", _("Desktop sharing"), "ok" if "spice" in flags else "warning",
+        "" if "spice" in flags else _("SPICE is unavailable. Run spair -m {machine} setup.").format(machine=name))
     free = next((s[5:] for s in flags if s.startswith("disk=") and s[5:].isdigit()), "")
     if free and len(free) < 18:
         gib = int(free) / 1024**2
@@ -141,7 +141,7 @@ def doctor(name):
         except ERRORS as exc:
             add(key, title, "error", str(exc))
     state_dir = ws.state_dir(name)
-    ready = all((state_dir / item).is_file() for item in ("ssh.conf", "known_hosts", "dev", "ops"))
+    ready = all((state_dir / item).is_file() for item in ("ssh.conf", "known_hosts", "superpair", "ops"))
     add("credentials", _("SSH files"), "ok" if ready else "error",
         "" if ready else _("Missing SSH files. Check spair -m {machine} paths.").format(machine=name))
     pending = ws.pending_step(name, state)

@@ -618,7 +618,7 @@ def check():
             assert "Mistral Vibe" in dialog.get_body() and "Claude Code" not in dialog.get_body()
             assert "Claude Desktop" in dialog.get_body() and "ChatGPT" not in dialog.get_body()
             assert "Antigravity App" in dialog.get_body() and "Antigravity CLI" not in dialog.get_body()
-            assert "dev" in dialog.get_body()
+            assert "superpair" in dialog.get_body()
             assert dialog.get_response_appearance("yes") == ui.ResponseAppearance.DESTRUCTIVE
             dialog.emit("response", "yes")
             bootstrap = ["bootstrap", "--new-only"]
@@ -702,7 +702,7 @@ def check():
             # On a fresh install the main Create VM button also offers the agent choices.
             with patch.object(config, "BASE", Path(root) / "fresh"), patch.object(
                     workspace, "STATE", Path(root) / "fresh-state"):
-                window.select(config.DEFAULT_NAME)
+                window.select(config.DEFAULT_NAME, persist=False)
                 spin()
                 assert not window.rename.get_visible()
                 window.desktop.emit("clicked")

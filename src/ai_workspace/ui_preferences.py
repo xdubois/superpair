@@ -109,7 +109,7 @@ def confirm_creation(parent, cfg, action):
     selected = [title for key, title in AGENT_LABELS.items() if cfg["agents"][key]]
     details.append(", ".join(selected) if selected else _("No optional agents or apps"))
     if cfg["security"]["dev_sudo"]:
-        details.append(_("Administrator access is on. The dev account and its agents can change "
+        details.append(_("Administrator access is on. The superpair account and its agents can change "
                          "or delete anything in the VM without a password."))
     if cfg["security"]["clipboard"]:
         details.append(_("Agents can read text you copy on this computer."))
@@ -172,8 +172,8 @@ class NewMachine(Sheet):
         for field in self.switches.values():
             field.connect("notify::active", self.update_sharing)
         self.update_sharing()
-        self.dev_sudo = ui.SwitchRow(title=_("Administrator privileges for dev"),
-                                     subtitle=_("In the VM, dev and its agents can use sudo without a "
+        self.dev_sudo = ui.SwitchRow(title=_("Administrator privileges for superpair"),
+                                     subtitle=_("In the VM, superpair and its agents can use sudo without a "
                                                 "password. This setting is fixed at creation."),
                                      active=cfg["security"]["dev_sudo"])
         group.add(self.dev_sudo)

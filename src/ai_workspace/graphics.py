@@ -112,8 +112,11 @@ def candidates(mode, cards=None):
             raise ValueError(message.format(mode=mode))
         return found
     order = ("dedicated", "unknown", "integrated") if mode == "auto" else ("integrated", "unknown", "dedicated")
+    # Prefer Mesa render nodes for VirGL on hybrid hosts. The proprietary
+    # NVIDIA driver can expose a render node that QEMU cannot initialize.
     return sorted((card for card in cards if not failed(card)),
-                  key=lambda c: (order.index(c["kind"]), -c["vram"], c["id"]))
+                  key=lambda c: (mode == "auto" and c.get("driver") == "nvidia",
+                                 order.index(c["kind"]), -c["vram"], c["id"]))
 
 
 def preferred_node(cfg):

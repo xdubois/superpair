@@ -74,8 +74,8 @@
           <div class="sample" id="shell">
             <pre><span>$</span> <code>spair</code>
 
-<em>dev@studio</em><b> ~</b> $ pwd
-/home/dev<i></i></pre>
+<em>superpair@studio</em><b> ~</b> $ pwd
+/home/superpair<i></i></pre>
             <p>Type <code>spair</code> on your host. You can use the terminal inside the VM to run your tools and sign in to any coding agent you selected.</p>
           </div>
           <div class="sample" id="agent">
@@ -85,7 +85,7 @@
           <div class="sample" id="desktop">
             <pre><span>$</span> <code>spair desktop</code></pre>
             <div class="desktop-art" aria-hidden="true"><span class="editor">VS Code<code>&lt;h1&gt;Hello&lt;/h1&gt;</code></span><span class="browser">Firefox<b>Hello</b></span></div>
-            <p>Sign in as <code>dev</code> with the initial password shown in <code>spair gui</code>. Open a project in VS Code and preview your work in Firefox. Your terminal and desktop share the same files.</p>
+            <p>Sign in as <code>superpair</code> with the initial password shown in <code>spair gui</code>. Open a project in VS Code and preview your work in Firefox. Your terminal and desktop share the same files.</p>
           </div>
         </div>
         <div class="terminal-foot"><span>On your host</span><button hidden class="copy" type="button" data-copy=".sample:not([hidden]) pre code"><svg class="icon"><use href="#copy"/></svg><span>Copy command</span></button></div>
@@ -142,7 +142,7 @@
           <p>Yes. SuperPair uses hardware 3D when available and falls back to software rendering in automatic mode. Use <code>spair new --no-3d</code> to skip GPU selection. You can use the terminal over SSH without opening the desktop.</p>
         </details>
         <details><summary>Can an agent access my computer?</summary>
-          <p>By default, the <code>dev</code> account has no sudo access and no host folders are mounted. Folders you add start read-only. Clipboard sharing and file transfers are enabled by default. Turn off clipboard sharing before copying secrets.</p>
+          <p>By default, the <code>superpair</code> account has no sudo access and no host folders are mounted. Folders you add start read-only. Clipboard sharing and file transfers are enabled by default. Turn off clipboard sharing before copying secrets.</p>
         </details>
         <details><summary>Do my projects survive a shutdown?</summary>
           <p>Yes. The VM keeps your files, tools and settings on its own disk. Use <code>spair stop</code> to shut it down and <code>spair</code> to come back. Take a snapshot while it’s off to save a restore point. Shared folders are outside the snapshot.</p>

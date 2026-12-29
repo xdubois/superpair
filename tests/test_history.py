@@ -18,7 +18,7 @@ import zipfile
 from ai_workspace import cli, config, history, history_store as store, workspace
 
 SID = "00000001-aaaa-4666-b777-000000000001"
-CLAUDE = f".claude/projects/-home-dev-demo/{SID}.jsonl"
+CLAUDE = f".claude/projects/-home-superpair-demo/{SID}.jsonl"
 CODEX = f".codex/sessions/2026/12/28/rollout-2026-12-28T13-01-02-{SID}.jsonl"
 VIBE = f".vibe/logs/session/unified/{SID}"
 AGY = f".gemini/antigravity-cli/conversations/{SID}.db"
@@ -110,15 +110,15 @@ class History(unittest.TestCase):
         self.assertEqual((self.vm / CODEX).read_text(), "new turns")
 
     def test_mapping_only_changes_project_metadata(self):
-        line = {"cwd": "/home/dev/demo", "message": "Do not replace /home/dev/demo"}
+        line = {"cwd": "/home/superpair/demo", "message": "Do not replace /home/superpair/demo"}
         self.put(CLAUDE, json.dumps(line).encode())
         self.put(CODEX, json.dumps({"payload": line}).encode())
         sub = CLAUDE[:-6] + "/subagents/agent-a1b2c3.jsonl"
         self.put(sub, json.dumps(line).encode())
         archive = self.export()
-        store.restore(self.vm, config.CLI_AGENTS, archive, [("/home/dev", "/mnt/work")])
+        store.restore(self.vm, config.CLI_AGENTS, archive, [("/home/superpair", "/mnt/work")])
         for name in (CLAUDE, sub, CODEX):
-            data = json.loads((self.vm / name.replace("-home-dev-", "-mnt-work-")).read_text())
+            data = json.loads((self.vm / name.replace("-home-superpair-", "-mnt-work-")).read_text())
             item = data.get("payload", data)
             self.assertEqual(item, {**line, "cwd": "/mnt/work/demo"})
         self.assertEqual(archive.read(CLAUDE), json.dumps(line).encode())
@@ -145,12 +145,12 @@ class History(unittest.TestCase):
         self.assertFalse((self.vm / (CODEX + ".zst")).exists())
 
     def test_interrupted_restore_recovers_without_combining_different_sidecars(self):
-        self.put(CLAUDE, b'{"cwd":"/home/dev-demo"}')
+        self.put(CLAUDE, b'{"cwd":"/home/superpair-demo"}')
         result = CLAUDE[:-6] + "/tool-results/tool_abc.txt"
         self.put(result, b"shared")
         archive = self.export()
         sidecar = self.put(result, b"unrelated", self.vm)
-        mapping = [("/home/dev", "/mnt/demo")]
+        mapping = [("/home/superpair", "/mnt/demo")]
         with self.assertRaises(ValueError):
             store.restore(self.vm, ["claude"], archive, mapping)
         self.assertEqual(sidecar.read_bytes(), b"unrelated")
@@ -200,7 +200,7 @@ class History(unittest.TestCase):
         def command(home, tmp, op, arg, *args, output=None):
             if op == "export":
                 self.assertEqual(arg, OC)
-                output.write(json.dumps({"info": {"id": OC, "location": {"directory": "/home/dev/p"}},
+                output.write(json.dumps({"info": {"id": OC, "location": {"directory": "/home/superpair/p"}},
                                          "messages": []}).encode())
             else:
                 self.assertEqual(op, "import")
@@ -213,7 +213,7 @@ class History(unittest.TestCase):
             archive = self.export()
             self.assertNotIn(store.OC_DIR + "/opencode.db", archive.namelist())
             for counts in ([1, 0], [0, 1]):
-                result = store.restore(self.vm, ["opencode"], archive, [("/home/dev", str(self.vm))], guest=True)
+                result = store.restore(self.vm, ["opencode"], archive, [("/home/superpair", str(self.vm))], guest=True)
                 self.assertEqual(result["opencode"], counts)
             self.assertEqual(call.call_count, 2)
             self.assertEqual(store.opencode_ids(self.vm), {OC, "ses_unrelated"})
@@ -224,7 +224,7 @@ class History(unittest.TestCase):
                     VIBE + "/../../x", "unknown", ".codex/sessions/link"):
             with self.subTest(key=key):
                 with zipfile.ZipFile(self.path, "w") as out:
-                    out.writestr("manifest.json", json.dumps({"format": store.FORMAT, "home": "/home/dev"}))
+                    out.writestr("manifest.json", json.dumps({"format": store.FORMAT, "home": "/home/superpair"}))
                     out.writestr(CLAUDE, "{}")
                     out.writestr(key, "unsafe")
                 with zipfile.ZipFile(self.path) as archive, self.assertRaises(ValueError):
@@ -296,7 +296,7 @@ class History(unittest.TestCase):
 from unittest.mock import patch
 import pwd
 with patch.object(pwd, 'getpwuid') as user, patch.object(Path, 'is_file', return_value=True):
-    user.return_value.pw_name = 'dev'
+    user.return_value.pw_name = 'superpair'
     worker()
 """
             return [sys.executable, "-I", "-B", "-c", program, operation, ",".join(keys), json.dumps(mappings)]

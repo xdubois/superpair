@@ -1,4 +1,4 @@
-"""Native session stores. Also runs over SSH as dev with isolated system Python.
+"""Native session stores. Also runs over SSH as superpair with isolated system Python.
 
 An archive member must match a known session layout on both read and write.
 No whole agent homes, command lines from archives, or shared database replacement.
@@ -439,7 +439,7 @@ def restore(home, selected, archive, mappings=(), *, guest=False):
 def worker():
     """Run only on an existing managed VM. Only counts go back over SSH."""
     import pwd
-    require(pwd.getpwuid(os.getuid()).pw_name == "dev" and Path("/etc/aibox-guest").is_file())
+    require(pwd.getpwuid(os.getuid()).pw_name == "superpair" and Path("/etc/aibox-guest").is_file())
     os.umask(0o077)
     op, keys, mapping = sys.argv[1:]
     selected = keys.split(",")

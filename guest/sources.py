@@ -310,12 +310,12 @@ def main(action, *apps):
     if catalog.is_symlink() or catalog.stat().st_uid or catalog.stat().st_mode & 0o022:
         raise ValueError("Unsafe packages.json permissions")
     data = json.loads(catalog.read_text())
-    dev = pwd.getpwuid(os.geteuid()).pw_name == "dev"
-    if dev and action == "fnm":
+    is_worker = pwd.getpwuid(os.geteuid()).pw_name == "superpair"
+    if is_worker and action == "fnm":
         install_fnm(data["fnm"], Path.home() / ".local/bin/fnm")
-    elif dev and action in ("rust", "update-rust"):
+    elif is_worker and action in ("rust", "update-rust"):
         install_rust(data["rust"], update_only=action == "update-rust")
-    elif dev and action in ("glab", "update-glab"):
+    elif is_worker and action in ("glab", "update-glab"):
         install_glab(data["glab"], Path.home() / ".local/bin/glab", update_only=action == "update-glab")
     elif os.geteuid() == 0 and action == "repositories":
         install_repositories(data["repositories"])

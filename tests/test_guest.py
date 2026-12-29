@@ -60,10 +60,34 @@ class GuestScripts(unittest.TestCase):
                 self.assertIn("-f /etc/aibox-guest", first)
                 self.assertIn("-b /dev/vda", first)
 
+    def test_first_desktop_starts_sharing_and_uses_installed_editor(self):
+        script = (GUEST / "desktop.sh").read_text()
+        greeter = script.index("systemctl start gdm")
+        self.assertLess(script.index("systemctl start spice-vdagentd.socket"), greeter)
+        user = "systemctl --user --machine=superpair@.host "
+        keyring = script.index(user + "start gnome-keyring-daemon.socket")
+        self.assertLess(script.index(user + "daemon-reload"), keyring)
+        self.assertLess(keyring, greeter)
+        start = script.index("editor=")
+        end = script.index("# The development account", start)
+        favorites = script.split("<<KEYBOARD\n", 1)[1].split("\nKEYBOARD", 1)[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            probe = script[start:end].replace("/usr/share/applications", '"$1"')
+            probe += "cat <<KEYBOARD\n" + favorites + "\nKEYBOARD\n"
+            for launcher in (None, "code.desktop", "com.microsoft.VSCode.desktop"):
+                if launcher:
+                    (Path(tmp) / launcher).write_text("[Desktop Entry]\n")
+                result = subprocess.run(["bash", "-euc", probe, "probe", tmp], capture_output=True, text=True)
+                if launcher:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn(f"'{launcher}'", result.stdout)
+                else:
+                    self.assertNotEqual(result.returncode, 0)
+
     def test_timer_and_privilege_boundary(self):
         script = (GUEST / "post-install.sh").read_text()
         self.assertIn("Persistent=true", script)
-        self.assertIn("runuser -u dev -- /usr/bin/env -i", script)
+        self.assertIn("runuser -u superpair -- /usr/bin/env -i", script)
         self.assertIn('as_dev /usr/bin/python3 -I "$lib/sources.py" update-rust', script)
         self.assertIn("systemctl disable --now aibox-update.timer", script)
         for command in ("npm install", "tool install", "sudo -u", "systemctl reboot"):

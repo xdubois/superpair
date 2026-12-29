@@ -2,17 +2,17 @@
 
 ## Release a new version
 
-1. Include a higher `Version` in [packaging/control](control) in the PR you want to release. For example, `1.0.0` becomes `v1.0.0`. Use `1.1.0~rc1` for a prerelease named `v1.1.0-rc1`.
-2. Merge the reviewed PR into `main`. GitHub Actions tests the commit, builds the package, signs its checksums and creates a draft with generated notes. The version comes from the package. GitHub handles the tag.
+1. Include a higher `Version` in [packaging/control](control) in the PR you want to release. For example, `1.0.0` becomes `v1.0.0`.
+2. Merge the reviewed PR into `main`. GitHub Actions tests the commit, builds the package, signs its checksums and creates a draft. The first release has a short introduction. Later releases use generated notes. The version comes from the package. GitHub handles the tag.
 3. Open [Releases](https://github.com/xdubois/superpair/releases), review the draft and click **Publish release**. That is the only manual release action.
 
-Ordinary merges with an unchanged version only run tests. Signing is restricted to pushes on the public upstream `main` branch. Private builds, forks, pull requests and tags never enter the signing job. Make the first version increase after the repository is public. The latest download URL excludes prereleases.
+Ordinary merges with an unchanged version only run tests. Signing is restricted to pushes on the public upstream `main` branch. Private builds, forks, pull requests and tags never enter the signing job. Make the first version increase after the repository is public.
 
 ## What the workflow verifies
 
 [CI](../.github/workflows/ci.yml) passes the tested package to the release job by artifact ID. It checks repository visibility, refuses existing tags or drafts, verifies the checksums, signs `SHA256SUMS` with Cosign using GitHub OIDC and runs the installer's verification mode before upload. Only this job has token issuance and release write permissions.
 
-Sigstore uses a short-lived certificate for the workflow identity and records the signing event in its public transparency log. No long-lived signing key or passphrase is needed. Keep the certificate identity in [the installer](../docs/install.sh) and [verification instructions](../README.md#verify-a-download) in sync with the upstream repository, branch and workflow path.
+Sigstore uses a short-lived certificate for the workflow identity and records the signing event in its public transparency log. No long-lived signing key or passphrase is needed. Keep the certificate identity in [the installer](../docs/install.sh) and [verification instructions](../GUIDE.md#verify-a-download) in sync with the upstream repository, branch and workflow path.
 
 The draft contains five files. Check for `install.sh`, `SHA256SUMS`, `SHA256SUMS.sigstore.json`, `superpair-amd64.deb` and a versioned copy of the same package. The target is the tested commit. If a job fails, re-run it from Actions. If an upload left an incomplete draft, inspect it before retrying. The workflow never overwrites a draft or publishes automatically. Published tags and assets are immutable. Correct mistakes with a higher version.
 

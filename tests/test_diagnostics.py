@@ -38,7 +38,7 @@ class Diagnostics(unittest.TestCase):
 
     def keys_on_disk(self):
         ws.state_dir().mkdir(parents=True)
-        for item in ("ssh.conf", "known_hosts", "dev", "ops"):
+        for item in ("ssh.conf", "known_hosts", "superpair", "ops"):
             (ws.state_dir() / item).touch(mode=0o600)
 
     def test_software_rendering_is_healthy_without_a_gpu(self):
@@ -58,7 +58,7 @@ class Diagnostics(unittest.TestCase):
         self.assertIn("spair -m lab paths", details()["credentials"])
         state = ws.state_dir("lab")
         state.mkdir(parents=True)
-        for item in ("ssh.conf", "known_hosts", "dev", "ops", "pending-install"):
+        for item in ("ssh.conf", "known_hosts", "superpair", "ops", "pending-install"):
             (state / item).touch(mode=0o600)
         self.ssh.return_value = "connected\n"
         self.assertIn("spair -m lab setup", details()["setup"])
@@ -103,6 +103,10 @@ class Diagnostics(unittest.TestCase):
         checks = self.keys()
         self.assertEqual(checks["agents"], "warning")
         self.assertEqual(checks["free"], "warning")
+        self.assertEqual(checks["spice"], "warning")
+        self.assertIn("spice-vdagentd.socket", self.ssh.call_args.kwargs["data"])
+        self.ssh.return_value += "spice\n"
+        self.assertEqual(self.keys()["spice"], "ok")
         self.assertNotIn("sudo", self.ssh.call_args.args[0][-1])
         self.ssh.return_value += "agy\n"
         self.assertEqual(self.keys()["agents"], "warning")

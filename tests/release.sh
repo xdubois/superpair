@@ -8,7 +8,7 @@ mkdir "$tmp"/{bin,repo,home}
 export HOME="$tmp/home" PATH="$tmp/bin:/usr/bin:/bin" GIT_CONFIG_NOSYSTEM=1
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_CONFIG_GLOBAL
 unset GH_TOKEN GITHUB_TOKEN ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
-cp -r LICENSE README.md ai assets guest locale packaging scripts src templates docs "$tmp/repo/"
+cp -r LICENSE README.md GUIDE.md ai assets guest locale packaging scripts src templates docs "$tmp/repo/"
 /usr/bin/python3 - "$tmp" <<'PY'
 from pathlib import Path
 import sys
@@ -40,9 +40,15 @@ case "$1 $2" in
     "api --paginate") echo "${EXISTING_DRAFT:-}" ;;
     "release create")
         [[ $3 == "$TAG" && $4 == --repo && $5 == "$GITHUB_REPOSITORY" &&
-           $6 == --target && $7 == "$GITHUB_SHA" && $8 == --draft && $9 == --generate-notes ]]
-        shift 9
-        if [[ $TAG == *-rc* ]]; then [[ $1 == --prerelease ]]; shift; fi
+           $6 == --target && $7 == "$GITHUB_SHA" && $8 == --draft ]]
+        shift 8
+        if [[ $TAG == v1.0.0 ]]; then
+            [[ $1 == --notes && $2 == *SuperPair* ]]
+            shift 2
+        else
+            [[ $1 == --generate-notes ]]
+            shift
+        fi
         [[ $# == 5 ]]
         for asset; do [[ -s $asset ]]; done
         echo "$TAG" >> "$HOME/drafts"
@@ -67,20 +73,29 @@ expect_failure() {
     if "$@"; then echo "Unexpected success: $*" >&2; exit 1; fi
 }
 
+expect_conflict() {
+    # Assert the real workflow error without sending a false annotation to Actions.
+    expect_failure step preflight > "$tmp/conflict"
+    grep -Fxq "::error::$TAG already has a tag, release or draft." "$tmp/conflict"
+}
+
 cd "$tmp/repo"
 git init -q -b main
-sed -i 's/^Version:.*/Version: 1.0.0/' packaging/control
+sed -i 's/^Version:.*/Version: 0.9.0/' packaging/control
 git add packaging/control
 git -c user.name=Fixture -c user.email=test@example.invalid commit -qm 'Previous version'
 BEFORE=$(git rev-parse HEAD)
 export BEFORE GITHUB_OUTPUT="$tmp/outputs" GITHUB_REPOSITORY=xdubois/superpair
 step version
 test ! -s "$GITHUB_OUTPUT"
-sed -i 's/^Version:.*/Version: 0.9.0/' packaging/control
+sed -i 's/^Version:.*/Version: 0.8.0/' packaging/control
 expect_failure step version
-for version in '1.1.0~rc1' '1.1.0'; do
+sed -i 's/^Version:.*/Version: 1.0.0-test/' packaging/control
+expect_failure ./scripts/prepare-release.sh
+TAG=v1.0.0-test expect_failure step preflight
+for version in '1.0.0' '1.1.0'; do
     sed -i "s/^Version:.*/Version: $version/" packaging/control
-    export TAG="v${version/\~/-}"
+    export TAG="v$version"
     : > "$GITHUB_OUTPUT"
     step version
     grep -Fxq "tag=$TAG" "$GITHUB_OUTPUT"
@@ -89,8 +104,8 @@ for version in '1.1.0~rc1' '1.1.0'; do
     GITHUB_SHA=$(git rev-parse HEAD)
     export GITHUB_SHA
     VISIBILITY=private expect_failure step preflight
-    TAG_REF="refs/tags/$TAG" expect_failure step preflight
-    EXISTING_DRAFT="$TAG" expect_failure step preflight
+    TAG_REF="refs/tags/$TAG" expect_conflict
+    EXISTING_DRAFT="$TAG" expect_conflict
     step preflight
     ./scripts/build-deb.sh
     ./scripts/prepare-release.sh
@@ -106,5 +121,5 @@ for version in '1.1.0~rc1' '1.1.0'; do
     )
     BEFORE=$GITHUB_SHA
 done
-test "$(cat "$HOME/drafts")" = $'v1.1.0-rc1\nv1.1.0'
+test "$(cat "$HOME/drafts")" = $'v1.0.0\nv1.1.0'
 echo 'Release checks passed.'

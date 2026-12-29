@@ -6,8 +6,8 @@ testdir=$(mktemp -d)
 export HOME=$testdir/home
 trap 'rm -rf -- "$testdir"' EXIT
 mkdir -m 700 "$HOME" "$testdir/bin" "$testdir/docs"
-cp -r LICENSE README.md ai assets guest locale packaging scripts src templates install.sh "$testdir/"
-cp docs/install.sh "$testdir/docs/"
+cp -r LICENSE README.md GUIDE.md ai assets guest locale packaging scripts src templates install.sh "$testdir/"
+cp -r docs/install.sh docs/assets "$testdir/docs/"
 cd "$testdir"
 sed -i 's|/usr/bin/spair doctor|test-spair doctor|' docs/install.sh
 ./scripts/build-deb.sh
@@ -19,7 +19,8 @@ installer=$ASSETS/install.sh
 # Minimal Ubuntu containers can exclude /usr/share/doc during installation.
 # Check every README target in the actual release archive.
 dpkg-deb --extract "$ASSETS/superpair-amd64.deb" extracted
-for file in docs/install.sh packaging/control guest/packages.yml assets/launcher.png assets/new-machine.png LICENSE; do
+for file in GUIDE.md docs/assets/social.png docs/install.sh packaging/control \
+            guest/packages.yml assets/launcher.png assets/new-machine.png LICENSE; do
     test -r "extracted/usr/share/doc/superpair/$file"
 done
 # Require the exact issuer, workflow and branch. A digest stands in for the test bundle.

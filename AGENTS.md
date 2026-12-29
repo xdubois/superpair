@@ -3,7 +3,7 @@
 SuperPair gives developers a persistent Ubuntu 26.04 GNOME desktop for coding
 agents, editors and browsers inside a local KVM guest. Keep the first run simple.
 One **Ubuntu Dev** template lets users choose tools and access at creation time.
-The [README](README.md) covers installation, first use and troubleshooting.
+The [README](README.md) covers first use. See the [user guide](GUIDE.md) for troubleshooting.
 
 ## Start here
 
@@ -41,7 +41,7 @@ The package defines `ROOT` for shared resources outside `src/`, including templa
 guest scripts, translations, icons and packaging metadata.
 
 `new` creates, installs and selects a fresh VM. Bare `spair` opens the first-run
-wizard or enters the active guest as `dev`. `run` forwards a program and its
+wizard or enters the active guest as `superpair`. `run` forwards a program and its
 arguments to the same account. Keep user commands out of activity logs.
 `init` writes a configuration. `bootstrap` creates the VM if needed, boots it,
 runs guest setup over SSH and installs host shortcuts. `desktop` starts the VM
@@ -54,7 +54,7 @@ if needed and opens the console. Use `./ai --help-all` for advanced operations.
 | Creation | `scripts/image.sh` prepares the Ubuntu image. `provision.py` builds cloud-init data and provisions storage, networking and the domain. `workspace.py` supplies paths, SSH configuration, virsh helpers and XML definitions. |
 | Boot and console | `graphics.py` selects a DRM render node on cold start. `remote.py` handles pending disk growth and mounts over SSH. `virt-manager` displays the local SPICE console. `login.py` handles confirmed password entry at the greeter. |
 | Guest setup | `remote.py` deploys `guest/` to `/usr/local/lib/aibox` and runs setup in order. `guest/post-install.sh` manages the update timer. `guest/agent-list.sh` and `guest/agents.sh` select and install Codex, Claude Code, Vibe, OpenCode and Antigravity CLI (selection `gemini`, command `agy`). |
-| Software sources | [guest/packages.yml](guest/packages.yml) defines guest packages, repositories, signing fingerprints and tool versions. `packages.py` validates it before `remote.py` sends a root-owned JSON copy. `guest/sources.py` installs APT packages as root and GitLab CLI as `dev`. |
+| Software sources | [guest/packages.yml](guest/packages.yml) defines guest packages, repositories, signing fingerprints and tool versions. `packages.py` validates it before `remote.py` sends a root-owned JSON copy. `guest/sources.py` installs APT packages as root and GitLab CLI as `superpair`. |
 | Diagnostics | `diagnostics.py` runs checks and reads log sources. `ui_diagnostics.py` consumes the same CLI JSON in a worker. `activity.py` records limited events in `~/.local/share/ai-workspace/logs/<name>.log`. Never record raw shell output or command arguments. |
 | Distribution | `install.py` manages desktop and SSH integration. `packaging/control` supplies version, homepage and dependencies. Add new host modules to the explicit file list in `scripts/build-deb.sh`. |
 
@@ -80,7 +80,7 @@ editing separately. Avoid legacy profile or VM compatibility code unless request
   fall back to plain VirtIO video. A pinned GPU must fail visibly. The explicit
   `--no-3d` option sets `graphics.acceleration: false` with `graphics.gpu: auto`.
   Keep the console local and check the actual running renderer before probing 3D.
-- By default `dev` has no sudo. Only the explicit creation option
+- By default `superpair` has no sudo. Only the explicit creation option
   `security.dev_sudo` (`init --dev-sudo`) gives agents passwordless sudo inside
   the guest. Keep the cloud-init policy consistent with libvirt metadata and
   check effective permissions in `guest/check.sh`. Keep root login disabled.
@@ -115,8 +115,8 @@ placeholders. Run `./scripts/translations.py --update`, edit `po/fr.po`, run
 smoke test uses a private Broadway display and a simulated VM in both languages.
 
 For live checks, `./ai --machine NAME check` can start the guest.
-`/usr/bin/python3 tests/live.py` specifically expects the running default
-`ai-workspace` machine with its original settings and no shared folders.
+`/usr/bin/python3 tests/live.py --machine NAME` expects a running, fully configured
+guest without shared folders. The default name is `ai-workspace`.
 Guest scripts run inside the VM only.
 
 For catalog changes, run `./scripts/check-sources.py --online` from the checkout.
@@ -126,23 +126,16 @@ with the publisher before changing the catalog and host validation.
 Keep Firefox as the desktop browser. Chromium belongs to Playwright only.
 Setup and scheduled updates resolve stable `glab` releases directly from GitLab
 and check the publisher's SHA-256 before replacing the binary.
-Ubuntu provides `rustup`. Setup installs stable Rust and Cargo as `dev` and the
+Ubuntu provides `rustup`. Setup installs stable Rust and Cargo as `superpair` and the
 timer updates the installed stable toolchain. Keep the Bash hook above Ubuntu's
 non-interactive return so SSH commands can use `fnm` and Cargo-installed tools.
 
 ## Handoff
 
-RC10 supports Debian-based amd64 hosts. Ubuntu 26.04 is the guest image.
-The CI matrix installs the package and checks GTK, the CLI and XML without a live guest.
+SuperPair supports Debian-based amd64 hosts and Ubuntu 26.04 guests.
+CI tests the package, GTK, the CLI and XML without a live guest.
 Use `update.sh NAME` only for development when you intend to reconfigure that guest.
-
-RC8 adds the guest package catalog and GitLab CLI. Test a clean installation
-on a disposable guest after changing the catalog or the APT preferences.
-RC7 introduced diagnostics, Google Antigravity CLI, administrator mode and shorter
-GTK forms. The app and CLI use the same diagnostics. GTK tests cover English
-and French. Live checks on the standard VM returned healthy and both system
-and guest log sources were readable. The Antigravity download, verification
-and installation ran in a temporary home. Recheck current state before changes.
+Test a clean installation on a disposable guest after changing the catalog or APT preferences.
 
 Next validation on a disposable guest should cover `init --dev-sudo --agents gemini`
 followed by `bootstrap --new-only`, `check` and the guest launcher. Cloud-init and
@@ -167,4 +160,4 @@ For a release, increase `Version` in `packaging/control` through a PR. After
 merge on public main, the CI workflow signs the manifest with keyless Cosign
 and creates a draft. Keep signing and write permissions out of tests and PRs.
 Changing the workflow path or upstream requires updating the pinned identity
-in the installer and README. Leave **Publish release** to the maintainer.
+in the installer and user guide. Leave **Publish release** to the maintainer.

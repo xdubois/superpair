@@ -137,7 +137,7 @@ class Window(ui.ApplicationWindow):
                                lambda: self.sheet(Diagnostics))
         body.append(manage)
         access = Adw.PreferencesGroup()
-        self.password = row(access, _("Initial password"), "view-reveal-symbolic", self.reveal, _("dev account"))
+        self.password = row(access, _("Initial password"), "view-reveal-symbolic", self.reveal, _("superpair account"))
         body.append(access)
 
         self.power = button(_("Shut down VM"), self.confirm_shutdown, "flat", "error")
@@ -290,7 +290,7 @@ class Window(ui.ApplicationWindow):
             secret = (workspace.state_dir(machine) / "desktop-password").read_text().strip()
         except OSError as exc:
             return self.error(str(exc))
-        dialog = ui.AlertDialog(heading=_("dev account"), body=_("Initial desktop password"))
+        dialog = ui.AlertDialog(heading=_("superpair account"), body=_("Initial desktop password"))
         dialog.set_extra_child(label(secret, "monospace", "title-3", selectable=True, halign=Gtk.Align.CENTER))
         dialog.add_response("close", _("Close"))
         if self.status == "running":
@@ -306,7 +306,7 @@ class Window(ui.ApplicationWindow):
                 self.message(_("Password copied. The host clipboard will clear in 30 seconds."))
             elif choice == "type":
                 confirm(self, _("Type the password in {machine}?").format(machine=machine),
-                        _("Select dev in Ubuntu and click the empty password field. "
+                        _("Select SuperPair in Ubuntu and click the empty password field. "
                           "The password goes to the focused field."),
                         _("Type password"),
                         lambda: background(lambda: login.type_password(machine, secret),
@@ -615,9 +615,9 @@ class Window(ui.ApplicationWindow):
         if self.live.get("accel3d") is False:
             subtitle = "  ·  ".join(filter(None, (subtitle, _("Software rendering"))))
         self.subtitle.set_text(subtitle)
-        self.password.set_subtitle(_("dev account · Administrator") if self.live.get("dev_sudo", False)
-                                   else _("dev account"))
-        self.terminal.set_tooltip_text(_("Open a shell as dev") if running else _("Start the VM and open a shell as dev"))
+        self.password.set_subtitle(_("superpair account · Administrator") if self.live.get("dev_sudo", False)
+                                   else _("superpair account"))
+        self.terminal.set_tooltip_text(_("Open a shell as superpair") if running else _("Start the VM and open a shell as superpair"))
         desired = self.cfg["resources"]
         cpu = self.live.get("cpu_percent")
         text = f"{self.live.get('cpu') or desired['cpu']} vCPU"

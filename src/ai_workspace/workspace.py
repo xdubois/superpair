@@ -41,7 +41,7 @@ def log_path(name):
 
 def aliases(name=NAME):
     stem = "ai" if name == NAME else "ai-" + config.valid_name(name)
-    return {stem: "dev", stem + "-admin": "ops"}
+    return {stem: "superpair", stem + "-admin": "ops"}
 
 
 def pool_path(name):

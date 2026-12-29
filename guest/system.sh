@@ -11,12 +11,12 @@ PasswordAuthentication no
 KbdInteractiveAuthentication no
 AllowAgentForwarding no
 X11Forwarding no
-AllowUsers dev ops
+AllowUsers superpair ops
 SSHD
 sshd -t
 systemctl reload ssh
-install -d -o dev -g dev -m 700 /home/dev/projects
-loginctl enable-linger dev
+install -d -o superpair -g superpair -m 700 /home/superpair/projects
+loginctl enable-linger superpair
 cat >/etc/apt/apt.conf.d/51aibox-security <<'SECURITY'
 APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";

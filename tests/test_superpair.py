@@ -89,7 +89,9 @@ class SuperPair(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()) as output, self.assertRaises(SystemExit) as exit:
                 cli.arguments([flag])
             self.assertEqual(exit.exception.code, 0)
-            self.assertIn("    shell ", output.getvalue())
+            for name in ("shell", "start", "doctor", "logs"):
+                self.assertEqual(f"\n    {name} " in output.getvalue(), advanced)
+            self.assertIn("spair doctor", " ".join(output.getvalue().split()))
             self.assertNotIn("(ssh)", output.getvalue())
             self.assertIn("    update ", output.getvalue())
             self.assertEqual("bootstrap" in output.getvalue(), advanced)
