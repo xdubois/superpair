@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <title>SuperPair — Buddies</title>
+  <defs>
+    <linearGradient id="tile" x2=".55" y2="1">
+      <stop stop-color="#9571ff"/><stop offset="1" stop-color="#6034ed"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="10" width="112" height="112" rx="29" fill="#382396"/>
+  <rect x="8" y="6" width="112" height="111" rx="29" fill="url(#tile)"/>
+  <g stroke="#211742" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="rotate(-8 46 52)">
+      <path fill="#fffaf6" d="M33 30h27q12 0 12 12v19q0 12-12 12H44L30 83V72Q20 70 20 60V43q0-13 13-13Z"/>
+      <path d="M33 45v6m15-6v6" stroke-width="6"/>
+      <path d="M36 58q4 5 9 0" fill="none" stroke-width="3.5"/>
+    </g>
+    <g transform="rotate(7 81 73)">
+      <path fill="#baff66" d="M66 50h30q12 0 12 12v19q0 10-10 12v11L83 94H66Q54 94 54 82V62q0-12 12-12Z"/>
+      <path d="m68 64 9 8-9 8m17 0h9" fill="none" stroke-width="6"/>
+    </g>
+  </g>
+  <path d="M91 18Q92 30 104 31 92 33 91 44 89 33 78 31 89 30 91 18Z" fill="#ffdf67"/>
+</svg>
