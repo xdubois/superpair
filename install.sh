@@ -2,9 +2,8 @@
 # Install the desktop app on the host. VM setup stays in SuperPair.
 set -euo pipefail
 
-# Public OpenPGP key for the private RC9 preview. Rotate before the next tag.
-# gpg --export FINGERPRINT | base64 -w0
-release_key=mDMEazLfUBYJKwYBBAHaRw8BAQdAtwUp7CiAyxByu3zcirEqsBoPWLnQmClP4eHjLgw/ELy0OkFJIFdvcmtzcGFjZSBSQzkgcHJpdmF0ZSBwcmV2aWV3IChzaW5nbGUgcmVsZWFzZSB0ZXN0IGtleSmIkAQTFgoAOBYhBIXuWymhJtGnfAyjoyQ+W6quu0xVBQJrMt9QAhsDBQsJCAcCBhUKCQgLAgQWAgMBAh4BAheAAAoJECQ+W6quu0xVAzEA/3oAiRP1aFppFz/+Qk4G0EkvV8Cf0ufaf/HnCRw3gHofAP9Qx1LDlYH865mMznQvZQgxXPvvseMCFcvGoE71WvXRCQ==
+# Pinned public OpenPGP certificate, set by scripts/release-key.sh.
+release_key=
 releases=https://github.com/xdubois/ai-workspace/releases
 asset=superpair-amd64.deb
 
@@ -26,6 +25,7 @@ HELP
 
 signed_package() {
     local file
+    [[ -n $release_key ]] || fail "No release key configured. Use a signed release installer."
     command -v gpgv >/dev/null || fail "Install the verifier first with sudo apt install gpgv."
     for file in SHA256SUMS SHA256SUMS.asc "$asset"; do
         if [[ $mode == download ]]; then

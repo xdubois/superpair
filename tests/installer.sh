@@ -3,15 +3,18 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 testdir=$(mktemp -d)
-export GNUPGHOME=$testdir/gnupg HOME=$testdir/home
+export HOME=$testdir/home
+export GNUPGHOME="$HOME/.local/share/superpair/release-gnupg"
 trap 'gpgconf --kill gpg-agent || true; rm -rf -- "$testdir"' EXIT
-mkdir -m 700 "$GNUPGHOME" "$HOME" "$testdir/bin"
+mkdir -pm 700 "$GNUPGHOME" "$testdir/bin" "$testdir/docs"
 cp -r LICENSE README.md ai assets guest locale packaging scripts src templates install.sh "$testdir/"
 cd "$testdir"
 gpg --batch --pinentry-mode loopback --passphrase '' \
     --quick-generate-key 'SuperPair fixture' ed25519 sign 0
 key=$(gpg --export | base64 -w0)
 sed -i "s|^release_key=.*|release_key=$key|; s|/usr/bin/spair doctor|test-spair doctor|" install.sh
+cp install.sh docs/install.sh
+gpg --armor --export > docs/superpair.asc
 tag="v$(awk '/^Version: / {sub(/~/, "-"); print $2}' packaging/control)"
 if ./scripts/prepare-release.sh v0.0.0-invalid; then exit 1; fi
 ./scripts/prepare-release.sh "$tag"
@@ -35,7 +38,7 @@ echo "${CURRENT:-}"
 STUB
 cat > bin/curl <<'STUB'
 #!/bin/bash
-if [[ $1 == -fsSL && $2 == https://github.com/xdubois/ai-workspace/releases/latest/download/install.sh ]]; then
+if [[ $1 == -fsSL && $2 == https://superpair.dev/install.sh ]]; then
     cat "$ASSETS/install.sh"
     exit
 fi

@@ -11,10 +11,10 @@ Start Claude Code from your terminal. Open the same files in VS Code and preview
 Run the Bash installer as your regular user on the host.
 
 ```bash
-curl -fsSL https://github.com/xdubois/ai-workspace/releases/latest/download/install.sh | bash
+curl -fsSL https://superpair.dev/install.sh | bash
 ```
 
-The script downloads the latest stable package, verifies its signed checksum and uses APT to install SuperPair and its dependencies. Only APT needs sudo.
+The script downloads the latest stable package, verifies its signed checksum and uses APT to install SuperPair and its dependencies. Only APT needs sudo. You can also [verify the installer before running it](#verify-a-download).
 
 <br clear="right">
 
@@ -172,7 +172,22 @@ The VM keeps existing OpenCode and Antigravity conversations and sessions alread
 
 ## Verify a download
 
-Download `install.sh`, `superpair-amd64.deb`, `SHA256SUMS` and `SHA256SUMS.asc` from the same [release](https://github.com/xdubois/ai-workspace/releases). In that directory, run `bash install.sh --verify` to check the signature and checksum, or `bash install.sh --local` to verify, install and run diagnostics.
+The quick install command trusts the website to deliver the installer. For an independent check, download `install.sh`, `superpair-amd64.deb`, `SHA256SUMS` and `SHA256SUMS.asc` from one [GitHub release](https://github.com/xdubois/ai-workspace/releases). In a clean directory with these files and a trusted copy of `superpair.asc`, use GnuPG to inspect the key.
+
+```bash
+gpg --show-keys --fingerprint superpair.asc
+```
+
+Check that there is exactly one key and that its full fingerprint matches one you obtained independently from the maintainer. Keep that public key for future releases. If the fingerprint matches, verify the signature and files **before** running the installer.
+
+```bash
+gpg --dearmor --output superpair.gpg superpair.asc &&
+gpgv --keyring "$PWD/superpair.gpg" SHA256SUMS.asc SHA256SUMS &&
+sha256sum --check --strict --ignore-missing SHA256SUMS &&
+bash install.sh --local
+```
+
+Use `bash install.sh --verify` to check the package alone with an already trusted installer. It leaves the host unchanged.
 
 ## Update or uninstall
 
