@@ -79,7 +79,7 @@ class UpdateChecks(unittest.TestCase):
             dict(name="vibe", enabled=True, version=None),
             dict(name="opencode", enabled=True, version="2.2.2"),
             dict(name="gemini", enabled=True, version="1.2.3"),
-            dict(name="chatgpt", enabled=True, version="1:2.0~rc1-1"),
+            dict(name="chatgpt", enabled=True, version="1:2.0~test1-1"),
             dict(name="claude-desktop", enabled=True, version="3.0-2"),
         ]
         data = dict(codex="1.10.0", claude="2.0.0", opencode="2.1.1", gemini="x\n9.0.0",

@@ -297,7 +297,7 @@ class GitLabTests(unittest.TestCase):
         self.assertEqual(read.call_args_list[1].args, (base + "checksums.txt",))
 
     def test_unexpected_release_or_checksum(self):
-        for change, sums in [({"tag_name": "v1.2.3-rc1"}, self.sums),
+        for change, sums in [({"tag_name": "v1.2.3-test"}, self.sums),
                              ({"upcoming_release": True}, self.sums),
                              ({"assets": {"links": []}}, self.sums),
                              ({}, self.sums * 2), ({}, b"")]:
