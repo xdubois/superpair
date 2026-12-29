@@ -274,6 +274,7 @@ def check():
             dialog.force_close()
             spin()
             agent = open_sheet(Agents)
+            assert execute.call_args.args[0][-4:] == ["agents", "list", "--json", "--check-updates"]
             assert agent.agents["codex"].get_subtitle() == "1.2.3"
             assert agent.agents["chatgpt"].get_subtitle() == "26.1218.1"
             assert agent.agents["claude-desktop"].get_subtitle() == _("Not installed")
@@ -281,6 +282,15 @@ def check():
             assert agent.agents["gemini"].get_title() == "Antigravity CLI"
             agent.versions([dict(name="gemini", version=None, installed=True)])
             assert agent.agents["gemini"].get_subtitle() == _("Version unavailable")
+            agent.versions([dict(name="codex", enabled=True, version="1.2.3", latest="1.3.0",
+                                 update_available=True),
+                            dict(name="claude", enabled=True, version="2.1.3", latest=None,
+                                 update_available=None)])
+            assert "1.2.3 → 1.3.0" in agent.agents["codex"].get_subtitle()
+            assert _("Update check unavailable") in agent.agents["claude"].get_subtitle()
+            agent.refresh.emit("clicked")
+            spin()
+            assert agent.refresh.get_sensitive() and agent.agents["codex"].get_subtitle() == "1.2.3"
             assert len(agent.updates) == 8 and agent.update_all.get_sensitive()
             agent.agents["codex"].set_active(False)
             assert not agent.update_all.get_sensitive()
@@ -291,6 +301,9 @@ def check():
             dialog = window.get_visible_dialog()
             dialog.emit("response", "yes")
             assert command.call_args.args[0] == ["agents", "update", "codex"]
+            with patch.object(window, "sheet") as reopened:
+                command.call_args.kwargs["then"]()
+                reopened.assert_called_once_with(Agents, True)
             dialog.force_close()
             agent.force_close()
             spin()
@@ -517,6 +530,17 @@ def check():
                 assert window.choose.get_popover() is None
 
             assert window.add_machine.get_tooltip_text() == ("Nouvelle machine" if fr else "New machine")
+            previous = config.active_name()
+            window.choose.popup()
+            spin()
+            add = window.choose.get_popover().get_child().get_last_child()
+            assert add.get_child().get_label() == _("New machine…")
+            add.emit("clicked")
+            spin()
+            creation = window.get_visible_dialog()
+            assert isinstance(creation, NewMachine) and config.active_name() == previous
+            creation.force_close()
+            spin()
             create = open_sheet(NewMachine)
             assert all(w.get_active() for w in create.switches.values())
             assert not create.dev_sudo.get_active()

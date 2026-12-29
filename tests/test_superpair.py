@@ -93,6 +93,41 @@ class SuperPair(unittest.TestCase):
             self.assertEqual("bootstrap" in output.getvalue(), advanced)
             self.assertEqual("history" in output.getvalue(), advanced)
 
+    def test_logo_only_on_interactive_top_level_help(self):
+        for tty, args, expect in ((True, ["-h"], True), (True, ["--help-all"], True),
+                                  (False, ["--help"], False), (True, ["agents", "--help"], False)):
+            with contextlib.redirect_stdout(io.StringIO()) as out, patch.object(out, "isatty", return_value=tty), \
+                    patch.dict(os.environ, COLUMNS="80", NO_COLOR="1"), self.assertRaises(SystemExit):
+                cli.arguments(args)
+            self.assertEqual("/\\___/\\" in out.getvalue(), expect)
+            self.assertNotIn("\033[", out.getvalue())
+
+    def test_new_requires_another_name_after_first_creation(self):
+        config.save(config.from_template(name="existing"))
+        with patch.object(provision, "create") as create, self.assertRaisesRegex(ValueError, "spair new"):
+            cli.main(["new"])
+        create.assert_not_called()
+
+    def test_interrupt_leaves_settings_and_reports_target(self):
+        with patch.object(provision, "create", side_effect=KeyboardInterrupt), \
+                contextlib.redirect_stderr(io.StringIO()) as error:
+            self.assertEqual(cli.main(["new", "lab"]), 130)
+        self.assertIn("spair -m lab doctor", error.getvalue())
+        self.assertTrue(config.path("lab").exists())
+        self.assertNotIn("Traceback", error.getvalue())
+
+    def test_entrypoint_does_not_expose_commands_or_tracebacks(self):
+        for error in (KeyboardInterrupt(), subprocess.CalledProcessError(1, ["ssh", "private-data"]),
+                      subprocess.TimeoutExpired("private-data", 10), KeyError("private-data")):
+            with patch.object(cli, "main", side_effect=error), contextlib.redirect_stderr(io.StringIO()) as err, \
+                    self.assertRaises(SystemExit) as result:
+                cli.entrypoint()
+            message = err.getvalue() + str(result.exception.code)
+            self.assertNotIn("Traceback", message)
+            self.assertNotIn("private-data", message)
+            if isinstance(error, KeyboardInterrupt):
+                self.assertEqual(result.exception.code, 130)
+
     def test_guest_argv_is_literal_even_with_ssh_and_bash(self):
         work = self.home / "demo's folder"
         work.mkdir()

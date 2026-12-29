@@ -490,7 +490,7 @@ class Shares(Editor):
 
 
 class Agents(Editor):
-    def __init__(self, owner):
+    def __init__(self, owner, just_updated=False):
         super().__init__(owner, _("Software and updates"))
         software_styles(self.get_display())
         self.body.add_css_class("software-settings")
@@ -517,14 +517,10 @@ class Agents(Editor):
                     widget.add_prefix(update)
                 self.agents[key] = widget
                 group.add(widget)
-        if owner.status == "running":
-            argv = owner.cli("agents", "list", "--json")
-
-            def read():
-                command = subprocess.run(argv, text=True, capture_output=True, check=True, timeout=280)
-                return json.loads(command.stdout)
-
-            background(read, self.versions, lambda _error: self.fail(_("Versions unavailable. Check the SSH connection.")))
+        if owner.status == "running" or just_updated:
+            self.refresh = icon_button("view-refresh-symbolic", _("Check for updates"), self.check_versions)
+            self.header.pack_start(self.refresh)
+            self.check_versions()
 
         group = self.group()
         self.period = update_field(self.original["updates"], _("Automatic updates"))
@@ -533,7 +529,7 @@ class Agents(Editor):
         if owner.status == "missing":
             self.action(_("Save"), self.submit, True)
         else:
-            if owner.status != "running":
+            if owner.status != "running" and not just_updated:
                 self.body.append(label(_("These actions start the VM."), "dim-label", "caption"))
             self.update_all = self.action(_("Update selected tools"), self.update)
             self.period.connect("notify::selected", self.refresh_updates)
@@ -546,11 +542,49 @@ class Agents(Editor):
             button.set_sensitive(clean and self.agents[key].get_active())
         self.update_all.set_sensitive(clean and any(self.original["agents"].values()))
 
+    def check_versions(self):
+        self.refresh.set_sensitive(False)
+        self.error.set_visible(False)
+        self.header.set_title_widget(Adw.WindowTitle(title=self.get_title(), subtitle=_("Checking for updates…")))
+        argv = self.owner.cli("agents", "list", "--json", "--check-updates")
+
+        def read():
+            result = subprocess.run(argv, text=True, capture_output=True, check=True, timeout=175)
+            return json.loads(result.stdout)
+
+        def done(entries):
+            self.refresh.set_sensitive(True)
+            self.header.set_title_widget(Adw.WindowTitle(title=self.get_title()))
+            if entries is None:
+                self.fail(_("Versions unavailable. Check the SSH connection."))
+            else:
+                self.versions(entries)
+
+        background(read, done, lambda _error: done(None))
+
     def versions(self, versions):
         for entry in versions:
-            if entry["name"] in self.agents:
-                missing = _("Version unavailable") if entry.get("installed") else _("Not installed")
-                self.agents[entry["name"]].set_subtitle(entry.get("version") or missing)
+            key = entry["name"]
+            if key not in self.agents:
+                continue
+            widget = self.agents[key]
+            current = entry.get("version")
+            missing = _("Version unavailable") if entry.get("installed") else _("Not installed")
+            text = current or missing
+            widget.remove_css_class("accent")
+            if current and entry.get("enabled") and "update_available" in entry:
+                if entry["update_available"]:
+                    text = _("{current} → {latest} · Update available").format(
+                        current=current, latest=entry["latest"])
+                    widget.add_css_class("accent")
+                elif entry["update_available"] is None:
+                    text += " · " + _("Update check unavailable")
+                elif key in config.DESKTOP_APPS:
+                    text += " · " + _("No update in APT cache")
+                else:
+                    text += " · " + _("Up to date")
+            widget.set_tooltip_text(text)
+            widget.set_subtitle(text)
 
     def read_form(self):
         cfg = deepcopy(self.original)
@@ -565,7 +599,8 @@ class Agents(Editor):
 
         def execute():
             self.close()
-            self.owner.command(["agents", "update", *targets], _("Update complete"))
+            self.owner.command(["agents", "update", *targets], _("Update complete"),
+                               then=lambda: self.owner.sheet(Agents, True))
         confirm(self, heading, _("Install the latest version?") if agent else
                 _("Install the latest versions of all selected agents and apps?"), _("Update"), execute)
 

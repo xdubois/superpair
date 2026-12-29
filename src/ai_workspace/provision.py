@@ -6,6 +6,7 @@ from pathlib import Path
 import secrets
 import shutil
 import subprocess
+import sys
 import tempfile
 import uuid
 
@@ -17,7 +18,13 @@ from .workspace import (ROOT, aliases, pool_path, state_dir, start, ssh_config, 
 
 
 def run(*args, **kwargs):
-    subprocess.run(args, check=True, **kwargs)
+    subprocess.run(args, check=True, capture_output=True, **kwargs)
+
+
+def progress(title):
+    activity.stage(title)
+    if sys.stderr.isatty():
+        print(f"→ {title}", file=sys.stderr, flush=True)
 
 
 def cloud_data(keys, password_hash, cfg=None):
@@ -108,14 +115,17 @@ def create(cfg):
     config.validate(cfg)
     name = cfg["name"]
     state = state_dir(name)
-    activity.stage(_("Checking host requirements"))
+    progress(_("Checking host requirements"))
     preflight(cfg)
     node = graphics.preferred_node(cfg)
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp)
         templates(directory, cfg, node)
-        activity.stage(_("Preparing Ubuntu image"))
-        base = subprocess.check_output([ROOT / "scripts/image.sh"], text=True).strip()
+        progress(_("Preparing Ubuntu image"))
+        try:
+            base = subprocess.check_output([ROOT / "scripts/image.sh"], text=True, stderr=subprocess.PIPE).strip()
+        except subprocess.CalledProcessError:
+            raise RuntimeError(_("Could not download or verify the Ubuntu image. Check your connection and retry.")) from None
         disk = directory / "system.qcow2"
         shutil.copyfile(base, disk)
         disk.chmod(0o600)
@@ -128,18 +138,19 @@ def create(cfg):
             (state / "base-image").write_text(Path(base).name + "\n")
         finally:
             os.umask(old_mask)
-        activity.stage(_("Storage"))
+        progress(_("Storage"))
         virsh("pool-define-as", name, "dir", "--target", pool_path(name))
         virsh("pool-build", name)
         virsh("pool-start", name)
         virsh("pool-autostart", name)
         upload(disk, "qcow2", cfg)
         upload(directory / "seed.iso", "raw", cfg)
-        activity.stage(_("Network"))
+        progress(_("Network"))
         virsh("net-define", str(directory / "network.xml"))
         virsh("net-start", name)
         virsh("net-autostart", name)
         virsh("nwfilter-define", str(directory / "nwfilter.xml"))
         virsh("define", str(directory / "domain.xml"), "--validate")
         (state / "pending-setup").touch(mode=0o600)
+        progress(_("Starting VM…"))
         start(name)
