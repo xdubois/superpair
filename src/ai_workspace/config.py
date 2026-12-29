@@ -60,7 +60,7 @@ def active_name():
     return valid_name(active.read_text().strip()) if active.exists() else DEFAULT_NAME
 
 
-def write_private(file, text):
+def write_private(file, text, *, new=False):
     file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(mode="w", encoding="utf8", dir=file.parent, delete=False) as out:
         tmp = Path(out.name)
@@ -68,7 +68,11 @@ def write_private(file, text):
             out.write(text)
             out.flush()
             os.fsync(out.fileno())
-            os.replace(tmp, file)
+            if new:
+                # Publish the complete file only if the name is still unused.
+                os.link(tmp, file)
+            else:
+                os.replace(tmp, file)
         finally:
             tmp.unlink(missing_ok=True)
 
@@ -230,7 +234,8 @@ def load(name=DEFAULT_NAME):
 
 
 def _networks(exclude):
-    return [load(name)["network"] for name in machine_names() if name != exclude]
+    # The unsaved default template does not own the network of a renamed draft.
+    return [load(name)["network"] for name in configured_names() if name != exclude]
 
 
 def from_template(template=DEFAULT_TEMPLATE, name=DEFAULT_NAME):
@@ -270,5 +275,5 @@ def save(cfg, *, new=False):
         if any(n["mac"] == net["mac"] or n["gateway"] == net["gateway"]
                for n in _networks(cfg["name"])):
             raise ValueError(_("Another machine already uses this subnet or MAC address."))
-        write_private(file, text)
+        write_private(file, text, new=new)
     return file

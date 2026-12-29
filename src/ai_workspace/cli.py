@@ -103,6 +103,8 @@ def arguments(argv):
                                         "shortcuts"))
     bootstrap.add_argument("--new-only", action="store_true",
                            help=_("stop if a VM with this name already exists"))
+    advanced("rename", _("rename a saved machine before creating the VM")).add_argument(
+        "new_name", metavar=_("NEW_NAME"))
     gpu = advanced("gpu", _("view or select the GPU for 3D rendering")).add_subparsers(
         dest="op", required=True)
     command(gpu, "list", _("list host GPUs and the saved selection"))
@@ -280,6 +282,9 @@ def main(argv=None):
 
 
 def execute(name, action, args):
+    if action == "rename":
+        provision.rename_draft(name, args.new_name)
+        return print(_("Machine renamed to {name}").format(name=args.new_name))
     if action == "history":
         return history.cli(name, args)
     if action in ("doctor", "logs"):

@@ -67,7 +67,7 @@ def locations(name):
 
 
 def virsh(*args, check=True):
-    query = args[0] in ("list", "net-list", "pool-list", "domstate", "dumpxml", "domblkinfo", "domstats")
+    query = args[0] in ("list", "net-list", "pool-list", "nwfilter-list", "domstate", "dumpxml", "domblkinfo", "domstats")
     result = subprocess.run(["virsh", "-c", URI, *args], text=True,
                             env={**os.environ, "LC_ALL": "C"}, capture_output=True, timeout=10 if query else None)
     if check and result.returncode:
