@@ -1,6 +1,14 @@
 name: SuperPair
 
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Draft the exact package version on public main (e.g. 1.0.0)"
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -79,20 +87,28 @@ jobs:
           apt-get -s --no-remove --no-install-recommends install "$deb"
       - name: Stage the tested package and installer
         run: ./scripts/prepare-release.sh
-      - name: Detect a new package version on public main
+      - name: Check the requested or increased package version on public main
         id: version
         if: >-
-          github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+          (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+          github.ref == 'refs/heads/main' &&
           github.repository == 'xdubois/superpair' && github.event.repository.private == false
         env:
           BEFORE: ${{ github.event.before }}
+          REQUESTED_VERSION: ${{ inputs.version }}
         run: |
-          previous=$(git show "$BEFORE:packaging/control" | awk '/^Version: / {print $2}')
           version=$(awk '/^Version: / {print $2}' packaging/control)
-          if [[ "$previous" != "$version" ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            if [[ "$REQUESTED_VERSION" != "$version" ]]; then
+              echo "::error::Enter the exact Version from packaging/control on main."
+              exit 1
+            fi
+          else
+            previous=$(git show "$BEFORE:packaging/control" | awk '/^Version: / {print $2}')
+            if [[ "$previous" == "$version" ]]; then exit 0; fi
             dpkg --compare-versions "$version" gt "$previous"
-            echo "tag=v$version" >> "$GITHUB_OUTPUT"
           fi
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: upload
         if: steps.version.outputs.tag != ''
@@ -135,7 +151,8 @@ jobs:
   draft-release:
     needs: [offline-tests-and-package, host-compatibility]
     if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      github.ref == 'refs/heads/main' &&
       github.repository == 'xdubois/superpair' && github.event.repository.private == false &&
       needs.offline-tests-and-package.outputs.tag != '' && needs.offline-tests-and-package.outputs.artifact != ''
     runs-on: ubuntu-26.04
@@ -155,6 +172,10 @@ jobs:
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           repo="repos/$GITHUB_REPOSITORY"
           [[ $(gh api "$repo" --jq .visibility) == public ]]
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            [[ $(gh api "$repo/commits/main" --jq .sha) == "$GITHUB_SHA" ]] ||
+              { echo "::error::main changed. Run the workflow again on main."; exit 1; }
+          fi
           refs=$(gh api "$repo/git/matching-refs/tags/$TAG" --jq '.[].ref')
           releases=$(gh api --paginate "$repo/releases?per_page=100" --jq '.[].tag_name')
           if grep -Fxq "refs/tags/$TAG" <<< "$refs" || grep -Fxq "$TAG" <<< "$releases"; then
