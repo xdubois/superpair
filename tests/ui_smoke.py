@@ -140,7 +140,7 @@ def check():
         assert isinstance(dialog, Adw.AboutDialog)
         assert dialog.get_application_name() == "SuperPair"
         assert dialog.get_version() == workspace.VERSION
-        assert dialog.get_issue_url() == "https://github.com/xdubois/ai-workspace/issues"
+        assert dialog.get_issue_url() == "https://github.com/xdubois/superpair/issues"
         dialog.force_close()
         spin()
         window.reveal()

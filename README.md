@@ -172,13 +172,13 @@ The VM keeps existing OpenCode and Antigravity conversations and sessions alread
 
 ## Verify a download
 
-The quick install command trusts the website to deliver the installer. To check both the script and the package first, download `install.sh`, `superpair-amd64.deb`, `SHA256SUMS` and `SHA256SUMS.sigstore.json` from the same [GitHub release](https://github.com/xdubois/ai-workspace/releases) into a clean directory.
+The quick install command trusts the website to deliver the installer. To check both the script and the package first, download `install.sh`, `superpair-amd64.deb`, `SHA256SUMS` and `SHA256SUMS.sigstore.json` from the same [GitHub release](https://github.com/xdubois/superpair/releases) into a clean directory.
 
 Use Cosign 2.5 or newer (`sudo apt install cosign` on Ubuntu). These commands verify the GitHub issuer and the exact workflow on `main`, then check both downloaded files against the signed manifest.
 
 ```bash
 cosign verify-blob --bundle SHA256SUMS.sigstore.json \
-  --certificate-identity 'https://github.com/xdubois/ai-workspace/.github/workflows/ci.yml@refs/heads/main' \
+  --certificate-identity 'https://github.com/xdubois/superpair/.github/workflows/ci.yml@refs/heads/main' \
   --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' SHA256SUMS &&
 sha256sum --check --strict --ignore-missing SHA256SUMS &&
 bash install.sh --local
