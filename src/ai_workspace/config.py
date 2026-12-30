@@ -23,6 +23,10 @@ TEMPLATES = ROOT / "templates"
 CLI_AGENTS = ("codex", "claude", "vibe", "opencode", "gemini")
 DESKTOP_APPS = ("chatgpt", "claude-desktop", "antigravity-app")
 AGENTS = CLI_AGENTS + DESKTOP_APPS
+AGENT_LABELS = {"codex": "Codex CLI", "claude": "Claude Code", "vibe": "Mistral Vibe",
+                "opencode": "OpenCode", "gemini": "Antigravity CLI",
+                "chatgpt": "ChatGPT Desktop (Codex)", "claude-desktop": "Claude Desktop",
+                "antigravity-app": "Antigravity App"}
 SYSTEM = {"distribution": "ubuntu", "version": "26.04", "desktop": "gnome",
           "language": "fr_CH", "keyboard": "ch-fr"}
 LIMITS = {"cpu": (1, 256), "memory": (4, 1024), "disk": (20, 16384)}

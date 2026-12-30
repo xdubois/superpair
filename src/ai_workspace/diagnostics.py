@@ -111,6 +111,15 @@ def doctor(name):
             _("Check access to qemu:///system. {error}").format(error=str(exc)))
         return checks
     add("libvirt", _("Virtualization service"))
+    progress = activity.current_installation(name)
+    if progress:
+        index, total, title = progress
+        add("installing", _("Installation in progress"), "running",
+            _("Step {number} of {total} · {title}").format(number=index, total=total, title=title))
+        # Some guest files, services and agents are deliberately missing until
+        # setup finishes. Do not offer a concurrent recovery or sync.
+        add("guest", _("Guest checks"), "skip", _("Wait for installation to finish."))
+        return checks
     if name not in names:
         if ws.state_dir(name).exists():
             add("domain", _("Virtual machine"), "error", _("VM missing. Check libvirt before reusing its files."))

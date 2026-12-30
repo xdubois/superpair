@@ -93,8 +93,14 @@ def send(name, selected, file, mappings):
         store.require(output.tell() <= 1024)
         output.seek(0)
         result = json.load(output)
-    store.require(set(result) == set(selected))
-    for pair in result.values():
+    extras = set(result) - set(selected)
+    store.require(not extras or ("codex" in selected and
+                  extras <= {"codex_index_pending", "codex_projects_skipped"}))
+    store.require(type(result.get("codex_index_pending", False)) is bool)
+    skipped = result.get("codex_projects_skipped", 0)
+    store.require(type(skipped) is int and 0 <= skipped <= 1000)
+    for key in selected:
+        pair = result.get(key)
         store.require(isinstance(pair, list) and len(pair) == 2 and
                       all(type(n) is int and 0 <= n <= store.MAX_FILES for n in pair))
     return result
@@ -107,11 +113,14 @@ def restore(name, selected, path, mappings, local):
         store.require(stat.S_ISREG(info.st_mode) and info.st_size <= store.MAX_TOTAL)
         with zipfile.ZipFile(original) as archive:
             if local:
-                return store.restore(Path.home(), selected, archive, mappings)
+                return store.import_archive(Path.home(), selected, archive, mappings)
             home, groups = store.inspect(archive)
             with tempfile.TemporaryFile() as file:
                 with zipfile.ZipFile(file, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as subset:
-                    subset.writestr("manifest.json", json.dumps({"format": store.FORMAT, "home": home}))
+                    manifest = {"format": store.FORMAT, "home": home}
+                    if "codex" in selected and any(agent == "codex" for agent, _ in groups):
+                        manifest["codex_projects"] = store.manifest_projects(archive)
+                    subset.writestr("manifest.json", json.dumps(manifest))
                     for (agent, _sid), names in groups.items():
                         if agent in selected:
                             for member in names:
@@ -150,6 +159,8 @@ def transfer(name, args):
 
 def cli(name, args):
     result = transfer(name, args)
+    pending = result.pop("codex_index_pending", False)
+    unavailable = result.pop("codex_projects_skipped", 0)
     if not any(sum(pair) for pair in result.values()):
         print(_("No conversations found for the selected agents."))
         return
@@ -160,5 +171,11 @@ def cli(name, args):
         else:
             print(_("{agent} · imported {count} · skipped {skipped}").format(
                 agent=agent, count=count, skipped=skipped))
+    if pending:
+        print(_("Codex files were copied, but the chat or project list could not be refreshed. "
+                "Check that Codex is installed. Keep the ZIP and avoid overwriting new messages."))
+    if unavailable:
+        print(_("Skipped Codex projects with unavailable folders ({count}). "
+                "Open the folders in Codex once they are available.").format(count=unavailable))
     if result.get("gemini", [0])[0]:
         print(_("Antigravity is experimental. Restored chats may not appear in its picker."))

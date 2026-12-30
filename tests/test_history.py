@@ -1,4 +1,5 @@
 """Agent history round trips with private homes, no real profiles, accounts or SSH."""
+import asyncio
 import contextlib
 import gzip
 import hashlib
@@ -11,7 +12,7 @@ import stat
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, Mock, patch
 import uuid
 import zipfile
 
@@ -135,6 +136,135 @@ class History(unittest.TestCase):
         other.parent.mkdir()
         (self.vm / (CODEX + ".zst")).rename(other)
         self.assertEqual(store.restore(self.vm, ["codex"], archive), {"codex": [0, 1]})
+
+    def test_codex_project_and_later_settings_follow_the_most_specific_share(self):
+        from compression import zstd
+        project = str(self.home / "src/app")
+        roots = [project, str(self.home / "other"), "/unmapped"]
+        paths = {"cwd": project, "runtime_workspace_roots": roots}
+        permissions = {"writable_roots": roots}
+        rows = [
+            {"type": "session_meta", "payload": paths},
+            {"type": "turn_context", "payload": {**paths, "sandbox_policy": permissions}},
+            {"type": "event_msg", "payload": {"type": "thread_settings_applied", "thread_settings": {
+                **paths, "permission_profile": permissions}}},
+            {"type": "event_msg", "payload": {"type": "user_message", "message": project, **paths}},
+            {"type": "response_item", "payload": {"type": "custom_tool_call", **paths}},
+        ]
+        raw = b"".join((json.dumps(row) + "\n").encode() for row in rows)
+        archive_path = ".codex/archived_sessions/" + Path(CODEX).name + ".zst"
+        self.put(archive_path, zstd.compress(raw))
+        mapping = [(str(self.home), "/mnt/all"), (str(self.home / "src"), "/mnt/work")]
+        store.restore(self.vm, ["codex"], self.export(), mapping, guest=True)
+        with zstd.open(self.vm / archive_path) as f:
+            content = [json.loads(line) for line in f]
+        settings = content[2]["payload"]["thread_settings"]
+        for item in (content[0]["payload"], content[1]["payload"], settings):
+            self.assertEqual(item["cwd"], "/mnt/work/app")
+            self.assertEqual(item["runtime_workspace_roots"], ["/mnt/work/app", "/mnt/all/other", "/unmapped"])
+        self.assertEqual(settings["permission_profile"], permissions)
+        self.assertEqual(content[1]["payload"]["sandbox_policy"], permissions)
+        self.assertEqual(content[3:], rows[3:])
+
+    def test_codex_index_scans_all_pages_without_resuming_or_sending_messages(self):
+        proc = Mock()
+        proc.stdin.drain = AsyncMock()
+        proc.stdout.readline = AsyncMock(side_effect=[
+            b'{"method":"notification"}\n', b'{"id":1,"result":{}}\n',
+            b'{"id":2,"result":{"data":[{"preview":"private"}],"nextCursor":"two"}}\n',
+            b'{"id":3,"result":{"data":[]}}\n', b'{"id":4,"result":{"data":[]}}\n'])
+        asyncio.run(store.scan_codex(proc))
+        calls = [json.loads(args.args[0]) for args in proc.stdin.write.call_args_list]
+        self.assertEqual([m["method"] for m in calls], ["initialize", "initialized"] + ["thread/list"] * 3)
+        pages = [m["params"] for m in calls[2:]]
+        self.assertEqual([p["archived"] for p in pages], [False, False, True])
+        self.assertEqual([p.get("cursor") for p in pages], [None, "two", None])
+        self.assertTrue(all(p["useStateDbOnly"] is False for p in pages))
+        self.assertNotIn("private", repr(calls))
+
+    def test_codex_projects_export_only_names_and_roots_and_skip_unavailable_folders(self):
+        self.put(CODEX)
+        app = self.home / "src"
+        mapped = self.vm / "workspace"
+        (mapped / "one").mkdir(parents=True)
+        (mapped / "two").mkdir()
+        (mapped / "outside").symlink_to(self.home, target_is_directory=True)
+        db = sqlite3.connect(self.home / ".codex/state_5.sqlite")
+        with db:
+            db.execute("CREATE TABLE projects(id, name, position, metadata)")
+            db.execute("CREATE TABLE project_roots(project_id, path, position)")
+            db.executemany("INSERT INTO projects VALUES (?, ?, ?, 'private')",
+                           [(1, "Demo", 0), (2, "Missing", 1), (3, "Outside", 2)])
+            db.executemany("INSERT INTO project_roots VALUES (?, ?, ?)",
+                           [(1, str(app / "two"), 1), (1, str(app / "one"), 0),
+                            (2, str(app / "missing"), 0), (3, str(app / "outside"), 0)])
+        db.close()
+        archive = self.export(["codex"])
+        self.assertEqual(set(archive.namelist()), {"manifest.json", CODEX})
+        self.assertNotIn(b"private", archive.read("manifest.json"))
+        with patch.object(store, "refresh_codex", return_value=True) as refresh:
+            result = store.import_archive(self.vm, ["codex"], archive, [(str(app), str(mapped))], guest=True)
+            refresh.assert_awaited_once_with(self.vm, [{"name": "Demo",
+                "roots": [str(mapped / "one"), str(mapped / "two")]}])
+        self.assertEqual(result["codex_projects_skipped"], 2)
+        self.assertFalse((mapped / "missing").exists())
+
+    def test_codex_projects_are_idempotent_and_never_replace_destination_settings(self):
+        proc = Mock()
+        proc.stdin.drain = AsyncMock()
+        results = [{}, {"data": []}, {"data": []},
+                   {"data": [{"name": "Keep this name", "roots": [{"path": "/mnt/app"}]}]},
+                   {"project": {"name": "New"}}]
+        proc.stdout.readline = AsyncMock(side_effect=[
+            json.dumps({"id": n, "result": value}).encode() for n, value in enumerate(results, 1)])
+        fresh = {"name": "New", "roots": ["/mnt/app", "/mnt/other"]}
+        asyncio.run(store.scan_codex(proc, [{"name": "Old", "roots": ["/mnt/app"]}, fresh, fresh]))
+        calls = [json.loads(args.args[0]) for args in proc.stdin.write.call_args_list]
+        self.assertEqual([m["method"] for m in calls[-2:]], ["project/list", "project/create"])
+        self.assertEqual(calls[-1]["params"]["name"], "New")
+        self.assertEqual(calls[-1]["params"]["roots"], [{"path": p} for p in fresh["roots"]])
+
+    def test_vm_receives_project_names_only_when_codex_is_selected(self):
+        self.put(CODEX)
+        self.put(CLAUDE)
+        projects = [{"name": "Test", "roots": [str(self.home / "app")]}]
+        with patch.object(store, "codex_projects", return_value=projects):
+            self.export()
+
+        def inspect_subset(name, selected, file, mappings):
+            with zipfile.ZipFile(file) as subset:
+                store.inspect(subset)
+                return json.loads(subset.read("manifest.json"))
+
+        with patch.object(history, "send", side_effect=inspect_subset):
+            result = history.restore("lab", ["claude"], self.path, [], False)
+            self.assertNotIn("codex_projects", result)
+            result = history.restore("lab", ["codex"], self.path, [], False)
+            self.assertEqual(result["codex_projects"], projects)
+
+    def test_invalid_codex_project_paths_are_rejected_before_writing(self):
+        self.put(CODEX)
+        for path in ("../src", "/tmp/../app", "/", "/tmp/\0"):
+            with self.subTest(path=path), patch.object(store, "codex_projects",
+                    return_value=[{"name": "Test", "roots": [path]}]):
+                with self.assertRaises(ValueError):
+                    store.import_archive(self.vm, ["codex"], self.export())
+                self.assertEqual(list(self.vm.iterdir()), [])
+
+    def test_codex_index_failure_keeps_the_import_and_warns_without_private_details(self):
+        self.put(CODEX)
+        archive = self.export()
+        with patch.object(store, "refresh_codex", side_effect=OSError("private")) as refresh:
+            result = store.import_archive(self.vm, ["codex"], archive)
+            refresh.assert_awaited_once_with(self.vm, [])
+            self.assertTrue(result["codex_index_pending"])
+            self.assertTrue((self.vm / CODEX).exists())
+            with patch.object(history, "transfer", return_value=result), contextlib.redirect_stdout(io.StringIO()) as out:
+                cli.main(["history", "import", str(self.path), "--yes", "--agent", "codex"])
+            self.assertIn("Codex", out.getvalue())
+            self.assertNotIn("private", out.getvalue())
+            self.assertEqual(store.import_archive(self.vm, ["codex"], archive), {"codex": [0, 1]})
+            refresh.assert_awaited_once()
 
     def test_limit_expanded_rollout_size(self):
         from compression import zstd

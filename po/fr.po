@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SuperPair 1.0\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-29 22:56+0100\n"
+"POT-Creation-Date: 2026-12-30 01:30+0100\n"
 "PO-Revision-Date: 2026-12-28 19:13+0000\n"
 "Last-Translator: SuperPair contributors\n"
 "Language: fr\n"
@@ -164,8 +164,8 @@ msgid "Antigravity is experimental. Restored chats may not appear in its picker.
 msgstr "Antigravity est expérimental. Les conversations restaurées peuvent être absentes de la liste."
 
 #: src/ai_workspace/remote.py
-msgid "Applications"
-msgstr "Applications"
+msgid "Applications · VS Code, Firefox"
+msgstr "Applications · VS Code, Firefox"
 
 #: src/ai_workspace/launcher.py
 msgid "Apply"
@@ -344,6 +344,15 @@ msgstr ""
 #: src/ai_workspace/ui_preferences.py
 msgid "Cloud-init drive"
 msgstr "Support cloud-init"
+
+#: src/ai_workspace/history.py
+msgid ""
+"Codex files were copied, but the chat or project list could not be refreshed. Check that Codex is"
+" installed. Keep the ZIP and avoid overwriting new messages."
+msgstr ""
+"Les fichiers Codex ont été copiés, mais la liste des conversations ou des projets n’a pas pu être"
+" actualisée. Vérifiez que Codex est installé. Conservez le ZIP et évitez d’écraser les nouveaux "
+"messages."
 
 #: src/ai_workspace/launcher.py src/ai_workspace/ui_preferences.py
 msgid "Command failed"
@@ -798,9 +807,18 @@ msgstr "Installer les dernières versions des agents et applications sélectionn
 msgid "Installation"
 msgstr "Installation"
 
+#: src/ai_workspace/activity.py
+#, python-brace-format
+msgid "Installation already in progress for {machine}."
+msgstr "Une installation est déjà en cours pour {machine}."
+
 #: src/ai_workspace/launcher.py
 msgid "Installation complete"
 msgstr "Installation terminée"
+
+#: src/ai_workspace/diagnostics.py src/ai_workspace/launcher.py src/ai_workspace/ui_diagnostics.py
+msgid "Installation in progress"
+msgstr "Installation en cours"
 
 #: src/ai_workspace/cli.py
 #, python-brace-format
@@ -815,9 +833,14 @@ msgstr "Installation d’Ubuntu et des outils. Gardez cette fenêtre ouverte."
 msgid "Installing agents and apps"
 msgstr "Installation des agents et applications"
 
-#: src/ai_workspace/launcher.py
+#: src/ai_workspace/cli.py src/ai_workspace/launcher.py
 msgid "Installing shortcuts…"
 msgstr "Installation des raccourcis…"
+
+#: src/ai_workspace/remote.py
+#, python-brace-format
+msgid "Installing {tool}"
+msgstr "Installation de {tool}"
 
 #: src/ai_workspace/config.py
 #, python-brace-format
@@ -1115,6 +1138,10 @@ msgstr "Économie d’énergie"
 #: src/ai_workspace/provision.py
 msgid "Preparing Ubuntu image"
 msgstr "Préparation de l’image Ubuntu"
+
+#: src/ai_workspace/activity.py
+msgid "Preparing installation…"
+msgstr "Préparation de l’installation…"
 
 #: src/ai_workspace/cli.py
 #, python-brace-format
@@ -1459,6 +1486,15 @@ msgstr ""
 msgid "Skipped"
 msgstr "Ignoré"
 
+#: src/ai_workspace/history.py
+#, python-brace-format
+msgid ""
+"Skipped Codex projects with unavailable folders ({count}). Open the folders in Codex once they "
+"are available."
+msgstr ""
+"Projets Codex ignorés faute de dossiers accessibles ({count}). Ouvrez ces dossiers dans Codex dès"
+" qu’ils sont disponibles."
+
 #: src/ai_workspace/launcher.py
 msgid "Snapshot"
 msgstr "Instantané"
@@ -1557,6 +1593,16 @@ msgstr "Démarre la machine si nécessaire. Donne tous les droits dans Ubuntu."
 #: src/ai_workspace/launcher.py
 msgid "Startup"
 msgstr "Démarrage"
+
+#: src/ai_workspace/launcher.py
+#, python-brace-format
+msgid "Step {number} of {total}"
+msgstr "Étape {number} sur {total}"
+
+#: src/ai_workspace/diagnostics.py
+#, python-brace-format
+msgid "Step {number} of {total} · {title}"
+msgstr "Étape {number} sur {total} · {title}"
 
 #: src/ai_workspace/ui_preferences.py
 msgid "Stop sharing this folder"
@@ -1910,6 +1956,14 @@ msgstr "Point de montage non géré."
 msgid "Unrecognized VM ({name}). Check the disk and network in libvirt."
 msgstr "Machine non reconnue ({name}). Vérifier le disque et le réseau dans libvirt."
 
+#: src/ai_workspace/activity.py
+msgid "Unsafe activity directory."
+msgstr "Le dossier du journal d’activité n’est pas sûr."
+
+#: src/ai_workspace/activity.py
+msgid "Unsafe activity file."
+msgstr "Le fichier d’activité n’est pas sûr."
+
 #: src/ai_workspace/ui_preferences.py
 msgid "Unsupported snapshot name"
 msgstr "Nom d’instantané non pris en charge"
@@ -2079,6 +2133,10 @@ msgstr "Journal de virtualisation"
 #: src/ai_workspace/diagnostics.py
 msgid "Virtualization service"
 msgstr "Service de virtualisation"
+
+#: src/ai_workspace/diagnostics.py
+msgid "Wait for installation to finish."
+msgstr "Attendez la fin de l’installation."
 
 #: src/ai_workspace/launcher.py
 msgid "Wait for the operation to finish before closing the window."

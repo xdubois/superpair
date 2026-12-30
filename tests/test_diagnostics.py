@@ -4,6 +4,7 @@ import io
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -73,6 +74,52 @@ class Diagnostics(unittest.TestCase):
         self.assertEqual(self.keys()["guest"], "skip")
         self.start.assert_not_called()
         self.ssh.assert_not_called()
+
+    def test_setup_lock_distinguishes_a_live_install_from_an_interruption(self):
+        self.keys_on_disk()
+        (ws.state_dir() / "pending-setup").touch()
+        self.ssh.return_value = "connected\nsetup\n"
+        with self.assertRaises(KeyboardInterrupt), activity.operation(ws.NAME, "bootstrap"):
+            activity.stage("Downloading", "image")
+            self.assertEqual(activity.current_installation(ws.NAME), (2, 12, "Downloading"))
+            self.assertIsNone(activity.current_installation("other"))
+            with self.assertRaises(RuntimeError), activity.operation(ws.NAME, "agents", "sync"):
+                self.fail("should not run in parallel")
+            checks = self.keys()
+            self.assertEqual(checks["installing"], "running")
+            self.assertEqual(checks["guest"], "skip")
+            self.assertNotIn("pending", checks)
+            self.assertNotIn("agents", checks)
+            self.ssh.assert_not_called()
+            raise KeyboardInterrupt
+        self.assertIsNone(activity.current_installation(ws.NAME))
+        self.assertEqual(self.keys()["pending"], "warning")
+
+    def test_bootstrap_never_creates_guest_state_and_does_not_follow_a_symlink(self):
+        with activity.operation(ws.NAME, "bootstrap"):
+            self.assertFalse(ws.state_dir().exists())
+        file = activity.path("other").with_suffix(".setup")
+        target = file.parent / "untouched"
+        target.write_text("other")
+        file.symlink_to(target)
+        with self.assertRaises(OSError), activity.operation("other", "setup"):
+            self.fail("unsafe activity file")
+        self.assertEqual(target.read_text(), "other")
+        self.assertIsNone(activity.current_installation("other"))
+
+    def test_only_selected_guest_agent_markers_enter_setup_progress(self):
+        script = ("print('private guest output'); print('::superpair-agent::codex'); "
+                  "print('::superpair-agent::claude'); print('::superpair-agent::private'); exit(6)")
+        with activity.operation(ws.NAME, "setup"), redirect_stdout(io.StringIO()), \
+                patch.object(remote, "command", return_value=[sys.executable, "-c", script]):
+            with self.assertRaises(subprocess.CalledProcessError):
+                remote.run(ws.NAME, "bash", remote.LIB + "/post-install.sh", "codex", "weekly",
+                           "install", "chatgpt", admin=True)
+            self.assertIn("Codex CLI", activity.current_installation(ws.NAME)[2])
+            log = activity.path(ws.NAME).read_text()
+            self.assertIn("ChatGPT Desktop", log)
+            self.assertNotIn("Claude Code", log)
+            self.assertNotIn("private", log)
 
     def test_fresh_host_vs_missing_machine(self):
         self.virsh.return_value = ""

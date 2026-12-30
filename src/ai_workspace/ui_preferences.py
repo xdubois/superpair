@@ -10,10 +10,7 @@ from .i18n import _
 from . import ui_compat as ui
 from .ui_common import Adw, GLib, Gtk, Sheet, background, button, confirm, icon_button, label, row
 
-AGENT_LABELS = {"codex": "Codex CLI", "claude": "Claude Code", "vibe": "Mistral Vibe",
-                "opencode": "OpenCode", "gemini": "Antigravity CLI",
-                "chatgpt": "ChatGPT Desktop (Codex)", "claude-desktop": "Claude Desktop",
-                "antigravity-app": "Antigravity App"}
+AGENT_LABELS = config.AGENT_LABELS
 AGENT_GROUPS = ((_("Command-line agents"), config.CLI_AGENTS), (_("Desktop apps"), config.DESKTOP_APPS))
 RESOURCE_LABELS = {"cpu": _("Virtual CPUs"), "memory": _("Memory (GiB)"), "disk": _("Disk (GiB)")}
 PERIODS = ("off", "daily", "weekly")
@@ -672,7 +669,7 @@ class History(Sheet):
     def execute(self, args):
         argv = self.owner.cli(*args)
         self.set_can_close(False)
-        self.owner.busy = True
+        self.owner.working = True
         self.owner.progress = _("Transferring conversations…")
         self.owner.paint()
         self.body.set_sensitive(False)
@@ -687,7 +684,7 @@ class History(Sheet):
             return result.stdout.strip()
 
         def complete(text, failed=False):
-            self.owner.busy = False
+            self.owner.working = False
             self.owner.paint()
             self.set_can_close(True)
             self.body.set_sensitive(True)

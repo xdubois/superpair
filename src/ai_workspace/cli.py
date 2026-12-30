@@ -525,6 +525,7 @@ def finish_setup(cfg, *, shortcuts=True):
         setup.unlink()
     (directory / "pending-sync").unlink(missing_ok=True)
     if shortcuts:
+        activity.stage(_("Installing shortcuts…"), "shortcuts")
         install.install_ssh(cfg)
         install.launcher()
         integration.unlink(missing_ok=True)

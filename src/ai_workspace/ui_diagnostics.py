@@ -88,6 +88,7 @@ class Diagnostics(ui.Dialog):
                             valign=Gtk.Align.START)
         styles = {"error": ("dialog-error-symbolic", "error", _("Error")),
                   "warning": ("dialog-warning-symbolic", "warning", _("Warning")),
+                  "running": ("emblem-synchronizing-symbolic", "accent", _("Installation in progress")),
                   "skip": ("media-playback-pause-symbolic", "dim-label", _("Skipped")),
                   "ok": ("object-select-symbolic", "success", _("OK"))}
         for item in sorted(checks, key=lambda check: list(styles).index(check["status"])):

@@ -21,8 +21,8 @@ def run(*args, **kwargs):
     subprocess.run(args, check=True, capture_output=True, **kwargs)
 
 
-def progress(title):
-    activity.stage(title)
+def progress(title, step):
+    activity.stage(title, step)
     if sys.stderr.isatty():
         print(f"→ {title}", file=sys.stderr, flush=True)
 
@@ -160,13 +160,13 @@ def create(cfg):
     config.validate(cfg)
     name = cfg["name"]
     state = state_dir(name)
-    progress(_("Checking host requirements"))
+    progress(_("Checking host requirements"), "host")
     preflight(cfg)
     node = graphics.preferred_node(cfg)
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp)
         templates(directory, cfg, node)
-        progress(_("Preparing Ubuntu image"))
+        progress(_("Preparing Ubuntu image"), "image")
         try:
             base = subprocess.check_output([ROOT / "scripts/image.sh"], text=True, stderr=subprocess.PIPE).strip()
         except subprocess.CalledProcessError:
@@ -188,19 +188,19 @@ def create(cfg):
             (state / "base-image").write_text(Path(base).name + "\n")
         finally:
             os.umask(old_mask)
-        progress(_("Storage"))
+        progress(_("Storage"), "storage")
         virsh("pool-define-as", name, "dir", "--target", pool_path(name))
         virsh("pool-build", name)
         virsh("pool-start", name)
         virsh("pool-autostart", name)
         upload(disk, "qcow2", cfg)
         upload(directory / "seed.iso", "raw", cfg)
-        progress(_("Network"))
+        progress(_("Network"), "boot")
         virsh("net-define", str(directory / "network.xml"))
         virsh("net-start", name)
         virsh("net-autostart", name)
         virsh("nwfilter-define", str(directory / "nwfilter.xml"))
         virsh("define", str(directory / "domain.xml"), "--validate")
         (state / "pending-setup").touch(mode=0o600)
-        progress(_("Starting VM…"))
+        progress(_("Starting VM…"), "boot")
         start(name)

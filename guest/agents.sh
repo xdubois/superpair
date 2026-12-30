@@ -76,6 +76,7 @@ for name in "${agent_names[@]}"; do
         fi
         continue
     fi
+    if [[ "$mode" == install ]]; then printf '::superpair-agent::%s\n' "$name"; fi
     registry=$(jq -er --arg id "$name" '.agents[$id].source' "$catalog")
     package=$(jq -er --arg id "$name" '.agents[$id].package' "$catalog")
     wanted=${AGENTS[$name]}

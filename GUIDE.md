@@ -214,7 +214,9 @@ Run `./vendor/bin/sail up -d` and open <http://127.0.0.1:8080> in the VM's brows
 
 ## Move your conversations
 
-Close the agents first. In **Transfer conversations…**, choose the VM or **This PC**, select the agents and click **Export…** to save a ZIP on this PC. Choose the destination environment and click **Import…** to open that ZIP. Start the VM only if you are transferring its conversations.
+Close the agents and their desktop apps, including ChatGPT, on both sides. In **Transfer conversations…**, choose the VM or **This PC**, select the agents and click **Export…** to save a ZIP on this PC. Choose the destination environment and click **Import…** to open that ZIP. Start the VM only if you are transferring its conversations.
+
+For **Codex**, make the project folders available before importing. For example, share your development folder with the VM first. On supported versions, the ZIP includes project names and folder paths. SuperPair asks Codex to refresh the chat list and recreate missing projects whose folders are available. If a folder was unavailable or the ZIP predates project support, open the folder in Codex. Avoid importing the same ZIP over newer messages in the VM.
 
 **Only use ZIP files you trust.** They are unencrypted and can contain secrets, code, tool output and Vibe plugins. Importing into a VM can overwrite matching conversation files. On this PC, existing conversations are kept. Project files, accounts and settings stay separate.
 
@@ -276,6 +278,7 @@ spair -m lab paths
 | --- | --- |
 | Settings saved, no VM or local machine files | Review the settings, then `spair -m lab bootstrap --new-only`. |
 | Missing VM with local files, disks or keys | Stop and check libvirt and `paths`. Preserve the files and investigate before reusing the name. |
+| Installation in progress | Follow the current step in the app or run `spair -m lab doctor`. Steps vary in duration. Guest checks resume after setup. |
 | Ubuntu installation interrupted on an existing VM | Sign out of GNOME. Use **Continue…** if offered, or `spair -m lab setup` to reconfigure Ubuntu, install tools and run checks. |
 | Only host shortcuts or SSH aliases are missing | Once SSH has connected, use `spair -m lab install`. |
 | Optional software selection or schedule incomplete | Use `spair -m lab agents sync`. This may start the VM. |
