@@ -51,7 +51,7 @@ class Window(ui.ApplicationWindow):
         self.cfg = None
         self.live = {}
         self.changes = {}
-        self.checking = self.busy = self.closed = False
+        self.checking = self.working = self.closed = False
         self.first_load = True
         self.recovery = None
         self.progress = ""
@@ -111,15 +111,29 @@ class Window(ui.ApplicationWindow):
         self.badge = label(_("Connecting…"), "caption-heading", valign=Gtk.Align.CENTER)
         hero.append(self.badge)
 
+        self.install_panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, visible=False)
+        heading = Gtk.Box(spacing=10)
+        self.install_step = label("", "heading", hexpand=True, wrap=True)
+        self.install_count = label("", "caption", "dim-label")
+        heading.append(self.install_step)
+        heading.append(self.install_count)
+        self.install_bar = Gtk.ProgressBar()
+        self.install_panel.append(heading)
+        self.install_panel.append(self.install_bar)
+        body.append(self.install_panel)
+        self.progress_timer = None
+        self.last_step = None
+        self.reading_step = False
+
         self.cpu = Metric(_("CPU"), _("Average usage across virtual CPUs"))
         self.memory = Metric(_("Memory"), _("Memory used on this computer"))
         self.disk = Metric(_("Disk"), _("Disk space allocated on this computer"))
-        metrics = Gtk.Box(homogeneous=True, spacing=18, margin_start=5, margin_end=5)
+        self.metrics = metrics = Gtk.Box(homogeneous=True, spacing=18, margin_start=5, margin_end=5)
         for metric in (self.cpu, self.memory, self.disk):
             metrics.append(metric)
         body.append(metrics)
 
-        actions = Gtk.Box(spacing=10)
+        self.actions = actions = Gtk.Box(spacing=10)
         self.desktop = button(_("Open desktop"), self.open_desktop, "suggested-action",
                               height_request=46, hexpand=True)
         self.terminal = button(_("Open terminal"), lambda: self.launch("shell"), width_request=142)
@@ -151,8 +165,14 @@ class Window(ui.ApplicationWindow):
     def status(self):
         return self.live.get("state", "unknown")
 
+    @property
+    def busy(self):
+        # A CLI installation also disables conflicting actions. Only commands
+        # started in this window need to keep it open.
+        return self.working or self.last_step is not None
+
     def on_close(self, *_args):
-        if self.busy:
+        if self.working:
             self.message(_("Wait for the operation to finish before closing the window."))
             return True
         self.closed = True
@@ -468,11 +488,38 @@ class Window(ui.ApplicationWindow):
         elif self.status == "running":
             self.confirm_shutdown()
 
+    def show_step(self, step):
+        if step == self.last_step:
+            return
+        self.last_step = step
+        self.install_panel.set_visible(bool(step))
+        self.metrics.set_visible(not step)
+        self.actions.set_visible(not step)
+        if step:
+            index, total, title = step
+            self.install_step.set_text(title)
+            self.install_count.set_text(_("Step {number} of {total}").format(number=index, total=total))
+            self.install_bar.set_fraction((index - 1) / total)
+            self.install_bar.update_property([Gtk.AccessibleProperty.LABEL], [title])
+
+    def poll_step(self):
+        if not self.reading_step:
+            self.reading_step = True
+            timer, name = self.progress_timer, self.machine
+
+            def received(step):
+                self.reading_step = False
+                if step and self.progress_timer == timer and name == self.machine:
+                    self.show_step(step)
+
+            background(lambda: activity.current_installation(name), received, lambda _: received(None))
+        return GLib.SOURCE_CONTINUE
+
     def command(self, args, success, then=None):
         if self.busy:
             return
         argv = self.cli(*args)
-        self.busy = True
+        self.working = True
         operation = args[1] if len(args) > 1 else None
         self.progress = {
             "bootstrap": _("Installing Ubuntu and tools. Keep this window open."),
@@ -488,6 +535,8 @@ class Window(ui.ApplicationWindow):
             "start": _("Starting VM…"),
             "stop": _("Requesting shutdown…"),
         }[args[0]]
+        if args[0] in ("bootstrap", "setup") or args[:2] == ["agents", "sync"]:
+            self.progress_timer = GLib.timeout_add(400, self.poll_step)
         self.paint()
 
         def execute():
@@ -496,7 +545,11 @@ class Window(ui.ApplicationWindow):
                 raise RuntimeError(result.stderr or result.stdout or _("Command failed"))
 
         def complete(error):
-            self.busy = False
+            if self.progress_timer is not None:
+                GLib.source_remove(self.progress_timer)
+                self.progress_timer = None
+                self.show_step(None)
+            self.working = False
             if error:
                 operation = {"bootstrap": _("Installation"), "setup": _("Installation"), "install": _("Shortcut installation"),
                              "agents": _("Software update"), "config": _("Settings change"),
@@ -512,7 +565,7 @@ class Window(ui.ApplicationWindow):
         background(execute, complete, complete)
 
     def reload(self):
-        if not self.busy and not self.checking and not self.closed:
+        if not self.working and not self.checking and not self.closed:
             self.checking = True
             name = self.machine
             original = self.cfg
@@ -521,22 +574,23 @@ class Window(ui.ApplicationWindow):
                 cfg = config.load(name)
                 live = machines.inspect(name)
                 pending = workspace.pending_step(name, live["state"])
-                return cfg, live, machines.diff(cfg, live), pending
+                return cfg, live, machines.diff(cfg, live), pending, activity.current_installation(name)
 
             def finish(result=None, error=""):
                 self.checking = False
-                if self.closed or self.busy:
+                if self.closed or self.working:
                     return
                 # A settings dialog may have saved a new selection during this read.
                 if name != self.machine or self.cfg is not original:
                     self.reload()
                     return
                 self.problem = error
-                self.cfg, self.live, self.changes, self.recovery = result or (None, {}, {}, None)
+                self.cfg, self.live, self.changes, self.recovery, step = result or (None, {}, {}, None, None)
+                self.show_step(step)
                 self.paint()
                 if self.first_load:
                     self.first_load = False
-                    if (self.status == "missing" and not self.recovery and not config.path(name).exists()
+                    if (not self.busy and self.status == "missing" and not self.recovery and not config.path(name).exists()
                             and not self.get_visible_dialog()):
                         self.new_machine()
 
@@ -584,7 +638,7 @@ class Window(ui.ApplicationWindow):
 
         notice, action = "", None
         if self.busy:
-            notice = self.progress
+            notice = self.progress if self.working else _("Installation in progress")
         elif self.problem:
             notice, action = _("Could not read the settings or VM status"), _("Details")
         elif self.recovery == "partial":

@@ -4,6 +4,7 @@ import json
 import re
 import shlex
 import subprocess
+import sys
 import tarfile
 
 from .i18n import _, LANGUAGE
@@ -49,7 +50,30 @@ def user_command(name, argv, *, cwd=None, tty=False):
 
 
 def run(name, *args, admin=False, data=None):
-    subprocess.run(command(name, *args, admin=admin), input=data if data is not None else b"", check=True)
+    argv = command(name, *args, admin=admin)
+    if len(args) >= 5 and args[:2] == ("bash", LIB + "/post-install.sh") and args[4] == "install":
+        return run_install(argv, args[2].split(","), args[5:])
+    subprocess.run(argv, input=data if data is not None else b"", check=True)
+
+
+def run_install(argv, selected_cli, desktop_apps):
+    # The desktop packages install in a single apt transaction. Only accept
+    # known progress markers from SSH, never put raw guest output in the log.
+    apps = [config.AGENT_LABELS[key] for key in desktop_apps]
+    activity.stage(_("Installing {tool}").format(tool=", ".join(apps)) if apps else
+                   _("Installing agents and apps"), "agents")
+    markers = {f"::superpair-agent::{key}": config.AGENT_LABELS[key] for key in config.CLI_AGENTS
+               if key in selected_cli}
+    with subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                          text=True, errors="replace") as process:
+        for line in process.stdout:
+            tool = markers.get(line.rstrip("\r\n"))
+            if tool:
+                activity.stage(_("Installing {tool}").format(tool=tool), "agents")
+            else:
+                sys.stdout.write(line)
+        if process.wait():
+            raise subprocess.CalledProcessError(process.returncode, argv)
 
 
 def bundle():
@@ -172,13 +196,15 @@ def version_status(row):
 def sync_shares(name):
     # Only sync actual VirtioFS devices. Unapplied YAML edits must stay pending.
     shares = machines.inspect(name)["shared_folders"]
-    tags = []
+    folders = []
     for share in shares:
-        tag = re.fullmatch(r"/mnt/([A-Za-z0-9][A-Za-z0-9_-]{0,31})", share["target"])
-        if not tag:
-            raise ValueError(_("Unmanaged mount point."))
-        tags.append(dict(tag=tag.group(1), readonly=share["readonly"]))
-    run(name, "python3", "-I", LIB + "/shares.py", admin=True, data=json.dumps(tags).encode())
+        folders.append(dict(tag=config.share_tag(share), target=config.share_target(share["target"]),
+                            readonly=share["readonly"], allow_nonempty=share.get("allow_nonempty", False)))
+    payload = {"folders": folders}
+    if any(folder["target"] == config.GUEST_HOME + "/.ssh" for folder in folders):
+        # Only the VM's own public login key. Never read keys from the shared folder.
+        payload["login_key"] = (ws.state_dir(name) / "superpair.pub").read_text().strip()
+    run(name, "python3", "-I", LIB + "/shares.py", admin=True, data=json.dumps(payload).encode())
 
 
 def start(name, *, connect=False, pending=True):
@@ -186,7 +212,7 @@ def start(name, *, connect=False, pending=True):
     state = ws.state_dir(name)
     actions = [task for task in ("grow", "shares") if pending and (state / task).is_file()]
     if connect or actions:
-        activity.stage(_("Waiting for SSH"))
+        activity.stage(_("Waiting for SSH"), "connect")
         ws.wait_ssh(name)
     if actions:
         deploy(name)
@@ -203,33 +229,32 @@ def check(cfg):
     access = "sudo" if cfg["security"]["dev_sudo"] else "standard"
     cli, apps = selected(cfg)
     if graphics.accelerated(ws.virsh("dumpxml", name)):
-        activity.stage(_("3D acceleration"))
+        activity.stage(_("3D acceleration"), "checks")
         run(name, "bash", "-se", "--", data=(ws.ROOT / "guest/check-3d.sh").read_bytes())
     else:
         print(_("Software rendering"))
-    activity.stage(_("Guest checks"))
+    activity.stage(_("Guest checks"), "checks")
     run(name, "bash", "-se", "--", cli, access, *apps, data=(ws.ROOT / "guest/check.sh").read_bytes())
 
 
 def setup(cfg):
     name = cfg["name"]
-    activity.stage("cloud-init")
+    activity.stage("cloud-init", "connect")
     run(name, "cloud-init", "status", "--wait", admin=True)
     deploy(name)
     steps = {
         "network": _("Network"),
         "system": _("System"),
-        "apps": _("Applications"),
+        "apps": _("Applications · VS Code, Firefox"),
         "desktop": _("Desktop"),
         "tools": _("Development tools"),
         "path": _("Shell configuration"),
     }
     for step, title in steps.items():
-        activity.stage(title)
+        activity.stage(title, {"network": "connect", "path": "tools"}.get(step, step))
         print(f"→ {title}", flush=True)
         run(name, "bash", f"{LIB}/{step}.sh", admin=step not in ("tools", "path"))
     sync_shares(name)
-    activity.stage(_("Installing agents and apps"))
     cli, apps = selected(cfg)
     run(name, "bash", LIB + "/post-install.sh", cli, frequency(cfg), "install", *apps, admin=True)
     check(cfg)

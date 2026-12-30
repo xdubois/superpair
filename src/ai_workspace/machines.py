@@ -10,6 +10,7 @@ from . import config, graphics
 from .workspace import ACCESS_NS, pool_path, state_dir, virsh
 
 GIB = 1024 ** 3
+SHARES_NS = "urn:superpair:shares:1"
 _samples = {}
 
 
@@ -50,20 +51,37 @@ def verify_domain(name, xml=None):
 
 def _shares(root):
     shares = []
+    targets = {}
+    for entry in root.findall(f"./metadata/{{{SHARES_NS}}}shares/{{{SHARES_NS}}}mount"):
+        tag = entry.get("tag")
+        if not tag or tag in targets or entry.get("allow_nonempty", "no") not in ("yes", "no"):
+            raise ValueError(_("Invalid shared folder metadata in libvirt."))
+        targets[tag] = entry
+    seen = set()
     for fs in root.findall("./devices/filesystem"):
         if fs.find("driver[@type='virtiofs']") is None:
             raise RuntimeError(_("Manage this external share in virt-manager."))
         source, target = fs.find("source"), fs.find("target")
         if source is None or not source.get("dir") or target is None or not target.get("dir"):
             raise RuntimeError(_("Manage this external VirtioFS share in virt-manager."))
-        path = config.share_target("/mnt/" + target.get("dir"))
+        tag = target.get("dir")
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,31}", tag):
+            raise ValueError(_("Unmanaged mount point."))
+        entry = targets.pop(tag, None)
+        path = config.share_target(entry.get("path") if entry is not None else "/mnt/" + tag)
+        share = {"source": source.get("dir"), "target": path, "readonly": fs.find("readonly") is not None}
+        if entry is not None and entry.get("allow_nonempty") == "yes":
+            share["allow_nonempty"] = True
         alias = fs.find("alias")
-        if alias is None or alias.get("name") != "ua-aibox-" + target.get("dir"):
+        prefix = "ua-superpair-" if entry is not None else "ua-aibox-"
+        if alias is None or alias.get("name") != prefix + tag or config.share_tag(share) != tag:
             raise RuntimeError(_("External share detected. Manage it in virt-manager."))
-        if any(share["target"] == path for share in shares):
+        if tag in seen:
             raise RuntimeError(_("Duplicate VirtioFS tags."))
-        shares.append({"source": source.get("dir"), "target": path,
-                       "readonly": fs.find("readonly") is not None})
+        seen.add(tag)
+        shares.append(share)
+    if targets:
+        raise ValueError(_("Invalid shared folder metadata in libvirt."))
     return shares
 
 
@@ -94,7 +112,8 @@ def verify_start(name):
 
 def _config_shares(cfg):
     # Paths have already been validated for the operation (dry run or apply).
-    return [{**folder, "source": str(Path(folder["source"]).expanduser())}
+    return [dict(source=str(Path(folder["source"]).expanduser()), target=config.share_target(folder["target"]),
+                 readonly=folder["readonly"], **({"allow_nonempty": True} if folder.get("allow_nonempty") else {}))
             for folder in cfg["shared_folders"]]
 
 
@@ -114,15 +133,25 @@ def _configure_shares(root, shares):
             part.set(attr, value)
     for old in devices.findall("filesystem"):
         devices.remove(old)
+    metadata = _ensure(root, "metadata")
+    for old in metadata.findall(f"{{{SHARES_NS}}}shares"):
+        metadata.remove(old)
     for share in shares:
-        tag = share["target"].split("/")[-1]
+        tag = config.share_tag(share)
+        prefix = "ua-aibox-"
+        if share["target"] != "/mnt/" + tag or share.get("allow_nonempty"):
+            prefix = "ua-superpair-"
+            mounts = _ensure(metadata, f"{{{SHARES_NS}}}shares")
+            entry = ET.SubElement(mounts, f"{{{SHARES_NS}}}mount", tag=tag, path=share["target"])
+            if share.get("allow_nonempty"):
+                entry.set("allow_nonempty", "yes")
         fs = ET.SubElement(devices, "filesystem", type="mount", accessmode="passthrough")
         ET.SubElement(fs, "driver", type="virtiofs")
         ET.SubElement(fs, "source", dir=share["source"])
         ET.SubElement(fs, "target", dir=tag)
         if share["readonly"]:
             ET.SubElement(fs, "readonly")
-        ET.SubElement(fs, "alias", name="ua-aibox-" + tag)
+        ET.SubElement(fs, "alias", name=prefix + tag)
 
 
 def configure_xml(xml, cfg):

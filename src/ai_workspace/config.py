@@ -1,6 +1,7 @@
 """Per-user YAML. Reading allows stale directories so settings can always be repaired."""
 from contextlib import contextmanager
 import fcntl
+import hashlib
 import ipaddress
 import os
 from pathlib import Path
@@ -23,6 +24,10 @@ TEMPLATES = ROOT / "templates"
 CLI_AGENTS = ("codex", "claude", "vibe", "opencode", "gemini")
 DESKTOP_APPS = ("chatgpt", "claude-desktop", "antigravity-app")
 AGENTS = CLI_AGENTS + DESKTOP_APPS
+AGENT_LABELS = {"codex": "Codex CLI", "claude": "Claude Code", "vibe": "Mistral Vibe",
+                "opencode": "OpenCode", "gemini": "Antigravity CLI",
+                "chatgpt": "ChatGPT Desktop (Codex)", "claude-desktop": "Claude Desktop",
+                "antigravity-app": "Antigravity App"}
 SYSTEM = {"distribution": "ubuntu", "version": "26.04", "desktop": "gnome",
           "language": "fr_CH", "keyboard": "ch-fr"}
 LIMITS = {"cpu": (1, 256), "memory": (4, 1024), "disk": (20, 16384)}
@@ -126,34 +131,59 @@ def share_source(source, *, check_sources=True):
     directory = Path(source).expanduser()
     home = Path.home()
     if (directory == home or not directory.is_relative_to(home)
-            or any(s.startswith(".") for s in directory.relative_to(home).parts)
+            or ".." in directory.parts
             or (check_sources and (directory.resolve() != directory or not directory.is_dir()))):
         raise ValueError(
-            _("Choose an existing, non-hidden folder inside your home directory without symbolic links."))
+            _("Choose an existing folder inside your home directory without symbolic links."))
     if check_sources and directory.stat().st_uid != os.getuid():
         raise ValueError(_("You must own each shared folder."))
     return directory
 
 
+GUEST_HOME = "/home/superpair"
+
+
 def share_target(target):
-    if type(target) is not str or not re.fullmatch(r"/mnt/[A-Za-z0-9][A-Za-z0-9_-]{0,31}", target):
-        raise ValueError(_("Use /mnt/<name> with a name of up to 32 letters, digits, underscores or hyphens."))
+    """Resolve ~ for the guest, never against the host user's home."""
+    if isinstance(target, str) and target.startswith("~/"):
+        target = GUEST_HOME + target[1:]
+    if (not isinstance(target, str) or not target.startswith((GUEST_HOME + "/", "/mnt/"))
+            or not target.isprintable() or len(target.encode()) >= 4096
+            or any(part in ("", ".", "..") or len(part.encode()) > 255
+                   for part in target.split("/")[1:])):
+        raise ValueError(_("Choose a folder under ~/ or /mnt/ without . or .. path components."))
     return target
+
+
+def share_tag(share):
+    target = share_target(share["target"])
+    if not share.get("allow_nonempty") and re.fullmatch(r"/mnt/[A-Za-z0-9][A-Za-z0-9_-]{0,31}", target):
+        return target[5:]
+    # VirtioFS tags identify devices independently of the guest path. Include
+    # policy changes so an old boot configuration cannot reuse the wrong tag.
+    key = f"{target}\0{share['readonly']}\0{share.get('allow_nonempty', False)}"
+    return "sp-" + hashlib.sha256(key.encode()).hexdigest()[:24]
 
 
 def _shares(folders, *, check_sources):
     if type(folders) is not list or len(folders) > 16:
         raise ValueError(_("You can mount up to 16 folders."))
     seen = {}
+    tags = set()
     for item in folders:
-        _fields(item, ("source", "target", "readonly"), "shared_folders")
+        keys = ("source", "target", "readonly")
+        if isinstance(item, dict) and "allow_nonempty" in item:
+            keys += ("allow_nonempty",)
+        _fields(item, keys, "shared_folders")
         source = share_source(item["source"], check_sources=check_sources)
-        target = share_target(item["target"])
-        if type(item["readonly"]) is not bool:
-            raise ValueError(_("The readonly field must be true or false."))
-        if target in seen or any(d.is_relative_to(source) or source.is_relative_to(d)
-                                 for d in seen.values()):
-            raise ValueError(_("Shared folders must have distinct targets and non-overlapping sources."))
+        target = Path(share_target(item["target"]))
+        if type(item["readonly"]) is not bool or type(item.get("allow_nonempty", False)) is not bool:
+            raise ValueError(_("The readonly and allow_nonempty fields must be true or false."))
+        tag = share_tag(item)
+        if (tag in tags or any(d.is_relative_to(source) or source.is_relative_to(d) for d in seen.values())
+                or any(t.is_relative_to(target) or target.is_relative_to(t) for t in seen)):
+            raise ValueError(_("Shared folders must have non-overlapping sources and destinations."))
+        tags.add(tag)
         seen[target] = source
 
 

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SuperPair 1.0\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-29 22:56+0100\n"
+"POT-Creation-Date: 2026-12-30 01:49+0100\n"
 "PO-Revision-Date: 2026-12-28 19:13+0000\n"
 "Last-Translator: SuperPair contributors\n"
 "Language: fr\n"
@@ -138,6 +138,12 @@ msgid "Agents can change or delete files on this computer."
 msgstr "Les agents peuvent modifier ou supprimer des fichiers sur ce poste."
 
 #: src/ai_workspace/ui_preferences.py
+msgid "Agents can read private files in this folder, including keys and tokens, even in read-only mode."
+msgstr ""
+"Même en lecture seule, les agents peuvent lire les fichiers privés de ce dossier, y compris les "
+"clés et les jetons."
+
+#: src/ai_workspace/ui_preferences.py
 msgid "Agents can read shared files. Write access lets them edit or delete files on this computer."
 msgstr ""
 "Les agents peuvent lire les fichiers partagés. En écriture, ils peuvent aussi les modifier et les"
@@ -146,6 +152,10 @@ msgstr ""
 #: src/ai_workspace/cli.py src/ai_workspace/launcher.py src/ai_workspace/ui_preferences.py
 msgid "Agents can read text you copy on this computer."
 msgstr "Les agents peuvent lire le texte copié sur ce poste."
+
+#: src/ai_workspace/ui_preferences.py
+msgid "Allow a non-empty destination"
+msgstr "Autoriser une destination non vide"
 
 #: src/ai_workspace/launcher.py
 msgid "An Ubuntu desktop for coding with AI agents."
@@ -164,8 +174,8 @@ msgid "Antigravity is experimental. Restored chats may not appear in its picker.
 msgstr "Antigravity est expérimental. Les conversations restaurées peuvent être absentes de la liste."
 
 #: src/ai_workspace/remote.py
-msgid "Applications"
-msgstr "Applications"
+msgid "Applications · VS Code, Firefox"
+msgstr "Applications · VS Code, Firefox"
 
 #: src/ai_workspace/launcher.py
 msgid "Apply"
@@ -294,6 +304,10 @@ msgstr "Recherche de mises à jour…"
 msgid "Checking host requirements"
 msgstr "Vérification du poste"
 
+#: src/ai_workspace/config.py
+msgid "Choose a folder under ~/ or /mnt/ without . or .. path components."
+msgstr "Choisissez un dossier sous ~/ ou /mnt/ sans composant . ou .. dans le chemin."
+
 #: src/ai_workspace/ui_preferences.py
 msgid "Choose a local file."
 msgstr "Choisissez un fichier local."
@@ -308,8 +322,8 @@ msgid "Choose agents from {agents} without duplicates, or use none."
 msgstr "Choisir parmi {agents} sans doublons, ou utiliser none."
 
 #: src/ai_workspace/config.py
-msgid "Choose an existing, non-hidden folder inside your home directory without symbolic links."
-msgstr "Choisir un sous-dossier existant non masqué du dossier personnel sans lien symbolique."
+msgid "Choose an existing folder inside your home directory without symbolic links."
+msgstr "Choisissez un dossier existant dans votre dossier personnel, sans lien symbolique."
 
 #: src/ai_workspace/diagnostics.py
 msgid "Choose between 1 and 500 lines."
@@ -344,6 +358,15 @@ msgstr ""
 #: src/ai_workspace/ui_preferences.py
 msgid "Cloud-init drive"
 msgstr "Support cloud-init"
+
+#: src/ai_workspace/history.py
+msgid ""
+"Codex files were copied, but the chat or project list could not be refreshed. Check that Codex is"
+" installed. Keep the ZIP and avoid overwriting new messages."
+msgstr ""
+"Les fichiers Codex ont été copiés, mais la liste des conversations ou des projets n’a pas pu être"
+" actualisée. Vérifiez que Codex est installé. Conservez le ZIP et évitez d’écraser les nouveaux "
+"messages."
 
 #: src/ai_workspace/launcher.py src/ai_workspace/ui_preferences.py
 msgid "Command failed"
@@ -615,6 +638,10 @@ msgstr "Éditer le YAML"
 msgid "Enable 3D acceleration"
 msgstr "Activation de l’accélération 3D"
 
+#: src/ai_workspace/ui_preferences.py
+msgid "Enable this for ~/.ssh. SuperPair keeps the VM login key separate."
+msgstr "Activez cette option pour ~/.ssh. SuperPair conserve la clé de connexion à la VM séparément."
+
 #: src/ai_workspace/machines.py
 msgid "Enter a single line of 1 to 200 characters for the note."
 msgstr "Utiliser une ligne de 1 à 200 caractères pour la note."
@@ -626,6 +653,14 @@ msgstr "Indiquez un nom pour l’instantané."
 #: src/ai_workspace/ui_diagnostics.py
 msgid "Error"
 msgstr "Erreur"
+
+#: src/ai_workspace/ui_preferences.py
+msgid "Existing VM files stay hidden until you unmount the folder."
+msgstr "Les fichiers existants de la VM restent masqués jusqu’au démontage du dossier."
+
+#: src/ai_workspace/ui_preferences.py
+msgid "Existing VM files will be hidden while this folder is mounted."
+msgstr "Les fichiers existants de la VM seront masqués tant que ce dossier sera monté."
 
 #: src/ai_workspace/ui_preferences.py
 msgid "Existing conversations on this PC are kept."
@@ -798,9 +833,18 @@ msgstr "Installer les dernières versions des agents et applications sélectionn
 msgid "Installation"
 msgstr "Installation"
 
+#: src/ai_workspace/activity.py
+#, python-brace-format
+msgid "Installation already in progress for {machine}."
+msgstr "Une installation est déjà en cours pour {machine}."
+
 #: src/ai_workspace/launcher.py
 msgid "Installation complete"
 msgstr "Installation terminée"
+
+#: src/ai_workspace/diagnostics.py src/ai_workspace/launcher.py src/ai_workspace/ui_diagnostics.py
+msgid "Installation in progress"
+msgstr "Installation en cours"
 
 #: src/ai_workspace/cli.py
 #, python-brace-format
@@ -815,9 +859,14 @@ msgstr "Installation d’Ubuntu et des outils. Gardez cette fenêtre ouverte."
 msgid "Installing agents and apps"
 msgstr "Installation des agents et applications"
 
-#: src/ai_workspace/launcher.py
+#: src/ai_workspace/cli.py src/ai_workspace/launcher.py
 msgid "Installing shortcuts…"
 msgstr "Installation des raccourcis…"
+
+#: src/ai_workspace/remote.py
+#, python-brace-format
+msgid "Installing {tool}"
+msgstr "Installation de {tool}"
 
 #: src/ai_workspace/config.py
 #, python-brace-format
@@ -845,6 +894,10 @@ msgstr "Clé YAML invalide ou en double à la ligne {line}."
 #, python-brace-format
 msgid "Invalid package catalog field: {field}"
 msgstr "Champ incorrect dans le catalogue des logiciels : {field}"
+
+#: src/ai_workspace/machines.py
+msgid "Invalid shared folder metadata in libvirt."
+msgstr "Métadonnées de dossier partagé invalides dans libvirt."
 
 #: src/ai_workspace/machines.py
 msgid "Invalid snapshot name. Use 1 to 64 letters, digits, periods, underscores or hyphens."
@@ -943,8 +996,8 @@ msgid "Missing tools ({agents}). Run spair -m {machine} agents sync."
 msgstr "Logiciels manquants ({agents}). Exécutez spair -m {machine} agents sync."
 
 #: src/ai_workspace/ui_preferences.py
-msgid "Mount point in /mnt"
-msgstr "Point de montage dans /mnt"
+msgid "Mount point"
+msgstr "Point de montage"
 
 #: src/ai_workspace/cli.py
 msgid "NAME"
@@ -1115,6 +1168,10 @@ msgstr "Économie d’énergie"
 #: src/ai_workspace/provision.py
 msgid "Preparing Ubuntu image"
 msgstr "Préparation de l’image Ubuntu"
+
+#: src/ai_workspace/activity.py
+msgid "Preparing installation…"
+msgstr "Préparation de l’installation…"
 
 #: src/ai_workspace/cli.py
 #, python-brace-format
@@ -1373,8 +1430,8 @@ msgid "Shared folders"
 msgstr "Dossiers partagés"
 
 #: src/ai_workspace/config.py
-msgid "Shared folders must have distinct targets and non-overlapping sources."
-msgstr "Chaque partage doit avoir une cible unique et une source sans chevauchement."
+msgid "Shared folders must have non-overlapping sources and destinations."
+msgstr "Les dossiers sources ne doivent pas se chevaucher, ni les destinations."
 
 #: src/ai_workspace/ui_preferences.py
 msgid "Sharing with this computer"
@@ -1458,6 +1515,15 @@ msgstr ""
 #: src/ai_workspace/ui_diagnostics.py
 msgid "Skipped"
 msgstr "Ignoré"
+
+#: src/ai_workspace/history.py
+#, python-brace-format
+msgid ""
+"Skipped Codex projects with unavailable folders ({count}). Open the folders in Codex once they "
+"are available."
+msgstr ""
+"Projets Codex ignorés faute de dossiers accessibles ({count}). Ouvrez ces dossiers dans Codex dès"
+" qu’ils sont disponibles."
 
 #: src/ai_workspace/launcher.py
 msgid "Snapshot"
@@ -1557,6 +1623,16 @@ msgstr "Démarre la machine si nécessaire. Donne tous les droits dans Ubuntu."
 #: src/ai_workspace/launcher.py
 msgid "Startup"
 msgstr "Démarrage"
+
+#: src/ai_workspace/launcher.py
+#, python-brace-format
+msgid "Step {number} of {total}"
+msgstr "Étape {number} sur {total}"
+
+#: src/ai_workspace/diagnostics.py
+#, python-brace-format
+msgid "Step {number} of {total} · {title}"
+msgstr "Étape {number} sur {total} · {title}"
 
 #: src/ai_workspace/ui_preferences.py
 msgid "Stop sharing this folder"
@@ -1706,8 +1782,8 @@ msgid "The password can only be shown in an interactive terminal."
 msgstr "Afficher le mot de passe dans un terminal interactif uniquement."
 
 #: src/ai_workspace/config.py
-msgid "The readonly field must be true or false."
-msgstr "Le champ readonly doit être true ou false."
+msgid "The readonly and allow_nonempty fields must be true or false."
+msgstr "Les champs readonly et allow_nonempty doivent valoir true ou false."
 
 #: src/ai_workspace/launcher.py
 msgid "The saved network differs from the VM network. Restore the original network settings."
@@ -1901,7 +1977,7 @@ msgstr "Modèle inconnu ({template})."
 msgid "Unknown version."
 msgstr "Version inconnue."
 
-#: src/ai_workspace/remote.py
+#: src/ai_workspace/machines.py
 msgid "Unmanaged mount point."
 msgstr "Point de montage non géré."
 
@@ -1909,6 +1985,14 @@ msgstr "Point de montage non géré."
 #, python-brace-format
 msgid "Unrecognized VM ({name}). Check the disk and network in libvirt."
 msgstr "Machine non reconnue ({name}). Vérifier le disque et le réseau dans libvirt."
+
+#: src/ai_workspace/activity.py
+msgid "Unsafe activity directory."
+msgstr "Le dossier du journal d’activité n’est pas sûr."
+
+#: src/ai_workspace/activity.py
+msgid "Unsafe activity file."
+msgstr "Le fichier d’activité n’est pas sûr."
 
 #: src/ai_workspace/ui_preferences.py
 msgid "Unsupported snapshot name"
@@ -1972,14 +2056,14 @@ msgstr ""
 "conservées."
 
 #: src/ai_workspace/config.py
-msgid "Use /mnt/<name> with a name of up to 32 letters, digits, underscores or hyphens."
-msgstr "Cible attendue sous /mnt/<nom>, 32 caractères simples au maximum."
-
-#: src/ai_workspace/config.py
 msgid "Use 1–40 characters (a–z, 0–9 and hyphens). Start with a letter and end with a letter or digit."
 msgstr ""
 "De 1 à 40 caractères (a–z, 0–9 et tiret). Commencez par une lettre et terminez par une lettre ou "
 "un chiffre."
+
+#: src/ai_workspace/ui_preferences.py
+msgid "Use a folder under ~/ or /mnt/, such as ~/work/projects."
+msgstr "Utilisez un dossier sous ~/ ou /mnt/, par exemple ~/travail/projets."
 
 #: src/ai_workspace/ui_preferences.py
 msgid "Use current VM values"
@@ -2079,6 +2163,10 @@ msgstr "Journal de virtualisation"
 #: src/ai_workspace/diagnostics.py
 msgid "Virtualization service"
 msgstr "Service de virtualisation"
+
+#: src/ai_workspace/diagnostics.py
+msgid "Wait for installation to finish."
+msgstr "Attendez la fin de l’installation."
 
 #: src/ai_workspace/launcher.py
 msgid "Wait for the operation to finish before closing the window."

@@ -64,14 +64,15 @@ def receive(argv, output):
             raise
 
 
-def save(name, selected, path, local):
+def save(name, selected, path, local, mappings=()):
     if path.exists() or path.is_symlink():
         raise FileExistsError
     with tempfile.NamedTemporaryFile(dir=path.parent) as output:
         if local:
             store.export(Path.home(), selected, output)
         else:
-            receive(command(name, "export", selected), output)
+            folders = {target: str(Path(source).relative_to(Path.home())) for source, target in mappings}
+            receive(command(name, "export", selected, folders), output)
         output.seek(0)
         with zipfile.ZipFile(output) as archive:
             _, groups = store.inspect(archive)
@@ -93,8 +94,14 @@ def send(name, selected, file, mappings):
         store.require(output.tell() <= 1024)
         output.seek(0)
         result = json.load(output)
-    store.require(set(result) == set(selected))
-    for pair in result.values():
+    extras = set(result) - set(selected)
+    store.require(not extras or ("codex" in selected and
+                  extras <= {"codex_index_pending", "codex_projects_skipped"}))
+    store.require(type(result.get("codex_index_pending", False)) is bool)
+    skipped = result.get("codex_projects_skipped", 0)
+    store.require(type(skipped) is int and 0 <= skipped <= 1000)
+    for key in selected:
+        pair = result.get(key)
         store.require(isinstance(pair, list) and len(pair) == 2 and
                       all(type(n) is int and 0 <= n <= store.MAX_FILES for n in pair))
     return result
@@ -107,17 +114,28 @@ def restore(name, selected, path, mappings, local):
         store.require(stat.S_ISREG(info.st_mode) and info.st_size <= store.MAX_TOTAL)
         with zipfile.ZipFile(original) as archive:
             if local:
-                return store.restore(Path.home(), selected, archive, mappings)
+                return store.import_archive(Path.home(), selected, archive, mappings)
             home, groups = store.inspect(archive)
+            # For VM-to-VM transfer, resolve the same PC folder against the
+            # destination's attached devices, even if its mount point changed.
+            folders = store.shared_paths(json.loads(archive.read("manifest.json")))
+            remapped = []
+            for old, relative in folders.items():
+                source = str(Path.home() / relative)
+                target = store.mapped(source, mappings)
+                remapped.append((old, target if target != source else str(Path(config.GUEST_HOME) / relative)))
             with tempfile.TemporaryFile() as file:
                 with zipfile.ZipFile(file, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as subset:
-                    subset.writestr("manifest.json", json.dumps({"format": store.FORMAT, "home": home}))
+                    manifest = {"format": store.FORMAT, "home": home}
+                    if "codex" in selected and any(agent == "codex" for agent, _ in groups):
+                        manifest["codex_projects"] = store.manifest_projects(archive)
+                    subset.writestr("manifest.json", json.dumps(manifest))
                     for (agent, _sid), names in groups.items():
                         if agent in selected:
                             for member in names:
                                 with archive.open(member) as src, subset.open(member, "w") as dst:
                                     shutil.copyfileobj(src, dst, 256 * 1024)
-                return send(name, selected, file, mappings)
+                return send(name, selected, file, remapped + list(mappings))
 
 
 def transfer(name, args):
@@ -131,11 +149,10 @@ def transfer(name, args):
         current = machines.inspect(name)
         if current["state"] != "running":
             raise RuntimeError(_("Start the VM before transferring conversations."))
-        if args.op == "import":
-            paths = [(s["source"], s["target"]) for s in current["shared_folders"]]
+        paths = [(s["source"], config.share_target(s["target"])) for s in current.get("shared_folders", [])]
     try:
         if args.op == "export":
-            return save(name, selected, args.file, args.pc)
+            return save(name, selected, args.file, args.pc, paths)
         return restore(name, selected, args.file, paths, args.pc)
     except store.OpenCodeError:
         raise RuntimeError(_("Check that OpenCode v2 is installed or deselect OpenCode and retry.")) from None
@@ -150,6 +167,8 @@ def transfer(name, args):
 
 def cli(name, args):
     result = transfer(name, args)
+    pending = result.pop("codex_index_pending", False)
+    unavailable = result.pop("codex_projects_skipped", 0)
     if not any(sum(pair) for pair in result.values()):
         print(_("No conversations found for the selected agents."))
         return
@@ -160,5 +179,11 @@ def cli(name, args):
         else:
             print(_("{agent} · imported {count} · skipped {skipped}").format(
                 agent=agent, count=count, skipped=skipped))
+    if pending:
+        print(_("Codex files were copied, but the chat or project list could not be refreshed. "
+                "Check that Codex is installed. Keep the ZIP and avoid overwriting new messages."))
+    if unavailable:
+        print(_("Skipped Codex projects with unavailable folders ({count}). "
+                "Open the folders in Codex once they are available.").format(count=unavailable))
     if result.get("gemini", [0])[0]:
         print(_("Antigravity is experimental. Restored chats may not appear in its picker."))

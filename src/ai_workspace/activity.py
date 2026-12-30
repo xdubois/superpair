@@ -3,6 +3,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime, timezone
 import fcntl
+import json
 import os
 from pathlib import Path
 import re
@@ -14,9 +15,77 @@ from .workspace import log_path as path
 
 LIMIT = 256 * 1024
 _machine = ContextVar("machine", default=None)
+_setup = ContextVar("setup", default=None)
+
+# Count milestones, not elapsed time or download bytes. A standalone setup
+# starts at SSH and leaves the host shortcuts to the separate install command.
+STEPS = ("host", "image", "storage", "boot", "connect", "system", "apps",
+         "desktop", "tools", "agents", "checks", "shortcuts")
 
 
-def stage(text):
+@contextmanager
+def installation(name, action):
+    if action not in ("bootstrap", "setup", "create", "agents sync"):
+        yield
+        return
+    # The kernel releases this per-machine lock even on SIGKILL. Do not create
+    # the VM state directory before preflight, or infer liveness from old logs.
+    file = path(name).with_suffix(".setup")
+    file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if file.parent.is_symlink():
+        raise ValueError(_("Unsafe activity directory."))
+    fd = os.open(file, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid != os.getuid():
+            raise ValueError(_("Unsafe activity file."))
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise RuntimeError(_("Installation already in progress for {machine}.").format(machine=name)) from None
+        os.ftruncate(fd, 0)
+        steps = {"bootstrap": STEPS, "create": STEPS[:4], "setup": STEPS[4:-1],
+                 "agents sync": ("connect", "agents")}[action]
+        token = _setup.set((fd, steps))
+        try:
+            yield
+        finally:
+            _setup.reset(token)
+    finally:
+        os.close(fd)
+
+
+def current_installation(name):
+    """Return the active step, or None if the installer exited."""
+    try:
+        fd = os.open(path(name).with_suffix(".setup"), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError:
+        return None
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return None
+        try:
+            fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError:
+            data = os.read(fd, 4096).partition(b"\n")[0]
+            if data:
+                index, total, title = json.loads(data)
+                if type(index) is int and type(total) is int and 1 <= index <= total and isinstance(title, str):
+                    return index, total, title
+            return 1, 1, _("Preparing installation…")
+    except (ValueError, OSError, TypeError):
+        return None
+    finally:
+        os.close(fd)
+    return None
+
+
+def stage(text, step=None):
+    active = _setup.get()
+    if active and step in active[1]:
+        fd, steps = active
+        data = json.dumps([steps.index(step) + 1, len(steps), clean(text)[:250]], ensure_ascii=False)
+        os.pwrite(fd, (data + "\n").encode(), 0)
     name = _machine.get()
     if name:
         record(name, "·", text)
@@ -71,6 +140,13 @@ def operation(name, action, op=None):
     elif action not in ("create", "bootstrap", "setup", "start", "stop", "check", "desktop", "install"):
         yield
         return
+    with installation(name, action):
+        with _record_operation(name, action):
+            yield
+
+
+@contextmanager
+def _record_operation(name, action):
     record(name, action + "  started")
     token = _machine.set(name)
     try:

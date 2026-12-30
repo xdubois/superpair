@@ -15,7 +15,9 @@ AllowUsers superpair ops
 SSHD
 sshd -t
 systemctl reload ssh
-install -d -o superpair -g superpair -m 700 /home/superpair/projects
+if [[ ! -e /home/superpair/projects && ! -L /home/superpair/projects ]]; then
+    runuser -u superpair -- mkdir -m 700 /home/superpair/projects
+fi
 loginctl enable-linger superpair
 cat >/etc/apt/apt.conf.d/51aibox-security <<'SECURITY'
 APT::Periodic::Update-Package-Lists "1";

@@ -4,11 +4,12 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+import threading
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from ai_workspace.i18n import LANGUAGE, _
-from ai_workspace import config, graphics, launcher, machines, provision, workspace
+from ai_workspace import activity, config, graphics, launcher, machines, provision, workspace
 from ai_workspace.launcher import Adw, GLib, Gtk, ui
 from ai_workspace.ui_preferences import Agents, Hardware, History, Locations, NewMachine, Shares, Snapshots, YamlEditor
 from gi.repository import Gio
@@ -37,12 +38,17 @@ def click_response(dialog, response):
 
 def render(window, paint, key="AI_UI_CAPTURE"):
     if target := os.environ.get(key):
-        snapshot = Gtk.Snapshot()
-        paint.snapshot(snapshot, window.get_width(), window.get_height())
-        node = snapshot.to_node()
-        assert node is not None
-        texture = window.get_renderer().render_texture(node, None)
-        assert texture.save_to_png(target)
+        # Broadway can invalidate a frame between a spinner tick and the draw.
+        for _attempt in range(20):
+            snapshot = Gtk.Snapshot()
+            paint.snapshot(snapshot, window.get_width(), window.get_height())
+            node = snapshot.to_node()
+            if node is not None:
+                texture = window.get_renderer().render_texture(node, None)
+                assert texture.save_to_png(target)
+                return
+            spin(30)
+        raise AssertionError(f"No GTK frame for {key}")
 
 
 def check():
@@ -114,6 +120,44 @@ def check():
         assert window.diagnostics.get_sensitive()
         assert window.agents.get_title() == _("Software and updates")
         assert gpu["label"] not in window.subtitle.get_text()
+
+        done = threading.Event()
+
+        def simulate(*args, **kwargs):
+            done.wait(6)
+            return execute.return_value
+
+        with patch.object(execute, "side_effect", simulate):
+            with activity.operation(window.machine, "bootstrap"):
+                tool = _("Installing {tool}").format(tool="Codex CLI")
+                activity.stage(tool, "agents")
+                paint = Gtk.WidgetPaintable.new(window)
+                window.command(["bootstrap", "--new-only"], "Test")
+                spin(950)
+                assert window.install_panel.get_visible() and not window.desktop.get_sensitive()
+                assert window.install_step.get_text() == tool
+                assert window.install_count.get_text() == ("Étape 10 sur 12" if fr else "Step 10 of 12")
+                assert window.install_bar.get_fraction() == 9 / 12
+                render(window, paint, "AI_UI_PROGRESS_FR" if fr else "AI_UI_PROGRESS")
+                activity.stage(_("Guest checks"), "checks")
+                spin(650)
+                assert window.install_bar.get_fraction() == 10 / 12
+            done.set()
+            spin(300)
+            assert not window.busy and not window.install_panel.get_visible()
+            assert window.progress_timer is None
+
+        # An install started in the terminal is also visible in the app.
+        with activity.operation(window.machine, "setup"):
+            activity.stage(_("Guest checks"), "checks")
+            window.reload()
+            spin(300)
+            assert window.busy and not window.working and window.install_panel.get_visible()
+            assert window.notice.get_title() == _("Installation in progress")
+            assert not window.power.get_sensitive() and window.diagnostics.get_sensitive()
+        window.reload()
+        spin(300)
+        assert not window.busy and window.power.get_sensitive()
 
         def audit(name, view):
             adjustment = view.scroll.get_vadjustment()
@@ -232,6 +276,9 @@ def check():
         assert execute.call_args.args[0][-2:] == ["doctor", "--json"]
         assert _("Graphics card") in report.report
         audit("Diagnostics", report)
+        report.show_checks([dict(id="installing", title=_("Installation in progress"),
+                                 status="running", detail="Codex CLI")])
+        assert "[running]" in report.report and "Codex CLI" in report.report
         report.copy.emit("clicked")
         assert report.get_clipboard().get_content() is not None
         for i, source in enumerate(("app", "libvirt", "guest"), 1):
@@ -536,8 +583,34 @@ def check():
             source = Path(root) / "partage"
             source.mkdir()
             edit.source.set_text(str(source))
+            assert edit.target.get_text() == "~/partage"
+            assert not edit.cover.get_active() and not edit.writable.get_active()
+            edit.target.set_text("~/work/clients")
+            edit.source.set_text(str(source / "other"))
+            edit.source.set_text(str(source))
+            assert edit.target.get_text() == "~/work/clients"
             edit.buttons.get_first_child().emit("clicked")
-            assert shares.shares == [{"source": str(source), "target": "/mnt/shared", "readonly": True}]
+            assert shares.shares == [{"source": str(source), "target": "~/work/clients", "readonly": True}]
+            spin()
+            shares.edit(None)
+            spin()
+            edit = window.get_visible_dialog()
+            private = Path(root) / ".ssh"
+            private.mkdir(exist_ok=True)
+            edit.source.set_text(str(private))
+            assert edit.target.get_text() == "~/.ssh"
+            edit.cover.set_active(True)
+            edit.buttons.get_first_child().emit("clicked")
+            assert shares.shares[-1] == dict(source=str(private), target="~/.ssh", allow_nonempty=True, readonly=True)
+            spin()
+            shares.edit(1)
+            spin()
+            edit = window.get_visible_dialog()
+            assert edit.cover.get_active()
+            edit.target.set_text("/mnt/work/keys")
+            edit.cover.set_active(False)
+            edit.buttons.get_first_child().emit("clicked")
+            assert shares.shares[-1] == dict(source=str(private), target="/mnt/work/keys", readonly=True)
             shares.submit()
             spin()
             assert "shared_folders" in window.changes
