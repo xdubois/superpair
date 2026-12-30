@@ -209,6 +209,9 @@ else:
         def set_title(self, title):
             self.title.set_text(title)
 
+        def get_title(self):
+            return self.title.get_text()
+
         def set_revealed(self, visible):
             self.set_visible(visible)
 
