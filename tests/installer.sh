@@ -101,7 +101,7 @@ for tool in apt-get bash dirname realpath mktemp rm cp chmod dpkg dpkg-deb sha25
     ln -s "/usr/bin/$tool" "limited/$tool"
 done
 if PATH="$testdir/bin:$testdir/limited" "$installer" --verify; then exit 1; fi
-if CANDIDATE= "$installer" --local 2>"$testdir/result"; then exit 1; fi
+if PATH="$testdir/bin:$testdir/limited" CANDIDATE= "$installer" --local 2>"$testdir/result"; then exit 1; fi
 grep -Fq "Cosign checksum mismatch" "$testdir/result"
 url=$(awk '/^curl -fsSL .* [|] bash$/ {print $3}' README.md)
 curl -fsSL "$url" | PATH="$testdir/bin:$testdir/limited" bash
