@@ -64,14 +64,15 @@ def receive(argv, output):
             raise
 
 
-def save(name, selected, path, local):
+def save(name, selected, path, local, mappings=()):
     if path.exists() or path.is_symlink():
         raise FileExistsError
     with tempfile.NamedTemporaryFile(dir=path.parent) as output:
         if local:
             store.export(Path.home(), selected, output)
         else:
-            receive(command(name, "export", selected), output)
+            folders = {target: str(Path(source).relative_to(Path.home())) for source, target in mappings}
+            receive(command(name, "export", selected, folders), output)
         output.seek(0)
         with zipfile.ZipFile(output) as archive:
             _, groups = store.inspect(archive)
@@ -115,6 +116,14 @@ def restore(name, selected, path, mappings, local):
             if local:
                 return store.import_archive(Path.home(), selected, archive, mappings)
             home, groups = store.inspect(archive)
+            # For VM-to-VM transfer, resolve the same PC folder against the
+            # destination's attached devices, even if its mount point changed.
+            folders = store.shared_paths(json.loads(archive.read("manifest.json")))
+            remapped = []
+            for old, relative in folders.items():
+                source = str(Path.home() / relative)
+                target = store.mapped(source, mappings)
+                remapped.append((old, target if target != source else str(Path(config.GUEST_HOME) / relative)))
             with tempfile.TemporaryFile() as file:
                 with zipfile.ZipFile(file, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as subset:
                     manifest = {"format": store.FORMAT, "home": home}
@@ -126,7 +135,7 @@ def restore(name, selected, path, mappings, local):
                             for member in names:
                                 with archive.open(member) as src, subset.open(member, "w") as dst:
                                     shutil.copyfileobj(src, dst, 256 * 1024)
-                return send(name, selected, file, mappings)
+                return send(name, selected, file, remapped + list(mappings))
 
 
 def transfer(name, args):
@@ -140,11 +149,10 @@ def transfer(name, args):
         current = machines.inspect(name)
         if current["state"] != "running":
             raise RuntimeError(_("Start the VM before transferring conversations."))
-        if args.op == "import":
-            paths = [(s["source"], s["target"]) for s in current["shared_folders"]]
+        paths = [(s["source"], config.share_target(s["target"])) for s in current.get("shared_folders", [])]
     try:
         if args.op == "export":
-            return save(name, selected, args.file, args.pc)
+            return save(name, selected, args.file, args.pc, paths)
         return restore(name, selected, args.file, paths, args.pc)
     except store.OpenCodeError:
         raise RuntimeError(_("Check that OpenCode v2 is installed or deselect OpenCode and retry.")) from None

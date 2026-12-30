@@ -124,7 +124,8 @@ class Machines(unittest.TestCase):
         (self.home / ".ssh").mkdir()
         config.validate(dict(config.load(), shared_folders=[
             {"source": "~/public", "target": "/mnt/public", "readonly": True}]))
-        for path in ("~", "~/alias", "~/.ssh", "~/public/../public", "~/missing", "/etc", "relative"):
+        self.assertEqual(config.share_source("~/.ssh"), self.home / ".ssh")
+        for path in ("~", "~/alias", "~/public/../public", "~/missing", "/etc", "relative"):
             with self.subTest(path=path), self.assertRaises(ValueError):
                 config.share_source(path)
 
@@ -142,11 +143,28 @@ class Machines(unittest.TestCase):
         folder = self.home / "public"
         (folder / "child").mkdir(parents=True)
         first = dict(source="~/public", target="/mnt/work", readonly=True)
-        bad = [dict(first, target=p) for p in ("/tmp/test", "/mnt/a/etc", "/mnt/..", "/mnt/x;id")]
+        (self.home / "other").mkdir()
+        bad = [dict(first, source="~/other", target=p)
+               for p in ("/tmp/test", "/mnt/work/sub", "/mnt/..", "/mnt/", "/home/ops", "/", "~", "~/", "~/./x",
+                         "~//double", "~/a/../../etc", "/home/superpair", "/mnt/a\nother", "/mnt/a//b", "~other/x")]
+        bad.append(dict(first, source="~/other", target="~/folder", allow_nonempty="yes"))
         bad.extend([dict(first, readonly="true"), dict(first, source="~/public/child", target="/mnt/x")])
         for entry in bad:
             with self.subTest(entry=entry), self.assertRaises(ValueError):
                 config.validate(dict(config.load(), shared_folders=[first, entry]))
+
+    def test_hidden_folders_and_home_destination_aliases(self):
+        for folder in (".ssh", ".config", ".aws", ".codex", ".gnupg"):
+            (self.home / folder).mkdir()
+            share = dict(source="~/" + folder, target="~/" + folder, readonly=True)
+            config.validate(dict(config.load(), shared_folders=[share]))
+            self.assertEqual(config.share_target(share["target"]), "/home/superpair/" + folder)
+        a = dict(source="~/.ssh", target="~/work/files", readonly=True)
+        b = dict(source="~/.aws", target="/mnt/work/mes fichiers", readonly=True)
+        config.validate(dict(config.load(), shared_folders=[a, b]))
+        for target in ("/home/superpair/work/files", "~/work", "/home/superpair/work/files/sub"):
+            with self.assertRaises(ValueError):
+                config.validate(dict(config.load(), shared_folders=[a, dict(b, target=target)]))
 
     def test_machine_cannot_redirect_to_another_name(self):
         cfg = config.from_template(name="alpha")

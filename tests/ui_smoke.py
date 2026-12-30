@@ -583,8 +583,34 @@ def check():
             source = Path(root) / "partage"
             source.mkdir()
             edit.source.set_text(str(source))
+            assert edit.target.get_text() == "~/partage"
+            assert not edit.cover.get_active() and not edit.writable.get_active()
+            edit.target.set_text("~/work/clients")
+            edit.source.set_text(str(source / "other"))
+            edit.source.set_text(str(source))
+            assert edit.target.get_text() == "~/work/clients"
             edit.buttons.get_first_child().emit("clicked")
-            assert shares.shares == [{"source": str(source), "target": "/mnt/shared", "readonly": True}]
+            assert shares.shares == [{"source": str(source), "target": "~/work/clients", "readonly": True}]
+            spin()
+            shares.edit(None)
+            spin()
+            edit = window.get_visible_dialog()
+            private = Path(root) / ".ssh"
+            private.mkdir(exist_ok=True)
+            edit.source.set_text(str(private))
+            assert edit.target.get_text() == "~/.ssh"
+            edit.cover.set_active(True)
+            edit.buttons.get_first_child().emit("clicked")
+            assert shares.shares[-1] == dict(source=str(private), target="~/.ssh", allow_nonempty=True, readonly=True)
+            spin()
+            shares.edit(1)
+            spin()
+            edit = window.get_visible_dialog()
+            assert edit.cover.get_active()
+            edit.target.set_text("/mnt/work/keys")
+            edit.cover.set_active(False)
+            edit.buttons.get_first_child().emit("clicked")
+            assert shares.shares[-1] == dict(source=str(private), target="/mnt/work/keys", readonly=True)
             shares.submit()
             spin()
             assert "shared_folders" in window.changes

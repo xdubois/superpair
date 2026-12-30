@@ -4,6 +4,7 @@ import json
 import subprocess
 from copy import deepcopy
 from functools import cache
+from pathlib import Path
 
 from . import config, graphics, machines, remote, removal, workspace
 from .i18n import _
@@ -97,6 +98,8 @@ def share_changes(before, after):
             if share not in other:
                 mode = _("Read-only") if share["readonly"] else _("Read and write")
                 result.append(f"{sign} {share['source']} → {share['target']} ({mode})")
+                if sign == "+" and share.get("allow_nonempty"):
+                    result.append(_("Existing VM files will be hidden while this folder is mounted."))
     return result
 
 
@@ -439,9 +442,9 @@ class Shares(Editor):
         self.populate()
 
     def edit(self, index):
-        item = self.shares[index] if index is not None else {"source": "", "target": "/mnt/shared", "readonly": True}
+        item = self.shares[index] if index is not None else {"source": "", "target": "", "readonly": True}
         dialog = Sheet(self, _("Shared folder"))
-        dialog.set_content_height(390)
+        dialog.set_content_height(540)
         group = dialog.group(_("On this computer"))
         source = dialog.source = ui.EntryRow(title=_("Source folder"), text=item["source"])
 
@@ -451,9 +454,33 @@ class Shares(Editor):
 
         source.add_suffix(icon_button("folder-open-symbolic", _("Browse"), browse))
         group.add(source)
-        group = dialog.group(_("In the VM"))
-        target = ui.EntryRow(title=_("Mount point in /mnt"), text=item["target"])
-        writable = ui.SwitchRow(title=_("Read and write"), active=not item["readonly"])
+        group = dialog.group(_("In the VM"), _("Use a folder under ~/ or /mnt/, such as ~/work/projects."))
+        target = dialog.target = ui.EntryRow(title=_("Mount point"), text=item["target"])
+        writable = dialog.writable = ui.SwitchRow(title=_("Read and write"), active=not item["readonly"])
+        cover = dialog.cover = ui.SwitchRow(title=_("Allow a non-empty destination"),
+                                            active=item.get("allow_nonempty", False))
+        warning = label(_("Agents can read private files in this folder, including keys and tokens, even in read-only mode."),
+                        "caption", "warning", wrap=True, visible=False)
+
+        def update_destination(*_args):
+            ssh = target.get_text() in ("~/.ssh", config.GUEST_HOME + "/.ssh")
+            cover.set_subtitle(_("Enable this for ~/.ssh. SuperPair keeps the VM login key separate.")
+                               if ssh else _("Existing VM files stay hidden until you unmount the folder."))
+
+        getattr(target, "entry", target).connect("changed", update_destination)
+        update_destination()
+        suggestion = ""
+
+        def update_paths(*_args):
+            nonlocal suggestion
+            path = Path(source.get_text())
+            if index is None and target.get_text() == suggestion:
+                suggestion = "~/" + path.name if path.name else ""
+                target.set_text(suggestion)
+            warning.set_visible(any(part.startswith(".") for part in path.parts))
+
+        getattr(source, "entry", source).connect("changed", update_paths)
+        update_paths()
 
         def update_access(*_args):
             writable.set_subtitle(_("Agents can change or delete files on this computer.")
@@ -463,9 +490,13 @@ class Shares(Editor):
         update_access()
         group.add(target)
         group.add(writable)
+        group.add(cover)
+        dialog.body.append(warning)
 
         def accept():
             share = {"source": source.get_text(), "target": target.get_text(), "readonly": not writable.get_active()}
+            if cover.get_active():
+                share["allow_nonempty"] = True
             draft = self.shares.copy()
             if index is None:
                 draft.append(share)

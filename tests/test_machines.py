@@ -189,6 +189,35 @@ class ManagedDomain(unittest.TestCase):
         machines.apply(self.cfg)
         self.assertIsNone(ET.fromstring(self.xml).find("./devices/filesystem"))
 
+    def test_home_and_nested_shares_survive_creation_inspection_edit_and_removal(self):
+        for name in ("a", "b", "c"):
+            (self.home / name).mkdir()
+        self.cfg["shared_folders"] = [
+            dict(source="~/a", target="~/client & co/src", readonly=True),
+            dict(source="~/b", target="/mnt/dev/src", readonly=False),
+            dict(source="~/c", target="~/.ssh", readonly=True, allow_nonempty=True)]
+        self.xml = machines.configure_xml(self.xml, self.cfg)
+        file = self.home / "domain.xml"
+        file.write_text(self.xml)
+        subprocess.run(["virt-xml-validate", file, "domain"], check=True)
+        shares = machines.inspect(self.name)["shared_folders"]
+        self.assertEqual(shares[0]["target"], "/home/superpair/client & co/src")
+        self.assertTrue(shares[2]["allow_nonempty"])
+        self.assertEqual(len({config.share_tag(s) for s in shares}), 3)
+        self.assertEqual(machines.diff(self.cfg), {})
+        self.cfg["shared_folders"][0]["target"] = "~/dev"
+        self.assertIn("shared_folders", machines.diff(self.cfg))
+        machines.apply(self.cfg)
+        self.assertEqual(machines.diff(self.cfg), {})
+        original = self.xml
+        self.xml = original.replace("/home/superpair/dev", "/etc/ssh")
+        with self.assertRaises(ValueError):
+            machines.inspect(self.name)
+        self.xml = original
+        self.cfg["shared_folders"] = []
+        machines.apply(self.cfg)
+        self.assertNotIn(machines.SHARES_NS, self.xml)
+
     def test_revalidate_share_before_boot(self):
         source = self.home / "public"
         source.mkdir()

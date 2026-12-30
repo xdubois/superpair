@@ -196,13 +196,15 @@ def version_status(row):
 def sync_shares(name):
     # Only sync actual VirtioFS devices. Unapplied YAML edits must stay pending.
     shares = machines.inspect(name)["shared_folders"]
-    tags = []
+    folders = []
     for share in shares:
-        tag = re.fullmatch(r"/mnt/([A-Za-z0-9][A-Za-z0-9_-]{0,31})", share["target"])
-        if not tag:
-            raise ValueError(_("Unmanaged mount point."))
-        tags.append(dict(tag=tag.group(1), readonly=share["readonly"]))
-    run(name, "python3", "-I", LIB + "/shares.py", admin=True, data=json.dumps(tags).encode())
+        folders.append(dict(tag=config.share_tag(share), target=config.share_target(share["target"]),
+                            readonly=share["readonly"], allow_nonempty=share.get("allow_nonempty", False)))
+    payload = {"folders": folders}
+    if any(folder["target"] == config.GUEST_HOME + "/.ssh" for folder in folders):
+        # Only the VM's own public login key. Never read keys from the shared folder.
+        payload["login_key"] = (ws.state_dir(name) / "superpair.pub").read_text().strip()
+    run(name, "python3", "-I", LIB + "/shares.py", admin=True, data=json.dumps(payload).encode())
 
 
 def start(name, *, connect=False, pending=True):

@@ -219,7 +219,18 @@ def manifest_projects(archive):
     return projects
 
 
-def export(home, selected, output):
+def shared_paths(manifest):
+    """Only relative PC folder names can travel back in an archive."""
+    folders = manifest.get("shared_paths", {})
+    require(isinstance(folders, dict) and len(folders) <= 16)
+    for target, relative in folders.items():
+        require(valid_directory(target) and target.startswith(("/mnt/", "/home/superpair/")))
+        require(isinstance(relative, str) and relative.isprintable() and not relative.startswith("/")
+                and valid_directory("/" + relative))
+    return folders
+
+
+def export(home, selected, output, folders=None):
     groups = index(home, selected)
     if not any(name.endswith("/CURRENT") for names in groups.values() for name in names):
         groups.pop(("vibe", "plugins"), None)
@@ -229,6 +240,8 @@ def export(home, selected, output):
     total = 0
     with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as archive:
         manifest = {"format": FORMAT, "home": str(home)}
+        if folders and any(a in ("codex", "claude", "opencode") for a, _ in groups):
+            manifest["shared_paths"] = folders
         if any(agent == "codex" for agent, _sid in groups):
             manifest["codex_projects"] = codex_projects(home)
         archive.writestr("manifest.json", json.dumps(manifest))
@@ -303,6 +316,7 @@ def inspect(archive):
         groups[item[:2]].append(info.filename)
     manifest = json.loads(archive.read("manifest.json"))
     require(manifest["format"] == FORMAT and valid_directory(manifest["home"]))
+    shared_paths(manifest)
     manifest_projects(archive)
     for (agent, sid), names in groups.items():
         require(sum(identify(n)[2] for n in names) == (0 if sid == "plugins" else 1))
@@ -453,8 +467,11 @@ def publish(home, name, stream, mappings, *, overwrite=False):
                     os.unlink(temp, dir_fd=fd)
 
 
-def project_paths(home, old_home, mappings):
-    paths = list(mappings)
+def project_paths(home, archive, mappings):
+    manifest = json.loads(archive.read("manifest.json"))
+    old_home = manifest["home"]
+    paths = [(target, str(home / relative)) for target, relative in shared_paths(manifest).items()]
+    paths.extend(mappings)
     if old_home != str(home):
         paths.append((old_home, str(home)))
     paths.sort(key=lambda pair: len(Path(pair[0]).parts), reverse=True)
@@ -462,8 +479,8 @@ def project_paths(home, old_home, mappings):
 
 
 def restore(home, selected, archive, mappings=(), *, guest=False):
-    old_home, groups = inspect(archive)
-    paths = project_paths(home, old_home, mappings)
+    _, groups = inspect(archive)
+    paths = project_paths(home, archive, mappings)
     existing = {key: n for key, names in index(home, selected).items() for n in names if identify(n)[2]}
     if "opencode" in selected and any(a == "opencode" for a, _ in groups):
         existing.update({("opencode", sid): None for sid in opencode_ids(home)})
@@ -597,7 +614,7 @@ def import_archive(home, selected, archive, mappings=(), *, guest=False):
     result = restore(home, selected, archive, mappings, guest=guest)
     if result.get("codex", [0])[0]:
         try:
-            paths = project_paths(home, json.loads(archive.read("manifest.json"))["home"], mappings)
+            paths = project_paths(home, archive, mappings)
             allowed = [home, *(Path(target) for _, target in mappings)]
             saved = manifest_projects(archive)
             projects = []
@@ -626,7 +643,7 @@ def worker():
     op, keys, mapping = sys.argv[1:]
     selected = keys.split(",")
     if op == "export":
-        export(Path.home(), selected, sys.stdout.buffer)
+        export(Path.home(), selected, sys.stdout.buffer, json.loads(mapping))
         return
     require(op == "import")
     with tempfile.TemporaryFile() as file:

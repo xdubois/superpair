@@ -89,6 +89,14 @@ spair use lab
 
 `init` only writes settings. `bootstrap --new-only` refuses an existing VM. It creates, starts, configures and checks the VM, then adds host shortcuts and SSH aliases. The lower-level `create` command only creates and starts a fresh VM. Follow it with `setup` and `install` for the remaining steps. A normal `bootstrap` can reconfigure an existing VM.
 
+### Share a folder
+
+Choose **Shared folders → Add…** and select a folder you own inside your PC home. SuperPair proposes `~/folder-name` in Ubuntu. You can enter a different path under `~/` (the VM's `/home/superpair/`) or `/mnt/`, including subfolders such as `~/work/clients`. Save the changes, shut down the VM and apply the settings. The next start mounts the folder directly.
+
+Sharing starts read-only. Agents can still read everything in the selected folder, including private keys. Enable **Read and write** only if they should also edit or delete files on the PC. A destination must be empty unless you explicitly turn on **Allow a non-empty destination**. Existing VM files reappear when you stop sharing. Avoid symbolic links and overlapping paths.
+
+You can select hidden folders such as `~/.ssh`. To mount it at `~/.ssh`, enable **Allow a non-empty destination** because Ubuntu already has a login key there. SuperPair keeps its VM login separate while the share is active. The PC's `authorized_keys` file does not grant access to the VM.
+
 ### Change resources and take a snapshot
 
 Save your work before requesting shutdown. If the machine is paused, resume it with `spair -m lab start` first. Wait until `status` reports `shut off` before proceeding.
@@ -232,7 +240,7 @@ spair history import ~/work.zip --pc --yes
 
 Use `--pc` for this computer and repeat `--agent` to select specific agents. The default is all five CLI agents. Import uses each agent’s standard local history directory.
 
-- **Codex and Claude Code** use their native transcripts. Home paths and active VM shares are matched automatically.
+- **Codex and Claude Code** use their native transcripts. VM exports include mount points and corresponding paths relative to the PC home. For example, a PC project shared at `~/work/clients` in the VM maps back to its original PC folder on import. Attach the same PC folder before importing into another VM.
 - **Mistral Vibe** uses its session files, including compressed chunks and saved plugin data.
 - **OpenCode** requires its v2 CLI. A missing project directory falls back to the destination user’s home.
 - **Antigravity CLI** (`gemini`) uses per-conversation database snapshots or legacy files. This is experimental. Check that the conversations appear before retiring the source VM.

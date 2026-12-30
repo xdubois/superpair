@@ -491,3 +491,37 @@ with patch.object(pwd, 'getpwuid') as user, patch.object(Path, 'is_file', return
         paths = send.call_args.args[-1]
         self.assertEqual(store.mapped("/project/x", paths), "/mnt/dev/x")
         self.assertEqual(store.mapped("/project-alt", paths), "/project-alt")
+
+    def test_portable_vm_export_restores_project_roots_on_a_pc_and_a_different_vm(self):
+        mount = "/home/superpair/work/clients"
+        path = mount + "/app"
+        self.put(CODEX, json.dumps({"type": "session_meta", "payload": {
+            "cwd": path, "runtime_workspace_roots": [path]}}).encode(), self.vm)
+        project = self.home / "dev/app"
+        project.mkdir(parents=True)
+        paths = [(str(self.home / "dev"), mount)]
+        with patch.object(history, "command", return_value=["fixture"]) as command, \
+                patch.object(store, "codex_projects", return_value=[dict(name="App", roots=[path])]), \
+                patch.object(history, "receive",
+                    side_effect=lambda argv, out: store.export(self.vm, ["codex"], out, command.call_args.args[-1])):
+            history.save("vm1", ["codex"], self.path, False, paths)
+        self.assertEqual(command.call_args.args[-1], {mount: "dev"})
+        with patch.object(store, "refresh_codex", return_value=True) as refresh, \
+                patch.object(history.machines, "inspect", side_effect=AssertionError):
+            history.transfer("vm1", cli.arguments(["history", "import", str(self.path), "--pc", "--yes", "--agent", "codex"]))
+            refresh.assert_awaited_once_with(self.home, [dict(name="App", roots=[str(project)])])
+        payload = json.loads((self.home / CODEX).read_text())["payload"]
+        self.assertEqual(payload, {"cwd": str(project), "runtime_workspace_roots": [str(project)]})
+        with patch.object(history, "send") as send:
+            history.restore("vm2", ["codex"], self.path, [(str(self.home / "dev"), "/mnt/other")], False)
+            self.assertEqual(store.mapped(path, send.call_args.args[-1]), "/mnt/other/app")
+
+    def test_invalid_reverse_mapping_never_escapes_the_pc_home(self):
+        self.put(CODEX)
+        for relative in ("/etc", "../path", "x/../y", "", "./path"):
+            with self.subTest(relative=relative):
+                with self.path.open("wb") as file:
+                    store.export(self.home, ["codex"], file, {"/mnt/work": relative})
+                with zipfile.ZipFile(self.path) as archive, self.assertRaises(ValueError):
+                    store.import_archive(self.vm, ["codex"], archive)
+        self.assertEqual(list(self.vm.iterdir()), [])
